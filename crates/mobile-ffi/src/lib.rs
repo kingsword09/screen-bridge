@@ -1615,19 +1615,72 @@ mod tests {
         let input = udp_tx.seal(&route, b"mouse movement").unwrap();
         let mut opened = std::ptr::null_mut();
         let mut opened_len = 0usize;
+        let mut tampered_input = input.clone();
+        *tampered_input.last_mut().unwrap() ^= 0x40;
+        assert!(!unsafe {
+            uulan_host_secure_udp_open(handle, tampered_input.as_ptr(), tampered_input.len(), &mut opened, &mut opened_len)
+        }, "the Swift host FFI must reject a modified UDP record");
         assert!(unsafe { uulan_host_secure_udp_open(handle, input.as_ptr(), input.len(), &mut opened, &mut opened_len) });
         assert_eq!(unsafe { std::slice::from_raw_parts(opened, opened_len) }, [route.as_slice(), b"mouse movement"].concat());
         unsafe { uulan_free_bytes(opened, opened_len) };
+        opened = std::ptr::null_mut();
+        opened_len = 0;
+        assert!(!unsafe { uulan_host_secure_udp_open(handle, input.as_ptr(), input.len(), &mut opened, &mut opened_len) },
+            "the Swift host FFI must reject a replayed UDP record");
 
-        route[2] = uulan_core::proto::U_PONG;
-        let response = [route.as_slice(), b"pong"].concat();
-        let mut encrypted = std::ptr::null_mut();
-        let mut encrypted_len = 0usize;
-        assert!(unsafe { uulan_host_secure_udp_seal(handle, response.as_ptr(), response.len(), &mut encrypted, &mut encrypted_len) });
-        let (response_header, response_body) = udp_rx.open(unsafe { std::slice::from_raw_parts(encrypted, encrypted_len) }).unwrap();
-        assert_eq!(response_header, route);
-        assert_eq!(response_body, b"pong");
-        unsafe { uulan_free_bytes(encrypted, encrypted_len) };
+        for kind in [uulan_core::proto::U_NACK, uulan_core::proto::U_TELEMETRY] {
+            route[2] = kind;
+            let body = if kind == uulan_core::proto::U_NACK {
+                [7u32.to_le_bytes().as_slice(), 1u16.to_le_bytes().as_slice(), 1u16.to_le_bytes().as_slice()].concat()
+            } else {
+                vec![uulan_core::proto::TELEMETRY_SCHEMA, 0, 100, 0, 1, 0, 0, 0]
+            };
+            let packet = udp_tx.seal(&route, &body).unwrap();
+            opened = std::ptr::null_mut();
+            opened_len = 0;
+            assert!(unsafe { uulan_host_secure_udp_open(handle, packet.as_ptr(), packet.len(), &mut opened, &mut opened_len) });
+            assert_eq!(unsafe { std::slice::from_raw_parts(opened, opened_len) }, [route.as_slice(), body.as_slice()].concat());
+            unsafe { uulan_free_bytes(opened, opened_len) };
+        }
+
+        let media_packets = [
+            (uulan_core::proto::U_PONG, b"pong".to_vec()),
+            (uulan_core::proto::U_HEARTBEAT, 7u32.to_le_bytes().to_vec()),
+            (uulan_core::proto::U_VIDEO, {
+                let mut body = Vec::new();
+                body.extend_from_slice(&7u32.to_le_bytes()); // frame id
+                body.extend_from_slice(&0u16.to_le_bytes()); // fragment index
+                body.extend_from_slice(&1u16.to_le_bytes()); // fragment count
+                body.extend_from_slice(&123u64.to_le_bytes()); // capture time
+                body.extend_from_slice(b"encrypted frame");
+                body
+            }),
+            (uulan_core::proto::U_AUDIO, {
+                let mut body = Vec::new();
+                body.extend_from_slice(&1u32.to_le_bytes()); // audio sequence
+                body.extend_from_slice(&456u64.to_le_bytes()); // capture time
+                body.extend_from_slice(&48_000u32.to_le_bytes());
+                body.push(2); // channels
+                body.extend_from_slice(&1u16.to_le_bytes()); // frames per channel
+                body.extend_from_slice(&[0x34, 0x12, 0xCC, 0xED]); // interleaved s16 PCM
+                body
+            }),
+        ];
+        for (kind, body) in media_packets {
+            route[2] = kind;
+            let response = [route.as_slice(), body.as_slice()].concat();
+            let mut encrypted = std::ptr::null_mut();
+            let mut encrypted_len = 0usize;
+            assert!(unsafe {
+                uulan_host_secure_udp_seal(handle, response.as_ptr(), response.len(), &mut encrypted, &mut encrypted_len)
+            });
+            let (response_header, response_body) = udp_rx
+                .open(unsafe { std::slice::from_raw_parts(encrypted, encrypted_len) })
+                .unwrap();
+            assert_eq!(response_header, route);
+            assert_eq!(response_body, body);
+            unsafe { uulan_free_bytes(encrypted, encrypted_len) };
+        }
 
         let response = b"encrypted HelloAck";
         assert!(unsafe { uulan_host_secure_write(handle, uulan_core::proto::T_HELLO_ACK, response.as_ptr(), response.len()) });
