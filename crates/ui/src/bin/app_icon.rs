@@ -1,6 +1,6 @@
 //! Writes the app icon (the same drawing as the tray icon) as a macOS `.iconset` folder; the
 //! packaging script turns it into `AppIcon.icns` with `iconutil`:
-//!   cargo run --release -p uulan-ui --features icon-export --bin app-icon -- OUT.iconset
+//!   cargo run --release -p screenbridge-ui --features icon-export --bin app-icon -- OUT.iconset
 
 use image::{imageops, RgbaImage};
 
@@ -12,7 +12,7 @@ fn main() {
             let size = base * scale;
             // macOS icon grid: the rounded square is 824 of 1024 points, centered.
             let inner = ((size as f32) * 824.0 / 1024.0).round() as u32;
-            let art = RgbaImage::from_raw(inner, inner, uulan_ui::app_icon_rgba(inner, false)).unwrap();
+            let art = RgbaImage::from_raw(inner, inner, screenbridge_ui::app_icon_rgba(inner, false)).unwrap();
             let mut img = RgbaImage::new(size, size);
             let off = ((size - inner) / 2) as i64;
             imageops::overlay(&mut img, &art, off, off);

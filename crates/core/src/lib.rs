@@ -1,4 +1,4 @@
-//! Platform-neutral parts of uulan: wire protocol, settings, LAN discovery, the viewer's
+//! Platform-neutral parts of ScreenBridge: wire protocol, settings, LAN discovery, the viewer's
 //! network session (reassembly, NACK, input) and what the launcher hands to a session.
 
 #![cfg_attr(not(windows), allow(dead_code))]

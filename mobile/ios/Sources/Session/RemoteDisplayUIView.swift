@@ -2,7 +2,7 @@ import AVFoundation
 import QuartzCore
 import SwiftUI
 import UIKit
-import UulanAppleCore
+import ScreenBridgeAppleCore
 
 // MARK: - Soft Keyboard Proxy (UIKeyInput)
 
@@ -154,7 +154,7 @@ final class RemoteDisplayUIView: UIView, UIGestureRecognizerDelegate, UIPointerI
             self?.viewModel.sendCommittedText(text)
         }
         softKeyboardProxy.onDeleteBackward = { [weak self] in
-            self?.viewModel.sendSpecialKey(UulanScancode.backspace)
+            self?.viewModel.sendSpecialKey(ScreenBridgeScancode.backspace)
         }
         softKeyboardProxy.onDismiss = { [weak self] in
             guard let self else { return }
@@ -1008,14 +1008,14 @@ final class RemoteDisplayUIView: UIView, UIGestureRecognizerDelegate, UIPointerI
         for press in presses {
             guard let key = press.key else { continue }
             let usage = UInt16(truncatingIfNeeded: key.keyCode.rawValue)
-            guard let rawSc = UulanScancode.fromHIDUsage(usage) else { continue }
+            guard let rawSc = ScreenBridgeScancode.fromHIDUsage(usage) else { continue }
             handled = true
-            if rawSc == UulanScancode.capsLock {
-                viewModel.session.key(UulanScancode.capsLock, down: true)
-                viewModel.session.key(UulanScancode.capsLock, down: false)
+            if rawSc == ScreenBridgeScancode.capsLock {
+                viewModel.session.key(ScreenBridgeScancode.capsLock, down: true)
+                viewModel.session.key(ScreenBridgeScancode.capsLock, down: false)
                 continue
             }
-            let sc = viewModel.swapCmdCtrl ? UulanScancode.swapCmdCtrl(rawSc) : rawSc
+            let sc = viewModel.swapCmdCtrl ? ScreenBridgeScancode.swapCmdCtrl(rawSc) : rawSc
             pressedHardwareKeys.insert(sc)
             viewModel.session.key(sc, down: true)
         }
@@ -1029,10 +1029,10 @@ final class RemoteDisplayUIView: UIView, UIGestureRecognizerDelegate, UIPointerI
         for press in presses {
             guard let key = press.key else { continue }
             let usage = UInt16(truncatingIfNeeded: key.keyCode.rawValue)
-            guard let rawSc = UulanScancode.fromHIDUsage(usage) else { continue }
+            guard let rawSc = ScreenBridgeScancode.fromHIDUsage(usage) else { continue }
             handled = true
-            if rawSc == UulanScancode.capsLock { continue }
-            let sc = viewModel.swapCmdCtrl ? UulanScancode.swapCmdCtrl(rawSc) : rawSc
+            if rawSc == ScreenBridgeScancode.capsLock { continue }
+            let sc = viewModel.swapCmdCtrl ? ScreenBridgeScancode.swapCmdCtrl(rawSc) : rawSc
             if pressedHardwareKeys.remove(sc) != nil {
                 viewModel.session.key(sc, down: false)
             }

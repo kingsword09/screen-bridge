@@ -4,7 +4,7 @@ import CoreGraphics
 import Foundation
 import SwiftUI
 import UIKit
-import UulanAppleCore
+import ScreenBridgeAppleCore
 
 struct RemoteCursorShape {
     let hotX: Int
@@ -24,7 +24,7 @@ struct MobileStatsSnapshot {
 @MainActor
 final class SessionViewModel: ObservableObject {
     @Published private(set) var info: ViewerInfo
-    @Published var settings: UulanConnectionSettings
+    @Published var settings: ScreenBridgeConnectionSettings
     @Published var mobilePrefs: MobileControlPrefs {
         didSet {
             UIApplication.shared.isIdleTimerDisabled = mobilePrefs.keepScreenAwake && !isClosed
@@ -76,7 +76,7 @@ final class SessionViewModel: ObservableObject {
     let viewerId: UInt64
     private static var nextViewerId: UInt64 = 1
     private var fileLinkToken: UInt32 = 0
-    private let fileQueue = DispatchQueue(label: "uulan.ios.files", qos: .userInitiated)
+    private let fileQueue = DispatchQueue(label: "screenbridge.ios.files", qos: .userInitiated)
 
     private var cursorShapes: [UInt32: RemoteCursorShape] = [:]
     private var cursorId: UInt32?
@@ -102,7 +102,7 @@ final class SessionViewModel: ObservableObject {
     private var lastPasteboardChangeCount: Int = UIPasteboard.general.changeCount
     private var lastAppliedRemoteText: String?
 
-    private let onSettingsChanged: (UulanConnectionSettings, Bool) -> Void
+    private let onSettingsChanged: (ScreenBridgeConnectionSettings, Bool) -> Void
     private let onMobilePrefsChanged: (MobileControlPrefs) -> Void
     private let onClosed: (String?) -> Void
     private var closeReason: String?
@@ -113,10 +113,10 @@ final class SessionViewModel: ObservableObject {
 
     init(
         session: ViewerSession,
-        initialSettings: UulanConnectionSettings,
+        initialSettings: ScreenBridgeConnectionSettings,
         mobilePrefs: MobileControlPrefs,
         showStats: Bool,
-        onSettingsChanged: @escaping (UulanConnectionSettings, Bool) -> Void,
+        onSettingsChanged: @escaping (ScreenBridgeConnectionSettings, Bool) -> Void,
         onMobilePrefsChanged: @escaping (MobileControlPrefs) -> Void,
         onClosed: @escaping (String?) -> Void
     ) {
@@ -499,7 +499,7 @@ final class SessionViewModel: ObservableObject {
     // MARK: - Stream Settings & In-Place Reconnect
 
     func applySettings(
-        _ newSettings: UulanConnectionSettings,
+        _ newSettings: ScreenBridgeConnectionSettings,
         displayId: UInt32? = nil,
         gameModeOverride: Bool? = nil,
         pendingToast: String = "正在应用新设置…",
@@ -606,15 +606,15 @@ final class SessionViewModel: ObservableObject {
 
     func sendShowDesktop() {
         let codes: [UInt16] = info.hostOS == P.osWindows
-            ? [UulanScancode.lWin, UulanScancode.d]
-            : [UulanScancode.lWin, UulanScancode.f3]
+            ? [ScreenBridgeScancode.lWin, ScreenBridgeScancode.d]
+            : [ScreenBridgeScancode.lWin, ScreenBridgeScancode.f3]
         sendKeySequence(codes)
     }
 
     func sendShowAllWindows() {
         let codes: [UInt16] = info.hostOS == P.osWindows
-            ? [UulanScancode.lWin, UulanScancode.tab]
-            : [UulanScancode.lCtrl, UulanScancode.up]
+            ? [ScreenBridgeScancode.lWin, ScreenBridgeScancode.tab]
+            : [ScreenBridgeScancode.lCtrl, ScreenBridgeScancode.up]
         sendKeySequence(codes)
     }
 
@@ -725,7 +725,7 @@ final class SessionViewModel: ObservableObject {
 
     // MARK: - Keyboard, Combos & Modifiers
 
-    func sendCombo(_ combo: UulanRemoteCombo) {
+    func sendCombo(_ combo: ScreenBridgeRemoteCombo) {
         guard !isClosed, !combo.scancodes.isEmpty else { return }
         releaseStickyModifiersAndAllKeys()
         for sc in combo.scancodes {
@@ -749,7 +749,7 @@ final class SessionViewModel: ObservableObject {
     }
 
     func sendSpecialKey(_ scancode: UInt16) {
-        let mapped = swapCmdCtrl ? UulanScancode.swapCmdCtrl(scancode) : scancode
+        let mapped = swapCmdCtrl ? ScreenBridgeScancode.swapCmdCtrl(scancode) : scancode
         session.key(mapped, down: true)
         session.key(mapped, down: false)
         releaseStickyModifiers()
@@ -757,25 +757,25 @@ final class SessionViewModel: ObservableObject {
     }
 
     func sendSoftCharacter(_ ch: Character) {
-        guard let (sc, needsShift) = UulanScancode.fromCharacter(ch) else {
+        guard let (sc, needsShift) = ScreenBridgeScancode.fromCharacter(ch) else {
             // Non-ASCII (e.g. Chinese IME committed text): sync via clipboard + paste fallback or direct clipboard notice.
             return
         }
-        let shifted = needsShift && !stickyModifiers.contains(UulanScancode.lShift) && !stickyModifiers.contains(UulanScancode.rShift)
+        let shifted = needsShift && !stickyModifiers.contains(ScreenBridgeScancode.lShift) && !stickyModifiers.contains(ScreenBridgeScancode.rShift)
         if shifted {
-            session.key(UulanScancode.lShift, down: true)
+            session.key(ScreenBridgeScancode.lShift, down: true)
         }
         session.key(sc, down: true)
         session.key(sc, down: false)
         if shifted {
-            session.key(UulanScancode.lShift, down: false)
+            session.key(ScreenBridgeScancode.lShift, down: false)
         }
         releaseStickyModifiers()
     }
 
     func sendCommittedText(_ text: String) {
         guard !text.isEmpty else { return }
-        if text.allSatisfy({ UulanScancode.fromCharacter($0) != nil }) {
+        if text.allSatisfy({ ScreenBridgeScancode.fromCharacter($0) != nil }) {
             for ch in text {
                 sendSoftCharacter(ch)
             }
@@ -788,10 +788,10 @@ final class SessionViewModel: ObservableObject {
         }
         lastAppliedRemoteText = text
         session.clipboard(text)
-        let mod = info.hostOS == P.osMac ? UulanScancode.lWin : UulanScancode.lCtrl
+        let mod = info.hostOS == P.osMac ? ScreenBridgeScancode.lWin : ScreenBridgeScancode.lCtrl
         session.key(mod, down: true)
-        session.key(UulanScancode.v, down: true)
-        session.key(UulanScancode.v, down: false)
+        session.key(ScreenBridgeScancode.v, down: true)
+        session.key(ScreenBridgeScancode.v, down: false)
         session.key(mod, down: false)
     }
 

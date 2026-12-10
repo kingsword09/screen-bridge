@@ -4,7 +4,7 @@
 
 use gpui_kit::component::{Theme, ThemeMode, ThemeRegistry};
 use gpui_kit::*;
-use uulan_core::config::Appearance;
+use screenbridge_core::config::Appearance;
 
 pub const LIGHT: &str = "ScreenBridge Light";
 pub const DARK: &str = "ScreenBridge Dark";

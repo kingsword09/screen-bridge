@@ -6700,6 +6700,70 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
 
 [[package]]
+name = "screenbridge"
+version = "0.5.0"
+dependencies = [
+ "anyhow",
+ "screenbridge-core",
+ "screenbridge-mobile-ffi",
+ "screenbridge-ui",
+ "serde",
+ "serde_json",
+ "socket2 0.5.10",
+ "windows 0.58.0",
+ "windows-core 0.58.0",
+]
+
+[[package]]
+name = "screenbridge-core"
+version = "0.5.0"
+dependencies = [
+ "anyhow",
+ "chacha20poly1305",
+ "getrandom 0.4.3",
+ "hkdf 0.13.0",
+ "libc",
+ "pakery-core",
+ "pakery-crypto",
+ "pakery-spake2",
+ "rand_core 0.10.1",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "socket2 0.5.10",
+ "windows 0.58.0",
+ "zeroize",
+]
+
+[[package]]
+name = "screenbridge-mobile-ffi"
+version = "0.4.0"
+dependencies = [
+ "anyhow",
+ "jni",
+ "libc",
+ "screenbridge-core",
+ "serde",
+ "serde_json",
+ "zeroize",
+]
+
+[[package]]
+name = "screenbridge-ui"
+version = "0.5.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "crc32fast",
+ "flate2",
+ "futures",
+ "gpui-kit",
+ "image",
+ "screenbridge-core",
+ "tray-icon",
+]
+
+[[package]]
 name = "screencapturekit"
 version = "0.2.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7931,70 +7995,6 @@ dependencies = [
  "serde_core",
  "sha1_smol",
  "wasm-bindgen",
-]
-
-[[package]]
-name = "uulan"
-version = "0.5.0"
-dependencies = [
- "anyhow",
- "serde",
- "serde_json",
- "socket2 0.5.10",
- "uulan-core",
- "uulan-mobile-ffi",
- "uulan-ui",
- "windows 0.58.0",
- "windows-core 0.58.0",
-]
-
-[[package]]
-name = "uulan-core"
-version = "0.5.0"
-dependencies = [
- "anyhow",
- "chacha20poly1305",
- "getrandom 0.4.3",
- "hkdf 0.13.0",
- "libc",
- "pakery-core",
- "pakery-crypto",
- "pakery-spake2",
- "rand_core 0.10.1",
- "serde",
- "serde_json",
- "sha2 0.11.3",
- "socket2 0.5.10",
- "windows 0.58.0",
- "zeroize",
-]
-
-[[package]]
-name = "uulan-mobile-ffi"
-version = "0.4.0"
-dependencies = [
- "anyhow",
- "jni",
- "libc",
- "serde",
- "serde_json",
- "uulan-core",
- "zeroize",
-]
-
-[[package]]
-name = "uulan-ui"
-version = "0.5.0"
-dependencies = [
- "anyhow",
- "chrono",
- "crc32fast",
- "flate2",
- "futures",
- "gpui-kit",
- "image",
- "tray-icon",
- "uulan-core",
 ]
 
 [[package]]

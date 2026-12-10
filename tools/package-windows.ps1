@@ -1,5 +1,5 @@
-# Builds the Windows exe and wraps it in the setup program (installer/uulan.nsi):
-#   dist\uulan.exe          the portable exe
+# Builds the Windows exe and wraps it in the setup program (installer/screenbridge.nsi):
+#   dist\screenbridge.exe   the portable exe
 #   dist\screenbridge-setup.exe    the installer: installs to Program Files, can install the system
 #                           service (with the virtual monitor driver, installer\vdd.env),
 #                           updates an installed copy
@@ -16,11 +16,11 @@ $version = $m.Matches[0].Groups[1].Value
 if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "unexpected version '$version' in client\Cargo.toml" }
 
 if (-not $SkipBuild) {
-  cargo build --release -p uulan
+  cargo build --release -p screenbridge
   if ($LASTEXITCODE -ne 0) { throw 'cargo build failed' }
 }
 New-Item -ItemType Directory -Force dist | Out-Null
-Copy-Item target\release\uulan.exe dist\uulan.exe
+Copy-Item target\release\screenbridge.exe dist\screenbridge.exe
 
 # The virtual monitor driver, pinned in installer\vdd.env.
 $pin = @{}
@@ -40,6 +40,6 @@ if (-not $makensis) {
   $makensis = Join-Path ${env:ProgramFiles(x86)} 'NSIS\makensis.exe'
   if (-not (Test-Path $makensis)) { throw 'makensis not found: install NSIS 3 (https://nsis.sourceforge.io)' }
 }
-& $makensis /V2 /WX /INPUTCHARSET UTF8 "/DVERSION=$version" "/DEXE=$PWD\dist\uulan.exe" "/DVDD=$vdd" "/DOUTFILE=$PWD\dist\screenbridge-setup.exe" installer\uulan.nsi
+& $makensis /V2 /WX /INPUTCHARSET UTF8 "/DVERSION=$version" "/DEXE=$PWD\dist\screenbridge.exe" "/DVDD=$vdd" "/DOUTFILE=$PWD\dist\screenbridge-setup.exe" installer\screenbridge.nsi
 if ($LASTEXITCODE -ne 0) { throw 'makensis failed' }
-"dist\uulan.exe, dist\screenbridge-setup.exe $version"
+"dist\screenbridge.exe, dist\screenbridge-setup.exe $version"

@@ -33,20 +33,21 @@ xcodebuild \
   -scheme ScreenBridgeIOS \
   -configuration Release \
   -destination "generic/platform=iOS" \
-  -archivePath "$work/uulan.xcarchive" \
+  -archivePath "$work/screenbridge-ios.xcarchive" \
   -derivedDataPath "$work/DerivedData" \
   CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
   CURRENT_PROJECT_VERSION="$build" \
   -quiet archive
 
-app=$(find "$work/uulan.xcarchive/Products/Applications" -maxdepth 1 -name '*.app' | head -1)
+app=$(find "$work/screenbridge-ios.xcarchive/Products/Applications" -maxdepth 1 -name '*.app' | head -1)
 [[ -n $app ]] || { echo "no .app in the archive" >&2; exit 1; }
 mkdir -p "$work/Payload"
 cp -R "$app" "$work/Payload/"
-if [[ -n ${UULAN_NIGHTLY_SHA:-} ]]; then
+nightly_sha=${SCREENBRIDGE_NIGHTLY_SHA:-${UULAN_NIGHTLY_SHA:-}}
+if [[ -n $nightly_sha ]]; then
   plist="$work/Payload/$(basename "$app")/Info.plist"
-  /usr/libexec/PlistBuddy -c "Delete :UulanNightlySHA" "$plist" 2>/dev/null || true
-  /usr/libexec/PlistBuddy -c "Add :UulanNightlySHA string $UULAN_NIGHTLY_SHA" "$plist"
+  /usr/libexec/PlistBuddy -c "Delete :ScreenBridgeNightlySHA" "$plist" 2>/dev/null || true
+  /usr/libexec/PlistBuddy -c "Add :ScreenBridgeNightlySHA string $nightly_sha" "$plist"
 fi
 (cd "$work" && zip -qry screenbridge.ipa Payload)
 

@@ -6,7 +6,7 @@ ScreenBridge 当前桌面和移动控制端基线来自 [jizizr/uulan](https://g
 
 上游没有提供一个单独的 `THIRD_PARTY_NOTICES` 文件。因此本文件不声称所有依赖都已获统一再授权，也不替代构建产物的依赖清点。
 
-ScreenBridge 从该快照开始独立演进。首次导入保留上游 crate、Swift module、FFI 和协议内部名称，以降低跨语言 ABI 与协议兼容风险；产品显示名、项目文档和后续行为以 ScreenBridge 的 OpenSpec change 为准。
+ScreenBridge 从该快照开始独立演进。首次导入曾保留上游 crate、Swift module、FFI 和协议内部名称，以降低跨语言 ABI 与协议兼容风险；后续改名已将这些代码和构建产物统一为 ScreenBridge 名称。仍保留的 `uulan` 标识只用于读取或清理旧版设置、安装、日志、Android 偏好和传输临时文件；局域网线协议没有因改名而改变。
 
 ## 当前安全限制
 

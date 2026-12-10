@@ -310,7 +310,7 @@ pub fn default_downloads() -> PathBuf {
     home.unwrap_or_else(std::env::temp_dir).join("Downloads")
 }
 
-/// Downloads for saved batches, this process's temp folder ("uulan-files") for staged ones.
+/// Downloads for saved batches, this process's temp folder ("screenbridge-files") for staged ones.
 pub fn default_dest(p: Purpose) -> PathBuf {
     match p {
         Purpose::Save => default_downloads(),
@@ -323,7 +323,7 @@ pub fn default_dest(p: Purpose) -> PathBuf {
 
 /// Where staged batches go under a temp folder.
 pub fn stage_root(temp: &Path) -> PathBuf {
-    temp.join("uulan-files")
+    temp.join("screenbridge-files")
 }
 
 /// Removes what earlier runs staged (they end with their session, but a crash leaves them).
@@ -2569,7 +2569,7 @@ mod tests {
     fn tmpdir(tag: &str) -> PathBuf {
         static N: AtomicU32 = AtomicU32::new(0);
         let n = N.fetch_add(1, Relaxed);
-        let d = std::env::temp_dir().join(format!("uulan-files-{tag}-{}-{n}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("screenbridge-files-{tag}-{}-{n}", std::process::id()));
         fs::create_dir_all(&d).unwrap();
         d
     }

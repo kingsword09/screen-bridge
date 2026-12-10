@@ -1,4 +1,4 @@
-//! Windows host: shares this PC's screen with a uulan viewer (Windows or Mac), speaking the
+//! Windows host: shares this PC's screen with a ScreenBridge viewer (Windows or Mac), speaking the
 //! same protocol v3 as the Mac host (see PROTOCOL.md).
 //!
 //! Desktop Duplication -> D3D11 video processor (NV12) -> hardware MFT encoder -> paced UDP,
@@ -25,7 +25,7 @@ mod udp;
 pub mod vdisplay;
 
 use crate::proto::*;
-use uulan_core::secure::AuthThrottle;
+use screenbridge_core::secure::AuthThrottle;
 use anyhow::{Context, Result};
 use session::Session;
 use std::io::Write;
@@ -69,7 +69,7 @@ fn open_log() {
     open_log_named("host.log");
 }
 
-/// The service and the system host log to %ProgramData%\uulan (SYSTEM's %APPDATA% is buried
+/// The service and the system host log to %ProgramData%\ScreenBridge (SYSTEM's %APPDATA% is buried
 /// in System32).
 pub(crate) fn open_log_at(path: &std::path::Path) {
     if let Some(dir) = path.parent() {
@@ -83,7 +83,7 @@ pub(crate) fn open_log_at(path: &std::path::Path) {
 
 fn open_log_named(name: &str) {
     if let Ok(dir) = std::env::var("APPDATA") {
-        let dir = std::path::Path::new(&dir).join("uulan");
+        let dir = std::path::Path::new(&dir).join("ScreenBridge");
         let _ = std::fs::create_dir_all(&dir);
         if let Ok(f) = std::fs::File::create(dir.join(name)) {
             *LOG.lock().unwrap() = Some(f);
@@ -370,11 +370,13 @@ pub fn start(opts: HostOptions) -> Result<Arc<Server>> {
     // A host that died with the privacy screen up left the pointer hidden for the whole session.
     privacy::show_pointer();
     // Staged by a session that did not end cleanly.
-    crate::files::clean_stage(&user_stage());
+    let stage = user_stage();
+    crate::files::clean_stage(&stage);
+    crate::files::clean_stage(&stage.with_file_name("uulan-files"));
     let udp = udp::Udp::bind(opts.port + 1)?;
     udp.start();
     let listener = TcpListener::bind(SocketAddr::from(([0, 0, 0, 0], opts.port)))
-        .with_context(|| format!("TCP 端口 {} 已被占用：另一个 uulan（或别的程序）正在用它，退出它后再打开「允许被控」", opts.port))?;
+        .with_context(|| format!("TCP 端口 {} 已被占用：另一个 ScreenBridge（或别的程序）正在用它，退出它后再打开「允许被控」", opts.port))?;
     let name = std::env::var("COMPUTERNAME").unwrap_or_else(|_| "Windows".into());
     let enabled = Arc::new(AtomicBool::new(true));
     let server = Arc::new(Server {
@@ -411,7 +413,7 @@ pub fn start(opts: HostOptions) -> Result<Arc<Server>> {
     })?;
     let ds = displays::all();
     log(format!(
-        "uulan host \"{name}\" listening on TCP {port} / UDP {} (discovery {}), {} display(s): {}",
+        "ScreenBridge host \"{name}\" listening on TCP {port} / UDP {} (discovery {}), {} display(s): {}",
         port + 1,
         port + 2,
         ds.len(),
@@ -431,7 +433,7 @@ pub fn run(opts: HostOptions) -> Result<()> {
 /// --host-switch-test [rounds] [ms]: what switching displays does to the pipeline, without a
 /// viewer. Alternates between the displays; each round opens the capture and an encoder (odd
 /// rounds a second, smaller one, like a window-sized stream), keeps the encoder busy for `ms`
-/// and closes everything, logging the times to %APPDATA%\uulan\switch-test.log (not
+/// and closes everything, logging the times to %APPDATA%\ScreenBridge\switch-test.log (not
 /// host.log: a running host is writing that one).
 pub fn switch_test(rounds: u32, ms: u64) {
     use std::sync::atomic::{AtomicU32, AtomicU64};

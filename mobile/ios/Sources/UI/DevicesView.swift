@@ -1,5 +1,5 @@
 import SwiftUI
-import UulanAppleCore
+import ScreenBridgeAppleCore
 
 private struct ConnectTarget: Identifiable {
     let id = UUID()
@@ -355,7 +355,7 @@ private struct ConnectSheet: View {
     @State private var password: String
     @State private var rememberPassword = true
     @State private var selectedDisplayId: UInt32
-    @State private var settings: UulanConnectionSettings
+    @State private var settings: ScreenBridgeConnectionSettings
 
     init(appState: AppState, target: ConnectTarget) {
         self.appState = appState
@@ -392,17 +392,17 @@ private struct ConnectSheet: View {
 
                 Section("本次连接画质") {
                     Picker("分辨率", selection: $settings.resolution) {
-                        ForEach(UulanResolution.allCases) { r in
+                        ForEach(ScreenBridgeResolution.allCases) { r in
                             Text(r.label).tag(r)
                         }
                     }
                     Picker("帧率", selection: $settings.fps) {
-                        ForEach(UulanConnectionSettings.fpsChoices, id: \.self) { f in
+                        ForEach(ScreenBridgeConnectionSettings.fpsChoices, id: \.self) { f in
                             Text("\(f) fps").tag(f)
                         }
                     }
                     Picker("画质", selection: $settings.quality) {
-                        ForEach(UulanQuality.allCases) { q in
+                        ForEach(ScreenBridgeQuality.allCases) { q in
                             Text(q == .custom ? "自定义（\(settings.customMbps) Mbit/s）" : q.label).tag(q)
                         }
                     }
@@ -426,7 +426,7 @@ private struct ConnectSheet: View {
                         }
                     }
                     let hevcAvail = hevcDecodeSupported()
-                    let codecChoices = UulanCodecPref.allCases.filter { hevcAvail || $0 != .hevc }
+                    let codecChoices = ScreenBridgeCodecPref.allCases.filter { hevcAvail || $0 != .hevc }
                     Picker("编码", selection: $settings.codec) {
                         ForEach(codecChoices) { c in
                             Text(c.label).tag(c)

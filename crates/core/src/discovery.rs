@@ -1,4 +1,4 @@
-//! Finds uulan hosts on the LAN by UDP broadcast (port = control port + 2).
+//! Finds ScreenBridge hosts on the LAN by UDP broadcast (port = control port + 2).
 
 use crate::proto::*;
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4, UdpSocket};

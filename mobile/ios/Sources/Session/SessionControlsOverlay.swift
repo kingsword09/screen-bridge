@@ -1,6 +1,6 @@
 import PhotosUI
 import SwiftUI
-import UulanAppleCore
+import ScreenBridgeAppleCore
 
 // MARK: - Session Controls Overlay (Left Margin Stats, Right Quick Rail, Sidebar, Floating Ball, Transfer Bar)
 
@@ -572,7 +572,7 @@ struct SessionControlSidebar: View {
     let safeInsets: EdgeInsets
     let keyboardHeight: CGFloat
 
-    @State private var combos: [UulanRemoteCombo] = []
+    @State private var combos: [ScreenBridgeRemoteCombo] = []
     @State private var showCombos = false
     @State private var pickedPrivacyPhoto: PhotosPickerItem?
 
@@ -758,7 +758,7 @@ struct SessionControlSidebar: View {
             sidebarMenuPicker(
                 title: "分辨率",
                 valueLabel: viewModel.settings.resolution.label,
-                options: UulanResolution.allCases.map { ($0, $0.label) },
+                options: ScreenBridgeResolution.allCases.map { ($0, $0.label) },
                 selection: viewModel.settings.resolution
             ) { next in
                 var s = viewModel.settings
@@ -769,7 +769,7 @@ struct SessionControlSidebar: View {
             sidebarMenuPicker(
                 title: "帧率",
                 valueLabel: "\(viewModel.settings.fps) fps",
-                options: UulanConnectionSettings.fpsChoices.map { ($0, "\($0) fps") },
+                options: ScreenBridgeConnectionSettings.fpsChoices.map { ($0, "\($0) fps") },
                 selection: viewModel.settings.fps
             ) { next in
                 var s = viewModel.settings
@@ -782,7 +782,7 @@ struct SessionControlSidebar: View {
                 valueLabel: viewModel.settings.quality == .custom
                     ? "自定义 \(viewModel.settings.customMbps)M"
                     : viewModel.settings.quality.label,
-                options: UulanQuality.allCases.map { ($0, $0.label) },
+                options: ScreenBridgeQuality.allCases.map { ($0, $0.label) },
                 selection: viewModel.settings.quality
             ) { next in
                 var s = viewModel.settings
@@ -791,7 +791,7 @@ struct SessionControlSidebar: View {
             }
 
             let hevcAvail = hevcDecodeSupported()
-            let codecOptions: [(UulanCodecPref, String)] = UulanCodecPref.allCases.compactMap { c in
+            let codecOptions: [(ScreenBridgeCodecPref, String)] = ScreenBridgeCodecPref.allCases.compactMap { c in
                 if c == .hevc && !hevcAvail { return nil }
                 return (c, c.label)
             }

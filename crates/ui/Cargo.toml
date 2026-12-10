@@ -1,14 +1,14 @@
 [package]
-name = "uulan-ui"
+name = "screenbridge-ui"
 version = "0.5.0"
 edition = "2021"
 license = "MIT"
 repository = "https://github.com/kingsword09/screen-bridge"
 publish = false
-description = "uulan main window, settings and tray (GPUI), shared by macOS and Windows"
+description = "ScreenBridge main window, settings and tray (GPUI), shared by macOS and Windows"
 
 [dependencies]
-uulan-core = { path = "../core" }
+screenbridge-core = { path = "../core" }
 anyhow = "1"
 # 导出日志: local time for the file name, and the zip (both already in the tree through GPUI).
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
@@ -27,9 +27,9 @@ default-features = false
 features = ["png", "jpeg", "bmp", "gif", "tiff"]
 
 [features]
-# Offscreen screenshots of the UI (macOS Metal) for development: `cargo run -p uulan-ui --features preview --bin ui-preview`.
+# Offscreen screenshots of the UI (macOS Metal) for development: `cargo run -p screenbridge-ui --features preview --bin ui-preview`.
 preview = ["gpui-kit/test-support"]
-# The macOS app icon as PNGs: `cargo run --release -p uulan-ui --features icon-export --bin app-icon -- DIR.iconset`.
+# The macOS app icon as PNGs: `cargo run --release -p screenbridge-ui --features icon-export --bin app-icon -- DIR.iconset`.
 icon-export = []
 
 [[bin]]

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes installer/uulan.ico from the Mac app icon (client/macos/AppIcon.icns).
+"""Makes installer/ScreenBridge.ico from the Mac app icon (client/macos/AppIcon.icns).
 
 16-48 px as 32-bit BMP entries (what every part of Windows and NSIS reads), 256 px as PNG.
 Needs macOS (iconutil) and Pillow. Run again when the app icon changes:
@@ -49,5 +49,5 @@ for size, data in entries:
     offset += len(data)
 for _, data in entries:
     out += data
-(root / "installer/uulan.ico").write_bytes(out)
-print(f"installer/uulan.ico: {len(out)} bytes, sizes {[s for s, _ in entries]}")
+(root / "installer/ScreenBridge.ico").write_bytes(out)
+print(f"installer/ScreenBridge.ico: {len(out)} bytes, sizes {[s for s, _ in entries]}")

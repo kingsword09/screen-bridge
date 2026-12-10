@@ -5,7 +5,7 @@
 use std::borrow::Cow;
 use std::io::Cursor;
 use std::path::Path;
-use uulan_core::config;
+use screenbridge_core::config;
 
 /// Longer side of the picture: the host's screens are 4K at most.
 const MAX_SIDE: u32 = 3840;

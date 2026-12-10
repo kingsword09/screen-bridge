@@ -5,26 +5,25 @@
 //! capture or send input to: the viewer saw a frozen or black picture and could not unlock. A
 //! SYSTEM process in the user's session can, so:
 //!
-//!   uulan.exe --install-service    (as administrator) copies uulan.exe to
-//!                                  %ProgramFiles%\uulan (unless it runs from there: the setup
-//!                                  program, installer/uulan.nsi, installs it there) and registers
-//!                                  the auto-start service "uulan" (LocalSystem); again to update it
-//!   uulan.exe --uninstall-service
-//!   uulan.exe --service            the service: keeps one system host running in the session
+//!   screenbridge.exe --install-service    (as administrator) copies the app to
+//!                                  %ProgramFiles%\ScreenBridge and registers the auto-start
+//!                                  service "ScreenBridge" (LocalSystem); also migrates legacy uulan.
+//!   screenbridge.exe --uninstall-service
+//!   screenbridge.exe --service     the service: keeps one system host running in the session
 //!                                  at the console, restarts it when it exits or the session
 //!                                  changes (sign-out, switch user)
-//!   uulan.exe --system-host        the host as SYSTEM in that session (desktop.rs makes its
+//!   screenbridge.exe --system-host the host as SYSTEM in that session (desktop.rs makes its
 //!                                  capture / input / cursor threads follow the input desktop)
 //!
 //! The system host takes port, password and 允许被控 from the console user's config.json (what
-//! the app's 本机 page saves; cached in %ProgramData%\uulan for the sign-in screen, readable by
+//! the app's 本机 page saves; cached in %ProgramData%\ScreenBridge for the sign-in screen, readable by
 //! SYSTEM and administrators only). It reports to the app through service-status.json next to
 //! that config, and takes "disconnect" from a service-cmd file there. The app doesn't open its
 //! own host while the service runs.
 //!
 //! Once someone is signed in, the system host takes connections only while the app runs, as on
-//! a Mac: quitting uulan (or ending it in Task Manager) ends the session and the PC can't be
-//! controlled until uulan is opened again. Nobody signed in (the sign-in screen after a restart)
+//! a Mac: quitting ScreenBridge (or ending it in Task Manager) ends the session and the PC can't be
+//! controlled until ScreenBridge is opened again. Nobody signed in (the sign-in screen after a restart)
 //! or within APP_GRACE of signing in (the app is starting with Windows), it does without.
 
 use super::{log, HostOptions, Server};
@@ -49,7 +48,8 @@ use windows::Win32::System::Threading::{
     CREATE_UNICODE_ENVIRONMENT, EVENT_MODIFY_STATE, PROCESS_INFORMATION, STARTUPINFOW,
 };
 
-pub const NAME: PCWSTR = w!("uulan");
+pub const NAME: PCWSTR = w!("ScreenBridge");
+const LEGACY_NAME: PCWSTR = w!("uulan");
 const DISPLAY_NAME: PCWSTR = w!("ScreenBridge 被控服务");
 const NO_SESSION: u32 = 0xFFFF_FFFF;
 
@@ -57,14 +57,30 @@ fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
-/// %ProgramData%\uulan: the service's logs and the cached host settings.
+/// %ProgramData%\ScreenBridge: the service's logs and the cached host settings.
 pub fn data_dir() -> PathBuf {
+    let base = std::env::var_os("ProgramData").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("C:\\ProgramData"));
+    base.join("ScreenBridge")
+}
+
+/// Previous product data remains readable for one-time migration and log access.
+pub fn legacy_data_dir() -> PathBuf {
     let base = std::env::var_os("ProgramData").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("C:\\ProgramData"));
     base.join("uulan")
 }
 
+/// Legacy per-user product data, used to migrate a config if core has not copied it yet.
+pub fn legacy_user_data_dir() -> PathBuf {
+    user_roaming_dir().map(|p| p.join("uulan")).unwrap_or_else(|| PathBuf::from("C:\\Users\\Default\\AppData\\Roaming\\uulan"))
+}
+
 /// Where --install-service puts the exe the service runs.
 pub fn installed_exe() -> PathBuf {
+    let base = std::env::var_os("ProgramFiles").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("C:\\Program Files"));
+    base.join("ScreenBridge").join("screenbridge.exe")
+}
+
+pub fn legacy_installed_exe() -> PathBuf {
     let base = std::env::var_os("ProgramFiles").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("C:\\Program Files"));
     base.join("uulan").join("uulan.exe")
 }
@@ -81,12 +97,19 @@ impl Drop for Sc {
     }
 }
 
-fn open(scm_access: u32, access: u32) -> Option<(Sc, Sc)> {
+fn open_named(scm_access: u32, access: u32, name: PCWSTR) -> Option<(Sc, Sc)> {
     unsafe {
         let scm = Sc(OpenSCManagerW(PCWSTR::null(), PCWSTR::null(), scm_access).ok()?);
-        let svc = Sc(OpenServiceW(scm.0, NAME, access).ok()?);
+        let svc = Sc(OpenServiceW(scm.0, name, access).ok()?);
         Some((scm, svc))
     }
+}
+
+fn open_both(scm_access: u32, access: u32) -> Vec<(Sc, Sc)> {
+    let mut out = Vec::new();
+    if let Some(service) = open_named(scm_access, access, NAME) { out.push(service); }
+    if let Some(service) = open_named(scm_access, access, LEGACY_NAME) { out.push(service); }
+    out
 }
 
 fn query(svc: &Sc) -> Option<SERVICE_STATUS_CURRENT_STATE> {
@@ -97,8 +120,9 @@ fn query(svc: &Sc) -> Option<SERVICE_STATUS_CURRENT_STATE> {
 
 /// None: not installed.
 pub fn state() -> Option<SERVICE_STATUS_CURRENT_STATE> {
-    let (_scm, svc) = open(SC_MANAGER_CONNECT, SERVICE_QUERY_STATUS)?;
-    query(&svc)
+    let services = open_both(SC_MANAGER_CONNECT, SERVICE_QUERY_STATUS);
+    services.iter().filter_map(|(_, svc)| query(svc)).find(|state| *state == SERVICE_RUNNING)
+        .or_else(|| services.first().and_then(|(_, svc)| query(svc)))
 }
 
 pub fn running() -> bool {
@@ -108,14 +132,15 @@ pub fn running() -> bool {
 /// Stops the service if it runs (the setup program, before it replaces the exe). A stop, not a
 /// failure, so the failure actions don't start it again.
 pub fn stop() {
-    if let Some((_scm, svc)) = open(SC_MANAGER_CONNECT, SERVICE_STOP | SERVICE_QUERY_STATUS) {
+    for (_scm, svc) in open_both(SC_MANAGER_CONNECT, SERVICE_STOP | SERVICE_QUERY_STATUS) {
         stop_service(&svc);
     }
 }
 
-/// Installed by the setup program: the files in %ProgramFiles%\uulan are its to remove.
+/// Installed by the ScreenBridge or legacy setup program.
 fn setup_installed() -> bool {
     installed_exe().with_file_name("uninstall.exe").exists()
+        || legacy_installed_exe().with_file_name("uninstall.exe").exists()
 }
 
 /// The installed copy is this build (same size and modification time: install copies it).
@@ -163,7 +188,8 @@ fn protect(dir: &Path) {
         .status();
 }
 
-const FIREWALL_RULE: &str = "uulan 被控服务";
+const FIREWALL_RULE: &str = "ScreenBridge 被控服务";
+const LEGACY_FIREWALL_RULE: &str = "uulan 被控服务";
 
 /// A process in the background gets no firewall prompt: allow the installed exe in (private and
 /// domain networks, like the prompt's default; not public ones).
@@ -172,10 +198,11 @@ fn firewall(add: bool) {
     let netsh = |args: Vec<String>| {
         let _ = std::process::Command::new("netsh").args(args).creation_flags(CREATE_NO_WINDOW.0).status();
     };
-    let base = |verb: &str| vec!["advfirewall".into(), "firewall".into(), verb.into(), "rule".into(), format!("name={FIREWALL_RULE}")];
-    netsh(base("delete"));
+    let base = |verb: &str, name: &str| vec!["advfirewall".into(), "firewall".into(), verb.into(), "rule".into(), format!("name={name}")];
+    netsh(base("delete", FIREWALL_RULE));
+    netsh(base("delete", LEGACY_FIREWALL_RULE));
     if add {
-        let mut a = base("add");
+        let mut a = base("add", FIREWALL_RULE);
         a.extend([
             "dir=in".into(),
             "action=allow".into(),
@@ -187,14 +214,18 @@ fn firewall(add: bool) {
     }
 }
 
-/// --install-service (as administrator): copies this exe to %ProgramFiles%\uulan, (re)registers
+/// --install-service (as administrator): copies this exe to %ProgramFiles%\ScreenBridge, (re)registers
 /// the service and starts it.
 pub fn install() -> Result<()> {
     unsafe {
         let scm = Sc(OpenSCManagerW(PCWSTR::null(), PCWSTR::null(), SC_MANAGER_ALL_ACCESS)
             .context("需要以管理员身份运行 (run as administrator)")?);
         let existing = OpenServiceW(scm.0, NAME, SERVICE_ALL_ACCESS).ok().map(Sc);
+        let legacy = OpenServiceW(scm.0, LEGACY_NAME, SERVICE_ALL_ACCESS).ok().map(Sc);
         if let Some(s) = &existing {
+            stop_service(s);
+        }
+        if let Some(s) = &legacy {
             stop_service(s);
         }
         let target = installed_exe();
@@ -261,11 +292,19 @@ pub fn install() -> Result<()> {
             lpsaActions: actions.as_mut_ptr(),
         };
         let _ = ChangeServiceConfig2W(svc.0, SERVICE_CONFIG_FAILURE_ACTIONS, Some(&fa as *const _ as *const _));
+        if let Some(old) = legacy {
+            let _ = DeleteService(old.0);
+        }
+        migrate_legacy_service_data();
         protect(&data_dir());
         firewall(true);
         // The virtual monitor for when this PC has none (vdisplay.rs): not having it is no reason
         // to fail the service.
-        if let Err(e) = super::vdisplay::install(&me.parent().unwrap().join("vdd")) {
+        let vdd_src = [me.parent().unwrap().join("vdd"), legacy_installed_exe().parent().unwrap().join("vdd")]
+            .into_iter()
+            .find(|p| ["MttVDD.inf", "MttVDD.dll", "MttVDD.cat"].iter().all(|f| p.join(f).is_file()))
+            .unwrap_or_else(|| me.parent().unwrap().join("vdd"));
+        if let Err(e) = super::vdisplay::install(&vdd_src) {
             eprintln!("虚拟显示器没有装上（没有显示器时就连不上）：{e:#}");
         }
         StartServiceW(svc.0, None).context("无法启动服务")?;
@@ -278,9 +317,14 @@ pub fn install() -> Result<()> {
 
 /// --uninstall-service (as administrator).
 pub fn uninstall() -> Result<()> {
-    let (_scm, svc) = open(SC_MANAGER_ALL_ACCESS, SERVICE_ALL_ACCESS).ok_or_else(|| anyhow!("服务没有安装，或需要以管理员身份运行"))?;
-    stop_service(&svc);
-    unsafe { DeleteService(svc.0)? };
+    let services = open_both(SC_MANAGER_ALL_ACCESS, SERVICE_ALL_ACCESS);
+    if services.is_empty() {
+        return Err(anyhow!("服务没有安装，或需要以管理员身份运行"));
+    }
+    for (_scm, svc) in services {
+        stop_service(&svc);
+        unsafe { DeleteService(svc.0)? };
+    }
     firewall(false);
     super::vdisplay::uninstall();
     super::display_off::recover();
@@ -289,6 +333,8 @@ pub fn uninstall() -> Result<()> {
         let _ = std::fs::remove_dir_all(super::vdisplay::dir());
         let _ = std::fs::remove_file(installed_exe());
         let _ = std::fs::remove_dir(installed_exe().parent().unwrap());
+        let _ = std::fs::remove_file(legacy_installed_exe());
+        let _ = std::fs::remove_dir(legacy_installed_exe().parent().unwrap());
     }
     Ok(())
 }
@@ -328,7 +374,7 @@ static STOP: AtomicBool = AtomicBool::new(false);
 
 /// --service: run by the service control manager.
 pub fn run_service() -> Result<()> {
-    let mut name = wide("uulan");
+    let mut name = wide("ScreenBridge");
     let table = [
         SERVICE_TABLE_ENTRYW { lpServiceName: PWSTR(name.as_mut_ptr()), lpServiceProc: Some(service_main) },
         SERVICE_TABLE_ENTRYW::default(),
@@ -371,6 +417,7 @@ unsafe extern "system" fn handler(ctl: u32, _ty: u32, _data: *mut core::ffi::c_v
 unsafe extern "system" fn service_main(_argc: u32, _argv: *mut PWSTR) {
     let Ok(h) = RegisterServiceCtrlHandlerExW(NAME, Some(handler), None) else { return };
     STATUS.store(h.0 as isize, Relaxed);
+    migrate_legacy_service_data();
     super::open_log_at(&data_dir().join("service.log"));
     report(SERVICE_RUNNING, 0);
     supervise();
@@ -383,10 +430,12 @@ unsafe fn stop_child(p: HANDLE) {
     let pid = GetProcessId(p);
     let mut signaled = false;
     if pid != 0 {
-        let name = wide(&format!("Global\\uulan-system-host-stop-{pid}"));
-        if let Ok(ev) = OpenEventW(EVENT_MODIFY_STATE, false, PCWSTR(name.as_ptr())) {
-            signaled = SetEvent(ev).is_ok();
-            let _ = CloseHandle(ev);
+        for prefix in ["ScreenBridge", "uulan"] {
+            let name = wide(&format!("Global\\{prefix}-system-host-stop-{pid}"));
+            if let Ok(ev) = OpenEventW(EVENT_MODIFY_STATE, false, PCWSTR(name.as_ptr())) {
+                signaled |= SetEvent(ev).is_ok();
+                let _ = CloseHandle(ev);
+            }
         }
     }
     if signaled && WaitForSingleObject(p, 5000) == WAIT_OBJECT_0 {
@@ -523,9 +572,13 @@ pub fn user_token() -> Option<UserToken> {
     Some(UserToken(t))
 }
 
-/// %APPDATA%\uulan of the console user: their config.json, and where the app and the system
+/// %APPDATA%\ScreenBridge of the console user: their config.json, and where the app and system
 /// host talk.
 pub fn user_data_dir() -> Option<PathBuf> {
+    user_roaming_dir().map(|p| p.join("ScreenBridge"))
+}
+
+fn user_roaming_dir() -> Option<PathBuf> {
     use windows::Win32::System::Com::CoTaskMemFree;
     use windows::Win32::UI::Shell::{SHGetKnownFolderPath, FOLDERID_RoamingAppData, KF_FLAG_DEFAULT};
     let t = user_token()?;
@@ -533,7 +586,7 @@ pub fn user_data_dir() -> Option<PathBuf> {
         let p = SHGetKnownFolderPath(&FOLDERID_RoamingAppData, KF_FLAG_DEFAULT, t.0).ok()?;
         let s = p.to_string().ok();
         CoTaskMemFree(Some(p.0 as *const _));
-        Some(PathBuf::from(s?).join("uulan"))
+        Some(PathBuf::from(s?))
     }
 }
 
@@ -578,12 +631,34 @@ fn cache_path() -> PathBuf {
     data_dir().join("host.json")
 }
 
+fn migrate_legacy_service_data() {
+    let new = data_dir();
+    let old = legacy_data_dir();
+    let _ = std::fs::create_dir_all(&new);
+    for name in ["host.json", "service.log", "old.log"] {
+        let dst = new.join(name);
+        let src = old.join(name);
+        if !dst.exists() && src.exists() {
+            let _ = std::fs::copy(src, dst);
+        }
+    }
+}
+
 /// The console user's host settings; the cached ones at the sign-in screen.
 fn host_config(cached: &mut Option<HostConfig>) -> HostConfig {
-    let user = user_data_dir()
-        .and_then(|d| std::fs::read(d.join("config.json")).ok())
-        .and_then(|b| serde_json::from_slice::<Config>(&b).ok())
-        .map(|c| c.host);
+    let user = user_data_dir().and_then(|dir| {
+        let current = dir.join("config.json");
+        if let Ok(bytes) = std::fs::read(&current) {
+            if let Some(config) = serde_json::from_slice::<Config>(&bytes).ok() {
+                return Some(config.host);
+            }
+        }
+        // Read the previous user's config until the app performs its own migration. This SYSTEM
+        // process must not create files in the user's roaming directory or change its ACLs.
+        let old_bytes = std::fs::read(legacy_user_data_dir().join("config.json")).ok()?;
+        let config = serde_json::from_slice::<Config>(&old_bytes).ok()?;
+        Some(config.host)
+    });
     match user {
         Some(h) => {
             let changed = cached.as_ref().is_none_or(|c| c.port != h.port || c.password != h.password || c.enabled != h.enabled);
@@ -597,7 +672,11 @@ fn host_config(cached: &mut Option<HostConfig>) -> HostConfig {
         }
         None => {
             if cached.is_none() {
-                *cached = std::fs::read(cache_path()).ok().and_then(|b| serde_json::from_slice(&b).ok());
+                let bytes = std::fs::read(cache_path()).ok().or_else(|| std::fs::read(legacy_data_dir().join("host.json")).ok());
+                *cached = bytes.as_deref().and_then(|b| serde_json::from_slice(b).ok());
+                if let Some(config) = cached.as_ref() {
+                    if let Ok(bytes) = serde_json::to_vec(config) { let _ = std::fs::write(cache_path(), bytes); }
+                }
             }
             cached.clone().unwrap_or_default()
         }
@@ -612,20 +691,18 @@ fn effective(h: &HostConfig) -> bool {
 /// Windows a little later, and a viewer who just signed in from the sign-in screen goes on.
 const APP_GRACE: Duration = Duration::from_secs(120);
 
-/// The app runs in this session: it holds Local\uulan-app (win/instance.rs), and this process
-/// is in the same session, so Local\ is the same namespace.
+/// The app runs in this session: new builds hold Local\ScreenBridge-app and old builds hold
+/// Local\uulan-app (win/instance.rs). This process is in the same session, so Local\ matches.
 fn app_running() -> bool {
     use windows::Win32::Foundation::ERROR_ACCESS_DENIED;
     use windows::Win32::System::Threading::{OpenMutexW, SYNCHRONIZATION_SYNCHRONIZE};
     unsafe {
-        match OpenMutexW(SYNCHRONIZATION_SYNCHRONIZE, false, w!("Local\\uulan-app")) {
-            Ok(h) => {
-                let _ = CloseHandle(h);
-                true
+        [w!("Local\\ScreenBridge-app"), w!("Local\\uulan-app")].into_iter().any(|name| {
+            match OpenMutexW(SYNCHRONIZATION_SYNCHRONIZE, false, name) {
+                Ok(h) => { let _ = CloseHandle(h); true }
+                Err(e) => e.code() == ERROR_ACCESS_DENIED.to_hresult(),
             }
-            // It exists.
-            Err(e) => e.code() == ERROR_ACCESS_DENIED.to_hresult(),
-        }
+        })
     }
 }
 
@@ -633,32 +710,38 @@ fn app_running() -> bool {
 /// starts it again) or it is terminated.
 pub fn run_system_host() -> Result<()> {
     super::SYSTEM_MODE.store(true, Relaxed);
+    migrate_legacy_service_data();
     super::open_log_at(&data_dir().join("system-host.log"));
-    struct StopEvent(Option<HANDLE>);
+    struct StopEvent([Option<HANDLE>; 2]);
     impl StopEvent {
         fn wait(&self, timeout_ms: u32) -> bool {
-            match self.0 {
-                Some(ev) => unsafe { WaitForSingleObject(ev, timeout_ms) == WAIT_OBJECT_0 },
-                None => {
-                    if timeout_ms > 0 {
-                        std::thread::sleep(Duration::from_millis(timeout_ms as u64));
-                    }
-                    false
-                }
+            for ev in self.0.iter().flatten() {
+                if unsafe { WaitForSingleObject(*ev, 0) } == WAIT_OBJECT_0 { return true; }
+            }
+            if let Some(ev) = self.0.iter().flatten().next() {
+                unsafe { WaitForSingleObject(*ev, timeout_ms) == WAIT_OBJECT_0 }
+            } else {
+                if timeout_ms > 0 { std::thread::sleep(Duration::from_millis(timeout_ms as u64)); }
+                false
             }
         }
     }
     impl Drop for StopEvent {
         fn drop(&mut self) {
-            if let Some(ev) = self.0.take() {
+            for ev in self.0.iter_mut().filter_map(Option::take) {
                 unsafe {
                     let _ = CloseHandle(ev);
                 }
             }
         }
     }
-    let stop_name = wide(&format!("Global\\uulan-system-host-stop-{}", std::process::id()));
-    let stop_ev = StopEvent(unsafe { CreateEventW(None, true, false, PCWSTR(stop_name.as_ptr())).ok() });
+    let pid = std::process::id();
+    let make_stop_event = |prefix: &str| {
+        let name = wide(&format!("Global\\{prefix}-system-host-stop-{pid}"));
+        unsafe { CreateEventW(None, true, false, PCWSTR(name.as_ptr())).ok() }
+    };
+    // Keep creating the legacy event so an older service supervisor can still stop this child.
+    let stop_ev = StopEvent([make_stop_event("ScreenBridge"), make_stop_event("uulan")]);
     let mut cached = None;
     let mut cfg = host_config(&mut cached);
     log(format!("system host: port {}, enabled {}", cfg.port, effective(&cfg)));
@@ -722,11 +805,11 @@ pub fn run_system_host() -> Result<()> {
         }
         let app = signed_in && app_running();
         if app && !app_seen {
-            log("system host: the uulan app is running");
+            log("system host: the ScreenBridge app is running");
             app_seen = true;
             grace_until = None;
         } else if !app && app_seen {
-            log("system host: the uulan app quit or was ended: disconnecting, no connections until it runs again");
+            log("system host: the ScreenBridge app quit or was ended: disconnecting, no connections until it runs again");
             app_seen = false;
             server.disconnect();
         }

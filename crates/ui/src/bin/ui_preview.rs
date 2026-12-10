@@ -1,31 +1,31 @@
 //! Renders every page of the main window offscreen (macOS Metal) and saves PNGs, so the UI can
 //! be checked without opening a window:
-//!   cargo run -p uulan-ui --features preview --bin ui-preview -- OUT_DIR
+//!   cargo run -p screenbridge-ui --features preview --bin ui-preview -- OUT_DIR
 
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::*;
-use uulan_core::config::{Appearance, Config, SavedHost};
-use uulan_core::discovery::Found;
-use uulan_core::proto::{DisplayInfo, OS_MAC, OS_WINDOWS};
-use uulan_ui::{AppState, MainView, Page, Platform};
+use screenbridge_core::config::{Appearance, Config, SavedHost};
+use screenbridge_core::discovery::Found;
+use screenbridge_core::proto::{DisplayInfo, OS_MAC, OS_WINDOWS};
+use screenbridge_ui::{AppState, MainView, Page, Platform};
 use std::sync::Arc;
 
 fn main() {
     let out = std::env::args().nth(1).unwrap_or_else(|| ".".into());
     let mut cx = HeadlessAppContext::with_platform(
         gpui_kit::platform::current_platform(true).text_system(),
-        Arc::new(uulan_ui::AppAssets),
+        Arc::new(screenbridge_ui::AppAssets),
         gpui_kit::platform::current_headless_renderer,
     );
     cx.update(|cx| {
         gpui_kit::init(cx);
-        uulan_ui::theme_init(cx);
+        screenbridge_ui::theme_init(cx);
     });
     let platform = Platform {
         device_name: "DESKTOP-PC".into(),
         os: OS_WINDOWS,
         hevc_available: Arc::new(|| true),
-        run_session: Arc::new(|req, _| uulan_core::session::SessionEnd {
+        run_session: Arc::new(|req, _| screenbridge_core::session::SessionEnd {
             settings: req.settings,
             display_id: 0,
             host_name: None,
@@ -35,7 +35,7 @@ fn main() {
         }),
         host: Some(Arc::new(FakeHost)),
         session_command: None,
-        diagnostics: Arc::new(uulan_ui::Diagnostics::default),
+        diagnostics: Arc::new(screenbridge_ui::Diagnostics::default),
     };
     let mut cfg = Config::default();
     cfg.host.password = "735102".into();
@@ -87,7 +87,7 @@ fn main() {
         })
         .expect("open window");
     for (appearance, mode) in [(Appearance::Dark, "dark"), (Appearance::Light, "light")] {
-    cx.update(|cx| uulan_ui::theme_apply(appearance, cx));
+    cx.update(|cx| screenbridge_ui::theme_apply(appearance, cx));
     for (page, name) in [(Page::Devices, "devices"), (Page::Host, "host"), (Page::Settings, "settings"), (Page::About, "about")] {
         cx.update(|cx| state.update(cx, |s, cx| {
             s.cfg.ui.appearance = appearance;
@@ -109,7 +109,7 @@ fn main() {
 
     // 本机 › 密码 › 自定义: the password being edited (in a taller window: the row is below the
     // fold of the usual one).
-    cx.update(|cx| uulan_ui::theme_apply(Appearance::Dark, cx));
+    cx.update(|cx| screenbridge_ui::theme_apply(Appearance::Dark, cx));
     cx.update(|cx| {
         state.update(cx, |s, cx| {
             s.cfg.ui.appearance = Appearance::Dark;
@@ -149,12 +149,12 @@ fn main() {
     // 关于 after 导出日志: where the zip went, and a failure.
     for (export, name) in [
         (
-            uulan_ui::LogExport::Done(r"C:\Users\me\Desktop\uulan-日志-DESKTOP-PC-20261208-142530.zip".into()),
+            screenbridge_ui::LogExport::Done(r"C:\Users\me\Desktop\ScreenBridge-日志-DESKTOP-PC-20261208-142530.zip".into()),
             "exported",
         ),
-        (uulan_ui::LogExport::Failed("写入 C:\\Users\\me\\Desktop\\uulan-日志.zip.part: 拒绝访问。 (os error 5)".into()), "export-failed"),
+        (screenbridge_ui::LogExport::Failed("写入 C:\\Users\\me\\Desktop\\ScreenBridge-日志.zip.part: 拒绝访问。 (os error 5)".into()), "export-failed"),
     ] {
-        cx.update(|cx| uulan_ui::theme_apply(Appearance::Dark, cx));
+        cx.update(|cx| screenbridge_ui::theme_apply(Appearance::Dark, cx));
         cx.update(|cx| {
             state.update(cx, |s, cx| {
                 s.cfg.ui.appearance = Appearance::Dark;
@@ -170,10 +170,10 @@ fn main() {
         img.save(&path).expect("save png");
         println!("{path}");
     }
-    cx.update(|cx| state.update(cx, |s, _| s.log_export = uulan_ui::LogExport::Idle));
+    cx.update(|cx| state.update(cx, |s, _| s.log_export = screenbridge_ui::LogExport::Idle));
 
     // 检查更新 found a newer version: the banner on top of 设备, the dot on 关于 and its row.
-    let found = uulan_core::update::Update {
+    let found = screenbridge_core::update::Update {
         version: "0.5.0".into(),
         nightly: false,
         url: "https://github.com/kingsword09/screen-bridge/releases/tag/v0.5.0".into(),
@@ -182,13 +182,13 @@ fn main() {
         assets: Vec::new(),
     };
     for (appearance, mode) in [(Appearance::Dark, "dark"), (Appearance::Light, "light")] {
-        cx.update(|cx| uulan_ui::theme_apply(appearance, cx));
+        cx.update(|cx| screenbridge_ui::theme_apply(appearance, cx));
         for (page, name) in [(Page::Devices, "devices"), (Page::About, "about")] {
             cx.update(|cx| {
                 state.update(cx, |s, cx| {
                     s.cfg.ui.appearance = appearance;
                     s.page = page;
-                    s.update = uulan_ui::UpdateState {
+                    s.update = screenbridge_ui::UpdateState {
                         found: Some(found.clone()),
                         checked_at: Some(std::time::Instant::now()),
                         ..Default::default()
@@ -204,13 +204,13 @@ fn main() {
             println!("{path}");
         }
     }
-    cx.update(|cx| state.update(cx, |s, _| s.update = uulan_ui::UpdateState::default()));
+    cx.update(|cx| state.update(cx, |s, _| s.update = screenbridge_ui::UpdateState::default()));
 
     // A Windows host without the system service: the warning on 本机, in the sidebar and the
     // status bar.
     WINDOWS_NO_SERVICE.store(true, std::sync::atomic::Ordering::Relaxed);
     for (appearance, mode) in [(Appearance::Dark, "dark"), (Appearance::Light, "light")] {
-        cx.update(|cx| uulan_ui::theme_apply(appearance, cx));
+        cx.update(|cx| screenbridge_ui::theme_apply(appearance, cx));
         for (page, name) in [(Page::Host, "host"), (Page::Devices, "devices")] {
             cx.update(|cx| {
                 state.update(cx, |s, cx| {
@@ -239,7 +239,7 @@ fn main() {
     cx.update_window(handle, |_, window, _| window.remove_window()).unwrap();
     cx.run_until_parked();
     let tx = cx.update(|cx| state.read(cx).sender());
-    tx.unbounded_send(uulan_ui::Msg::Tray(uulan_ui::TrayCmd::ShowWindow)).unwrap();
+    tx.unbounded_send(screenbridge_ui::Msg::Tray(screenbridge_ui::TrayCmd::ShowWindow)).unwrap();
     cx.run_until_parked();
     let reopened = cx.update(|cx| cx.windows().iter().any(|w| w.downcast::<gpui_kit::base::Root>().is_some()));
     assert!(reopened, "tray ShowWindow did not open the main window");
@@ -249,23 +249,23 @@ fn main() {
 struct FakeHost;
 /// The fake host is a Windows one without the system service, not run as administrator.
 static WINDOWS_NO_SERVICE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-impl uulan_ui::HostBackend for FakeHost {
+impl screenbridge_ui::HostBackend for FakeHost {
     fn start(&self, _: u16, _: &str, _: Box<dyn Fn(Option<String>) + Send + Sync>) -> anyhow::Result<()> {
         Ok(())
     }
     fn stop(&self) {}
     fn disconnect(&self) {}
     fn set_password(&self, _: &str) {}
-    fn permissions(&self) -> Vec<uulan_ui::Permission> {
+    fn permissions(&self) -> Vec<screenbridge_ui::Permission> {
         if WINDOWS_NO_SERVICE.load(std::sync::atomic::Ordering::Relaxed) {
-            return vec![uulan_ui::Permission {
+            return vec![screenbridge_ui::Permission {
                 name: "锁屏和 UAC 弹窗（系统服务）",
                 granted: false,
                 required: false,
                 hint: "未安装：管理员窗口在前台时对方操作不了；锁屏、登录界面和 UAC 授权弹窗出现时，对方看不到也操作不了",
                 action: "安装服务",
                 done: "已安装",
-                warning: Some(uulan_ui::PermissionWarning {
+                warning: Some(screenbridge_ui::PermissionWarning {
                     short: "没装系统服务：管理员窗口会挡住远程操作",
                     detail: "ScreenBridge 现在以普通权限运行。这台电脑上以管理员身份运行的窗口（任务管理器、安装程序、\
                              UU 远程等远程软件的窗口）在前台时，Windows 会挡住对方的鼠标和键盘，看起来就像鼠标失灵了；\
@@ -275,7 +275,7 @@ impl uulan_ui::HostBackend for FakeHost {
             }];
         }
         vec![
-            uulan_ui::Permission {
+            screenbridge_ui::Permission {
                 name: "屏幕录制",
                 granted: true,
                 required: true,
@@ -284,7 +284,7 @@ impl uulan_ui::HostBackend for FakeHost {
                 done: "已允许",
                 warning: None,
             },
-            uulan_ui::Permission {
+            screenbridge_ui::Permission {
                 name: "辅助功能",
                 granted: false,
                 required: true,

@@ -1,4 +1,4 @@
-//! uulan for Windows and macOS: the shared GPUI main window (devices, this computer,
+//! ScreenBridge for Windows and macOS: the shared GPUI main window (devices, this computer,
 //! settings), and per platform the viewer window and the host (Windows: D3D11 viewer and the
 //! Rust host in win/ and host/; macOS: the Swift host and viewer in ../host, see mac/).
 //!
@@ -21,9 +21,9 @@ mod setup;
 #[cfg(windows)]
 mod win;
 
-use uulan_core::{config, discovery, headless, net, proto, session};
+use screenbridge_core::{config, discovery, headless, net, proto, session};
 #[cfg(windows)]
-use uulan_core::files;
+use screenbridge_core::files;
 
 use anyhow::{bail, Context, Result};
 use config::{CodecPref, Config, Resolution};
@@ -32,9 +32,9 @@ use session::{SessionCtl, SessionEnd, SessionRequest};
 use std::sync::Arc;
 
 const USAGE: &str = "\
-usage: uulan                      open the main window
-       uulan --background         start in the tray / menu bar only
-       uulan <host-ip> [options]  open it and connect right away
+usage: ScreenBridge               open the main window
+       ScreenBridge --background  start in the tray / menu bar only
+       ScreenBridge <host-ip> [options]  open it and connect right away
 
   --port N            control port on the host (default 47800; UDP uses N+1)
   --password PW       host password (default: the one saved by the launcher)
@@ -58,20 +58,20 @@ usage: uulan                      open the main window
   --headless          receive and print stats only (no window)
   --dump FILE         with --headless: write the elementary stream to FILE
   --seconds N         with --headless: exit after N seconds
-  --discover          list uulan hosts on the LAN and exit
+  --discover          list ScreenBridge hosts on the LAN and exit
 
-       uulan --host --password PW [--port N]
+       ScreenBridge --host --password PW [--port N]
                       share this computer's screen without the main window
-       uulan --install-service | --uninstall-service [--quiet]
+       ScreenBridge --install-service | --uninstall-service [--quiet]
                       (Windows, as administrator) the system service that lets the viewer
                       see and use the lock screen, the sign-in screen and UAC prompts
                       (--quiet: errors only on stderr, no message box; the setup program)
-       uulan --host-probe
+       ScreenBridge --host-probe
                       list displays and hardware encoders, then exit
-       uulan --decode-test FILE.h265 [--drop N,N...]
+       ScreenBridge --decode-test FILE.h265 [--drop N,N...]
                       decode an HEVC file with Media Foundation and with the built-in
                       D3D11VA decoder, compare the pictures and the decode times
-       uulan --selftest [SECONDS]
+       ScreenBridge --selftest [SECONDS]
                       (macOS) this Mac's host and viewer against each other over 127.0.0.1:
                       no window, no input; exit code 0 = passed (tools/selftest-mac.sh)
 
@@ -225,7 +225,7 @@ fn main() {
     #[cfg(windows)]
     win::init_crash_diagnostics();
     #[cfg(windows)]
-    uulan_core::set_log_hook(win::log_crumb);
+    screenbridge_core::set_log_hook(win::log_crumb);
     // Finder / LaunchServices may add a process serial number (`-psn_0_1234`) to an app bundle's
     // arguments: not ours.
     let args: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with("-psn_")).collect();
@@ -290,7 +290,7 @@ fn main() {
             return;
         }
         let background = !args.is_empty();
-        uulan_ui::run(platform(), uulan_ui::Launch { background, on_ready: on_ready(), ..Default::default() });
+        screenbridge_ui::run(platform(), screenbridge_ui::Launch { background, on_ready: on_ready(), ..Default::default() });
         return;
     }
     let cli = match parse_args(args) {
@@ -311,15 +311,15 @@ fn main() {
     if !win::instance::claim(&launch_args) {
         return;
     }
-    uulan_ui::run(platform(), uulan_ui::Launch { connect: Some(cli.req), on_ready: on_ready(), ..Default::default() });
+    screenbridge_ui::run(platform(), screenbridge_ui::Launch { connect: Some(cli.req), on_ready: on_ready(), ..Default::default() });
 }
 
-/// Windows: later launches (Start menu, shortcut, `uulan <host>`) reach this app instead of
+/// Windows: later launches (Start menu, shortcut, `ScreenBridge <host>`) reach this app instead of
 /// starting a second one: no arguments shows the window, a host connects to it.
 #[cfg(windows)]
-fn on_ready() -> Option<Box<dyn FnOnce(uulan_ui::MsgSender)>> {
-    use uulan_ui::{Msg, TrayCmd};
-    Some(Box::new(|tx: uulan_ui::MsgSender| {
+fn on_ready() -> Option<Box<dyn FnOnce(screenbridge_ui::MsgSender)>> {
+    use screenbridge_ui::{Msg, TrayCmd};
+    Some(Box::new(|tx: screenbridge_ui::MsgSender| {
         win::instance::on_launch(move |args| {
             if args.is_empty() {
                 let _ = tx.unbounded_send(Msg::Tray(TrayCmd::ShowWindow));
@@ -335,24 +335,24 @@ fn on_ready() -> Option<Box<dyn FnOnce(uulan_ui::MsgSender)>> {
 }
 
 #[cfg(not(windows))]
-fn on_ready() -> Option<Box<dyn FnOnce(uulan_ui::MsgSender)>> {
+fn on_ready() -> Option<Box<dyn FnOnce(screenbridge_ui::MsgSender)>> {
     None
 }
 
 /// What the shared UI needs from this platform.
 #[cfg(target_os = "macos")]
-fn platform() -> uulan_ui::Platform {
+fn platform() -> screenbridge_ui::Platform {
     mac::platform()
 }
 
 /// What the shared UI needs from this platform.
 #[cfg(not(target_os = "macos"))]
-fn platform() -> uulan_ui::Platform {
+fn platform() -> screenbridge_ui::Platform {
     #[cfg(windows)]
-    let host: Option<Arc<dyn uulan_ui::HostBackend>> = Some(Arc::new(host_backend::WinHost::default()));
+    let host: Option<Arc<dyn screenbridge_ui::HostBackend>> = Some(Arc::new(host_backend::WinHost::default()));
     #[cfg(not(windows))]
-    let host: Option<Arc<dyn uulan_ui::HostBackend>> = None;
-    uulan_ui::Platform {
+    let host: Option<Arc<dyn screenbridge_ui::HostBackend>> = None;
+    screenbridge_ui::Platform {
         device_name: std::env::var("COMPUTERNAME").unwrap_or_else(|_| "Windows".into()),
         os: if cfg!(windows) { proto::OS_WINDOWS } else { proto::OS_MAC },
         hevc_available: Arc::new(hevc_available),
@@ -363,12 +363,17 @@ fn platform() -> uulan_ui::Platform {
     }
 }
 
-/// For 关于 → 导出日志: the app's logs (%APPDATA%\uulan), the service's (%ProgramData%\uulan),
+/// For 关于 → 导出日志: the app's logs (%APPDATA%\ScreenBridge), the service's (%ProgramData%\ScreenBridge),
 /// this PC's graphics and encoders; the zip goes on the Desktop.
 #[cfg(windows)]
-fn diagnostics() -> uulan_ui::Diagnostics {
-    uulan_ui::Diagnostics {
-        log_dirs: [("app", uulan_core::config::data_dir()), ("service", Some(host::service::data_dir()))]
+fn diagnostics() -> screenbridge_ui::Diagnostics {
+    screenbridge_ui::Diagnostics {
+        log_dirs: [
+            ("app", screenbridge_core::config::data_dir()),
+            ("service", Some(host::service::data_dir())),
+            ("legacy app", Some(host::service::legacy_user_data_dir())),
+            ("legacy service", Some(host::service::legacy_data_dir())),
+        ]
             .into_iter()
             .filter_map(|(label, dir)| Some((label, dir?)))
             .collect(),
@@ -378,8 +383,8 @@ fn diagnostics() -> uulan_ui::Diagnostics {
 }
 
 #[cfg(not(any(windows, target_os = "macos")))]
-fn diagnostics() -> uulan_ui::Diagnostics {
-    uulan_ui::Diagnostics::default()
+fn diagnostics() -> screenbridge_ui::Diagnostics {
+    screenbridge_ui::Diagnostics::default()
 }
 
 fn run_session(req: SessionRequest, ctl: SessionCtl) -> SessionEnd {
@@ -441,7 +446,7 @@ fn run_host(args: &[String]) -> Result<()> {
             "--port" => o.port = val("--port")?.parse()?,
             "--password" => o.password = val("--password")?,
             "--max-fps" => o.max_fps = val("--max-fps")?.parse()?,
-            "--debug" => std::env::set_var("UULAN_ENC_DEBUG", "1"),
+            "--debug" => std::env::set_var("SCREENBRIDGE_ENC_DEBUG", "1"),
             x => bail!("unknown host option {x}\n\n{USAGE}"),
         }
     }

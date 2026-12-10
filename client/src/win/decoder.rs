@@ -50,10 +50,12 @@ struct MfDecoder {
     stream_changed: bool,
 }
 
-/// `UULAN_FORCE_D3D11VA=1`: decode HEVC with the built-in D3D11VA decoder even when Media
+/// `SCREENBRIDGE_FORCE_D3D11VA=1`: decode HEVC with the built-in D3D11VA decoder even when Media
 /// Foundation has one (for testing on a PC with the HEVC Video Extensions).
 fn force_d3d11va() -> bool {
-    std::env::var("UULAN_FORCE_D3D11VA").is_ok_and(|v| !v.is_empty() && v != "0")
+    std::env::var("SCREENBRIDGE_FORCE_D3D11VA")
+        .or_else(|_| std::env::var("UULAN_FORCE_D3D11VA"))
+        .is_ok_and(|v| !v.is_empty() && v != "0")
 }
 
 unsafe fn activate_first(subtype: GUID) -> Option<IMFTransform> {
@@ -112,7 +114,7 @@ unsafe fn set_nv12_output(mft: &IMFTransform) -> Result<()> {
 /// Which decoder `Decoder::open` uses (the --decode-test compares the two).
 #[derive(Clone, Copy, PartialEq)]
 pub enum Backend {
-    /// Media Foundation, or D3D11VA for HEVC when MF has none (or UULAN_FORCE_D3D11VA).
+    /// Media Foundation, or D3D11VA for HEVC when MF has none (or SCREENBRIDGE_FORCE_D3D11VA).
     Auto,
     Mf,
     D3d11va,
@@ -140,7 +142,7 @@ impl Decoder {
         };
         if hevc && (backend == Backend::D3d11va || backend == Backend::Auto && force_d3d11va()) {
             if backend == Backend::Auto {
-                super::log_crumb("UULAN_FORCE_D3D11VA: using the built-in HEVC decoder");
+                super::log_crumb("SCREENBRIDGE_FORCE_D3D11VA: using the built-in HEVC decoder");
             }
             return va(device);
         }

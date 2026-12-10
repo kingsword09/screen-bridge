@@ -1366,7 +1366,7 @@ struct UdpRx {
     clock: Arc<ClockSync>,
     audio: Arc<AudioQueue>,
     stop: Arc<AtomicBool>,
-    /// Debug: drop this fraction of incoming video packets (UULAN_DROP=percent).
+    /// Debug: drop this fraction of incoming video packets (SCREENBRIDGE_DROP=percent; UULAN_DROP is retained as an alias).
     drop_rate: f64,
     rng: u64,
 }
@@ -1420,7 +1420,12 @@ impl UdpRx {
             clock: Arc::new(ClockSync::default()),
             audio,
             stop,
-            drop_rate: std::env::var("UULAN_DROP").ok().and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0) / 100.0,
+            drop_rate: std::env::var("SCREENBRIDGE_DROP")
+                .or_else(|_| std::env::var("UULAN_DROP"))
+                .ok()
+                .and_then(|v| v.parse::<f64>().ok())
+                .unwrap_or(0.0)
+                / 100.0,
             rng: 0x9E37_79B9_7F4A_7C15 ^ now_us(),
         };
         (rx, frames)
@@ -2359,6 +2364,15 @@ mod tests {
             let (kind, body) = tcp_open.read_message(&mut tcp).unwrap();
             assert_eq!(kind, T_MOUSE_BUTTON);
             assert_eq!(body, [0, 1, 10, 0, 20, 0]);
+            let (kind, body) = tcp_open.read_message(&mut tcp).unwrap();
+            assert_eq!(kind, T_KEY);
+            assert_eq!(body, [0x1e, 0, 1]);
+            let (kind, body) = tcp_open.read_message(&mut tcp).unwrap();
+            assert_eq!(kind, T_CLIPBOARD);
+            assert_eq!(body, [CLIP_TEXT, b'h', b'e', b'l', b'l', b'o']);
+            tcp_seal
+                .write_message(&mut tcp, T_CLIPBOARD, &[CLIP_TEXT, b'r', b'e', b'p', b'l', b'y'])
+                .unwrap();
 
             // The input UDP socket and receive UDP socket are separate. Accept authenticated
             // input from either, and remember the receive socket's endpoint for the media reply.
@@ -2386,29 +2400,105 @@ mod tests {
             assert!(got_mouse_move, "mouse movement should arrive as authenticated UDP");
             let receive_endpoint = receive_endpoint.expect("client receive UDP endpoint");
 
-            let mut frame = Writer::with_capacity(24 + 100);
-            frame
+            // Lose the last video fragment on purpose. The authenticated heartbeat says the frame
+            // is complete, so UdpRx must NACK precisely fragment 1 and accept its encrypted repair.
+            let mut first_fragment = Writer::with_capacity(24 + MAX_PAYLOAD);
+            first_fragment
                 .udp_header(U_VIDEO, 1, 42)
                 .u32(1)
                 .u16(0)
-                .u16(1)
+                .u16(2)
                 .u64(now_us());
-            frame.0.extend_from_slice(&[0x55; 100]);
+            first_fragment.0.extend_from_slice(&vec![0x55; MAX_PAYLOAD]);
             let encrypted = udp_seal
-                .seal(&frame.0[..8], &frame.0[8..])
+                .seal(&first_fragment.0[..8], &first_fragment.0[8..])
                 .unwrap();
             host_udp.send_to(&encrypted, receive_endpoint).unwrap();
+
+            let mut heartbeat = Writer::with_capacity(12);
+            heartbeat.udp_header(U_HEARTBEAT, 0, 42).u32(1);
+            let encrypted = udp_seal.seal(&heartbeat.0[..8], &heartbeat.0[8..]).unwrap();
+            host_udp.send_to(&encrypted, receive_endpoint).unwrap();
+
+            let deadline = Instant::now() + Duration::from_secs(3);
+            let missing_fragment = loop {
+                assert!(Instant::now() < deadline, "client should send an authenticated NACK");
+                let (n, _) = host_udp.recv_from(&mut buf).unwrap();
+                let Ok((header, body)) = udp_open.open(&buf[..n]) else { continue };
+                if header[2] != U_NACK {
+                    continue;
+                }
+                let mut r = Reader::new(&body);
+                let (Some(frame_id), Some(count), Some(index)) = (r.u32(), r.u16(), r.u16()) else {
+                    panic!("malformed authenticated NACK")
+                };
+                assert_eq!((frame_id, count, index), (1, 1, 1));
+                break (header, body);
+            };
+            assert_eq!(missing_fragment.0[2], U_NACK);
+
+            let mut repair = Writer::with_capacity(24 + 17);
+            repair
+                .udp_header(U_VIDEO, 1, 42)
+                .u32(1)
+                .u16(1)
+                .u16(2)
+                .u64(now_us());
+            repair.0.extend_from_slice(&[0x66; 17]);
+            let encrypted = udp_seal.seal(&repair.0[..8], &repair.0[8..]).unwrap();
+            host_udp.send_to(&encrypted, receive_endpoint).unwrap();
+
+            // Audio travels through the same authenticated UDP path. Invalid tags and duplicate
+            // records must not enqueue PCM even though their visible routing header is valid.
+            let mut audio = Writer::with_capacity(32);
+            audio
+                .udp_header(U_AUDIO, 0, 42)
+                .u32(1)
+                .u64(now_us())
+                .u32(48_000)
+                .u8(2)
+                .u16(2)
+                .i16(1200)
+                .i16(-1200)
+                .i16(2400)
+                .i16(-2400);
+            let valid_audio = udp_seal.seal(&audio.0[..8], &audio.0[8..]).unwrap();
+            let mut tampered_audio = valid_audio.clone();
+            *tampered_audio.last_mut().unwrap() ^= 0x80;
+            host_udp.send_to(&tampered_audio, receive_endpoint).unwrap();
+            host_udp.send_to(&valid_audio, receive_endpoint).unwrap();
+            host_udp.send_to(&valid_audio, receive_endpoint).unwrap();
+            std::thread::sleep(Duration::from_millis(100));
         });
 
         let client = connect("127.0.0.1", port, &test_params()).expect("secure connect should succeed");
+        client.signal_video_ready();
         client.input.mouse_button(0, true, 10, 20);
+        client.input.key(0x1e, true);
+        client.input.clipboard("hello");
         client.input.mouse_move(30, 40);
+        assert!(matches!(
+            client.events.recv_timeout(Duration::from_secs(3)).unwrap(),
+            Event::Clipboard(ref text) if text == "reply"
+        ));
         let frame = client
             .frames
-            .recv_timeout(Duration::from_secs(3))
-            .expect("authenticated UDP video should reach the frame queue");
+            .recv_timeout(Duration::from_secs(5))
+            .expect("NACK-repaired authenticated UDP video should reach the frame queue");
         assert_eq!(frame.id, 1);
-        assert_eq!(frame.data, vec![0x55; 100]);
+        assert!(frame.had_nack, "the recovered frame should record its authenticated NACK repair");
+        assert_eq!(frame.data.len(), MAX_PAYLOAD + 17);
+        assert!(frame.data[..MAX_PAYLOAD].iter().all(|&b| b == 0x55));
+        assert_eq!(&frame.data[MAX_PAYLOAD..], &[0x66; 17]);
+        let audio_deadline = Instant::now() + Duration::from_secs(3);
+        while client.audio.packets.load(Relaxed) == 0 && Instant::now() < audio_deadline {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(client.audio.packets.load(Relaxed), 1, "tampered and replayed audio must be discarded");
+        assert_eq!(client.audio.format(), Some((48_000, 2)));
+        let mut pcm = [0i16; 4];
+        assert_eq!(client.audio.pop(&mut pcm, 0), 4);
+        assert_eq!(pcm, [1200, -1200, 2400, -2400]);
         drop(client);
         srv.join().unwrap();
     }

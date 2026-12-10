@@ -1,4 +1,4 @@
-//! Wire constants. Keep in sync with host/Sources/UulanMac/Proto.swift and PROTOCOL.md.
+//! Wire constants. Keep in sync with host/Sources/ScreenBridgeMac/Proto.swift and PROTOCOL.md.
 
 pub const VERSION: u16 = 3;
 pub const MAGIC: u16 = 0x4C53;

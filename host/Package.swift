@@ -1,20 +1,20 @@
 // swift-tools-version:5.9
 import PackageDescription
 
-// UulanAppleCore: cross-Apple (macOS + iOS/iPadOS) viewer protocol, video/audio pipeline,
+// ScreenBridgeAppleCore: cross-Apple (macOS + iOS/iPadOS) viewer protocol, video/audio pipeline,
 // scancode/UI models and reconnect coordinator.
-// UulanMac: the Mac host and viewer, as a static library for the Rust `uulan` app
+// ScreenBridgeMac: the Mac host and viewer, as a static library for the ScreenBridge Rust app
 // (client/, which links it from build.rs).
 let package = Package(
-    name: "UulanHost",
+    name: "ScreenBridgeHost",
     platforms: [.macOS(.v13), .iOS(.v16)],
     products: [
-        .library(name: "UulanAppleCore", targets: ["UulanAppleCore"]),
-        .library(name: "UulanMac", type: .static, targets: ["UulanMac"]),
+        .library(name: "ScreenBridgeAppleCore", targets: ["ScreenBridgeAppleCore"]),
+        .library(name: "ScreenBridgeMac", type: .static, targets: ["ScreenBridgeMac"]),
     ],
     targets: [
         // The C interface of the Rust functions Swift calls (crates/mobile-ffi, client/src/mac).
-        .target(name: "CUulan", path: "Sources/CUulan"),
+        .target(name: "CScreenBridge", path: "Sources/CScreenBridge"),
         // CoreGraphics' private virtual display, for a Mac host with no display (VirtualScreen.swift).
         .target(
             name: "CVirtualDisplay",
@@ -22,11 +22,11 @@ let package = Package(
             linkerSettings: [.linkedFramework("CoreGraphics"), .linkedFramework("Foundation")]
         ),
         .target(
-            name: "UulanAppleCore",
+            name: "ScreenBridgeAppleCore",
             dependencies: [
-                .target(name: "CUulan", condition: .when(platforms: [.macOS])),
+                .target(name: "CScreenBridge", condition: .when(platforms: [.macOS])),
             ],
-            path: "Sources/UulanAppleCore",
+            path: "Sources/ScreenBridgeAppleCore",
             linkerSettings: [
                 .linkedFramework("AVFoundation"),
                 .linkedFramework("CoreMedia"),
@@ -35,9 +35,9 @@ let package = Package(
             ]
         ),
         .target(
-            name: "UulanMac",
-            dependencies: ["CUulan", "CVirtualDisplay", "UulanAppleCore"],
-            path: "Sources/UulanMac",
+            name: "ScreenBridgeMac",
+            dependencies: ["CScreenBridge", "CVirtualDisplay", "ScreenBridgeAppleCore"],
+            path: "Sources/ScreenBridgeMac",
             linkerSettings: [
                 .linkedFramework("ScreenCaptureKit"),
                 .linkedFramework("VideoToolbox"),

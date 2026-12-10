@@ -1,5 +1,5 @@
 import SwiftUI
-import UulanAppleCore
+import ScreenBridgeAppleCore
 
 private enum RemoteFileSortKey: String, CaseIterable {
     case name

@@ -23,10 +23,10 @@ ScreenBridge 的目标是让 Windows、macOS、手机和平板互相连接控制
 开发需要 Rust stable。macOS 还需要 Xcode/Swift 工具链；移动端需要相应的 Xcode 或 Android SDK/NDK。仓库里的 `tools/` 和 `mobile/` 目录包含各平台构建脚本。
 
 ```sh
-cargo test -p uulan-core
+cargo test -p screenbridge-core
 ```
 
-这是继承上游的内部 crate 名称，后续可在独立 OpenSpec change 中重命名。Mac 主机可用 `tools/selftest-mac.sh` 检查本机采集、编码、解码和输入通路；Windows 与移动端构建需要对应平台环境。
+Mac 主机可用 `tools/selftest-mac.sh` 检查本机采集、编码、解码和输入通路；Windows 与移动端构建需要对应平台环境。
 
 ## 开发方式
 

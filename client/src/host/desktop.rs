@@ -1,4 +1,4 @@
-//! The system host (a SYSTEM process in the signed-in user's session, started by the uulan
+//! The system host (a SYSTEM process in the signed-in user's session, started by ScreenBridge's
 //! service, see service.rs) can see and drive the secure desktop: the lock screen, the sign-in
 //! screen and UAC prompts are on the "Winlogon" desktop, everything else on "Default". The
 //! threads that capture, inject input and read the cursor move to whichever is the input

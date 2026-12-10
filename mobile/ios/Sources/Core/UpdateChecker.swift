@@ -13,7 +13,10 @@ enum AppVersion {
 
     /// nightly 包打包时写进 Info.plist 的提交号（tools/package-ios-ipa.sh）。
     static var nightlySHA: String? {
-        (Bundle.main.infoDictionary?["UulanNightlySHA"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        let info = Bundle.main.infoDictionary ?? [:]
+        // Accept the old key for already-built nightly packages during the naming migration.
+        let sha = (info["ScreenBridgeNightlySHA"] ?? info["UulanNightlySHA"]) as? String
+        return sha.flatMap { $0.isEmpty ? nil : $0 }
     }
 
     /// 「关于」里显示的："0.1.0 (1)" 或 "0.1.0-nightly (abc1234)"。
@@ -46,7 +49,7 @@ struct AppUpdate: Codable, Equatable {
 }
 
 /// 后台检查更新：打开 app 和回到前台时，离上次查成功超过 12 小时就去 GitHub 取一次发布列表，
-/// 交给 Rust（uulan_core::update）判断。只读公开的发布信息，不带本机的任何信息。
+/// 交给 Rust（screenbridge_core::update）判断。只读公开的发布信息，不带本机的任何信息。
 @MainActor
 final class UpdateChecker: ObservableObject {
     @Published private(set) var checking = false
@@ -65,7 +68,7 @@ final class UpdateChecker: ObservableObject {
     /// 设备页顶上的提示。
     var banner: AppUpdate? { offer.flatMap { $0.version == dismissed ? nil : $0 } }
 
-    /// 和 uulan_core::update::RELEASES_URL 一致。
+    /// 和 screenbridge_core::update::RELEASES_URL 一致。
     private static let releasesURL = URL(string: "https://api.github.com/repos/kingsword09/screen-bridge/releases?per_page=40")!
     /// 查成功后多久再查。
     private static let interval: TimeInterval = 12 * 60 * 60

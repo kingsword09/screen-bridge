@@ -1,12 +1,12 @@
-//! macOS only: the app menu (uulan / 远程 / 窗口) and the Dock icon, which is shown while a
-//! window is open (the main window or a session) and hidden when uulan is only in the menu
+//! macOS only: the app menu (ScreenBridge / 远程 / 窗口) and the Dock icon, which is shown while a
+//! window is open (the main window or a session) and hidden when ScreenBridge is only in the menu
 //! bar, like the old Swift host.
 
 use crate::state::AppState;
 use gpui_kit::*;
 
 actions!(
-    uulan,
+    screenbridge,
     [
         OpenMain,
         HideApp,
@@ -91,7 +91,7 @@ pub fn install(state: &Entity<AppState>, cx: &mut App) {
         let s = state.read(cx);
         let in_session = s.running.is_some();
         let host_os = s.running.as_ref().and_then(|r| *r.ctl.host_os.lock().unwrap());
-        let swap_enabled = in_session && host_os != Some(uulan_core::proto::OS_MAC);
+        let swap_enabled = in_session && host_os != Some(screenbridge_core::proto::OS_MAC);
         let regular = in_session || main_window_open(cx);
         if last != Some((regular, in_session, swap_enabled)) {
             last = Some((regular, in_session, swap_enabled));
@@ -150,12 +150,12 @@ fn set_menus(in_session: bool, swap_enabled: bool, cx: &mut App) {
     ]);
 }
 
-/// Starts uulan again once this process has exited: the bundle through Launch Services (a bare
+/// Starts ScreenBridge again once this process has exited: the bundle through Launch Services (a bare
 /// binary run from Terminal is started directly).
 pub fn spawn_relaunch() -> std::io::Result<()> {
     use std::process::{Command, Stdio};
     let exe = std::env::current_exe()?;
-    // …/ScreenBridge.app/Contents/MacOS/uulan
+    // …/ScreenBridge.app/Contents/MacOS/ScreenBridge
     let bundle = exe.ancestors().nth(3).filter(|p| p.extension().is_some_and(|e| e == "app"));
     let start = if bundle.is_some() { "exec /usr/bin/open \"$1\"" } else { "exec \"$1\"" };
     Command::new("/bin/sh")

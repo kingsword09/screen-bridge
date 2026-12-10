@@ -1,13 +1,13 @@
 name: ScreenBridgeIOS
 options:
-  bundleIdPrefix: io.github.jizizr
+  bundleIdPrefix: io.github.kingsword09
   deploymentTarget:
     iOS: "16.0"
   xcodeVersion: "16.0"
   createIntermediateGroups: true
 
 packages:
-  UulanHost:
+  ScreenBridgeHost:
     path: ../../host
 
 targets:
@@ -18,9 +18,9 @@ targets:
     sources:
       - path: Sources
     dependencies:
-      - package: UulanHost
-        product: UulanAppleCore
-      - framework: Frameworks/UulanMobileFFI.xcframework
+      - package: ScreenBridgeHost
+        product: ScreenBridgeAppleCore
+      - framework: Frameworks/ScreenBridgeMobileFFI.xcframework
         embed: false
       - sdk: AVFoundation.framework
       - sdk: CoreMedia.framework
@@ -30,7 +30,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.kingsword09.screenbridge
-        PRODUCT_NAME: ScreenBridgeIOS
+        PRODUCT_NAME: ScreenBridge
         DISPLAY_NAME: ScreenBridge
         # The iOS app's version, released on its own (independent of the desktop apps and of
         # Android): bump MARKETING_VERSION, commit, push the tag ios-v<version>

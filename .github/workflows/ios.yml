@@ -13,7 +13,7 @@ on:
       - "mobile/ios/**"
       - "crates/core/**"
       - "crates/mobile-ffi/**"
-      - "host/Sources/UulanAppleCore/**"
+      - "host/Sources/ScreenBridgeAppleCore/**"
       - "host/Package.swift"
       - "Cargo.lock"
       - "tools/build-ios*.sh"
@@ -24,7 +24,7 @@ on:
       - "mobile/ios/**"
       - "crates/core/**"
       - "crates/mobile-ffi/**"
-      - "host/Sources/UulanAppleCore/**"
+      - "host/Sources/ScreenBridgeAppleCore/**"
       - "host/Package.swift"
       - "Cargo.lock"
       - "tools/build-ios*.sh"
@@ -79,7 +79,7 @@ jobs:
 
       - name: Nightly build version
         if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
-        run: echo "UULAN_NIGHTLY_SHA=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+        run: echo "SCREENBRIDGE_NIGHTLY_SHA=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
 
       # The Rust library (tools/build-ios-ffi.sh), then the app archived for devices, unsigned.
       - name: Unsigned IPA
@@ -101,7 +101,7 @@ jobs:
           tools/release-notes.sh "$GITHUB_REF_NAME" > notes.md && cat notes.md
           cd dist
           shasum -a 256 "screenbridge-ios-$version-unsigned.ipa" > SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "uulan iOS $version" \
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "ScreenBridge iOS $version" \
             --latest=false --notes-file ../notes.md "screenbridge-ios-$version-unsigned.ipa" SHA256SUMS
 
       - name: Publish nightly iOS IPA

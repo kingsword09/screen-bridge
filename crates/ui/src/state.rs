@@ -5,11 +5,11 @@ use crate::update::InstallStage;
 use crate::{HostBackend, Launch, Permission, PermissionWarning, Platform};
 use futures::{channel::mpsc, StreamExt};
 use gpui_kit::*;
-use uulan_core::update::Update;
-use uulan_core::config::{new_password, unix_now, Config, SavedHost};
-use uulan_core::discovery::{self, Found};
-use uulan_core::proto::DEFAULT_PORT;
-use uulan_core::session::{SessionCtl, SessionEnd, SessionRequest};
+use screenbridge_core::update::Update;
+use screenbridge_core::config::{new_password, unix_now, Config, SavedHost};
+use screenbridge_core::discovery::{self, Found};
+use screenbridge_core::proto::DEFAULT_PORT;
+use screenbridge_core::session::{SessionCtl, SessionEnd, SessionRequest};
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -32,7 +32,7 @@ pub enum Msg {
     SessionDone(SessionEnd),
     HostStatus(Option<String>),
     Tray(TrayCmd),
-    /// Connect (Windows: `uulan <host>` started while the app was already running).
+    /// Connect (Windows: `screenbridge <host>` started while the app was already running).
     Connect(SessionRequest),
     LogsExported(Result<std::path::PathBuf, String>),
     /// A check for a newer version finished (update.rs).
@@ -703,7 +703,7 @@ impl AppState {
         .detach();
     }
 
-    /// macOS: quits and starts uulan again. Screen Recording only applies to a newly started
+    /// macOS: quits and starts ScreenBridge again. Screen Recording only applies to a newly started
     /// process, so this is the last step after allowing it.
     #[cfg(target_os = "macos")]
     pub fn relaunch(&mut self, cx: &mut Context<Self>) {

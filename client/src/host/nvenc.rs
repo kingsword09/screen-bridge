@@ -857,7 +857,7 @@ fn build_init_params(
 }
 
 fn baseline_preset(w: u32, h: u32, fps: u32) -> (u8, bool) {
-    if let Ok(v) = std::env::var("UULAN_NVENC_PRESET") {
+    if let Ok(v) = std::env::var("SCREENBRIDGE_NVENC_PRESET").or_else(|_| std::env::var("UULAN_NVENC_PRESET")) {
         if let Ok(p) = v.trim().parse::<u8>() {
             if (1..=7).contains(&p) {
                 return (p, true);

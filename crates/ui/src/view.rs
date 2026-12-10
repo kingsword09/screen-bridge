@@ -16,9 +16,9 @@ use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{ActiveTheme as _, Icon, IndexPath, Sizable as _, Theme, TitleBar};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
-use uulan_core::config::{Appearance, CodecPref, Quality, Resolution, FPS_CHOICES};
-use uulan_core::discovery::Found;
-use uulan_core::proto::{DisplayInfo, OS_MAC, OS_WINDOWS};
+use screenbridge_core::config::{Appearance, CodecPref, Quality, Resolution, FPS_CHOICES};
+use screenbridge_core::discovery::Found;
+use screenbridge_core::proto::{DisplayInfo, OS_MAC, OS_WINDOWS};
 
 type Choices = Vec<SharedString>;
 
@@ -265,7 +265,7 @@ impl MainView {
 
     fn save_host_password(&mut self, cx: &mut Context<Self>) {
         let typed = self.host_pw.read(cx).value().to_string();
-        match uulan_core::config::check_password(&typed) {
+        match screenbridge_core::config::check_password(&typed) {
             Ok(pw) => {
                 let pw = pw.to_string();
                 self.editing_host_pw = false;
@@ -877,7 +877,7 @@ impl MainView {
     }
 
     fn clear_privacy_image(&mut self, cx: &mut Context<Self>) {
-        match uulan_core::config::set_privacy_image(None) {
+        match screenbridge_core::config::set_privacy_image(None) {
             Ok(()) => {
                 self.privacy_img_error = None;
                 let s = self.state.read(cx);
@@ -1018,7 +1018,7 @@ impl MainView {
             addrs
                 .into_iter()
                 .map(|(a, kind)| {
-                    let text = if port == uulan_core::proto::DEFAULT_PORT { a } else { format!("{a}:{port}") };
+                    let text = if port == screenbridge_core::proto::DEFAULT_PORT { a } else { format!("{a}:{port}") };
                     h_flex()
                         .gap_2()
                         .child(div().font_family(theme.mono_font_family.clone()).text_sm().child(text))
@@ -1243,7 +1243,7 @@ impl MainView {
         let st = s.cfg.settings.clone();
         let ui = s.cfg.ui.clone();
         let busy = s.running.is_some();
-        type Set = fn(&mut uulan_core::config::Config, bool);
+        type Set = fn(&mut screenbridge_core::config::Config, bool);
         let toggle = |id: &'static str, label: &'static str, tip: &'static str, value: bool, set: Set, first: bool, cx: &mut Context<Self>| {
             setting_row(
                 label,
@@ -1397,7 +1397,7 @@ impl MainView {
 
     fn about_page(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme().clone();
-        let dir = uulan_core::config::data_dir().map(|d| d.display().to_string()).unwrap_or_default();
+        let dir = screenbridge_core::config::data_dir().map(|d| d.display().to_string()).unwrap_or_default();
         let keys = [
             ('F', "全屏 / 退出全屏"),
             ('G', "游戏模式（锁定鼠标，发送相对位移）"),
@@ -1442,7 +1442,7 @@ impl MainView {
                             div()
                                 .text_sm()
                                 .text_color(theme.muted_foreground)
-                                .child(format!("协议 v{}  ·  {}", uulan_core::proto::VERSION, if cfg!(target_os = "macos") { "macOS" } else { "Windows" })),
+                                .child(format!("协议 v{}  ·  {}", screenbridge_core::proto::VERSION, if cfg!(target_os = "macos") { "macOS" } else { "Windows" })),
                         ),
                 ),
             )
@@ -1886,8 +1886,8 @@ fn page_header(title: &'static str, desc: &'static str, action: Option<AnyElemen
 
 /// The privacy screen's picture for the 设置 page, read from the data folder (None: black).
 fn privacy_preview() -> Option<Arc<Image>> {
-    let bytes = std::fs::read(uulan_core::config::privacy_image_path()?).ok()?;
-    let format = match uulan_core::config::picture_kind(&bytes)? {
+    let bytes = std::fs::read(screenbridge_core::config::privacy_image_path()?).ok()?;
+    let format = match screenbridge_core::config::picture_kind(&bytes)? {
         "png" => ImageFormat::Png,
         "jpeg" => ImageFormat::Jpeg,
         "bmp" => ImageFormat::Bmp,
@@ -2064,7 +2064,10 @@ fn format_app_version(pkg: &str, nightly_sha: Option<&str>) -> String {
 
 /// This build's version: "0.4.0", or "0.4.0-nightly (abc1234)" from CI's nightly builds.
 pub(crate) fn app_version() -> String {
-    format_app_version(env!("CARGO_PKG_VERSION"), option_env!("UULAN_NIGHTLY_SHA"))
+    format_app_version(
+        env!("CARGO_PKG_VERSION"),
+        option_env!("SCREENBRIDGE_NIGHTLY_SHA").or(option_env!("UULAN_NIGHTLY_SHA")),
+    )
 }
 
 #[cfg(test)]
