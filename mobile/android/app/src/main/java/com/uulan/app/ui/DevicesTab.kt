@@ -45,6 +45,7 @@ import com.uulan.app.core.MainUiState
 import com.uulan.app.core.SessionEngine
 import com.uulan.app.model.AddressParser
 import com.uulan.app.model.ConnectionPreset
+import com.uulan.app.model.ConnectionReachability
 import com.uulan.app.model.DiscoveredHost
 import com.uulan.app.model.DisplayInfo
 import com.uulan.app.model.SavedHost
@@ -228,13 +229,17 @@ fun DevicesTab(
             item(key = "discovered_section") {
                 CenteredColumn {
                     SmallTitle(
-                        text = if (uiState.discovering) "局域网设备（正在扫描…）" else "局域网设备",
+                        text = if (uiState.discovering) "IP 直连 · 局域网设备（正在扫描…）" else "IP 直连 · 局域网设备",
                     )
                     Card(modifier = Modifier.fillMaxWidth()) {
                         if (uiState.discovered.isEmpty()) {
                             BasicComponent(
-                                title = if (uiState.discovering) "正在搜索局域网内的 ScreenBridge 设备…" else "未发现局域网设备",
-                                summary = "请确认被控端已打开「允许被控」并处于同一局域网，下拉刷新或点击右上角手动连接",
+                                title = if (uiState.discovering) "正在搜索局域网内的 ScreenBridge 设备…" else "未发现可达设备",
+                                summary = if (uiState.discovering) {
+                                    "可下拉刷新；也可以输入 IP 尝试直连。"
+                                } else {
+                                    "请确认对端已打开「允许被控」且网络可达；可下拉刷新或输入 IP 直连。"
+                                },
                                 startAction = {
                                     Icon(
                                         painter = rememberSymbolPainter(MiuixIcons.Symbol.SearchDevice),
@@ -294,7 +299,7 @@ fun DevicesTab(
                                 )
                                 Spacer(Modifier.height(2.dp))
                                 Text(
-                                    text = "默认端口 ${SavedHost.DEFAULT_PORT}，支持局域网与子网直连",
+                                    text = "路径：IP 直连。当前不提供公网打洞或中继；跨网络取决于网络可达性和防火墙。默认端口 ${SavedHost.DEFAULT_PORT}。",
                                     fontSize = 12.sp,
                                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                 )
@@ -328,9 +333,16 @@ fun DevicesTab(
                                     0 -> "macOS"
                                     else -> "未知系统"
                                 }
+                                val discMatch = uiState.discovered.firstOrNull {
+                                    it.addr == saved.addr && it.port == saved.port
+                                }
+                                val reachability = ConnectionReachability.label(uiState.discovering, discMatch != null)
                                 BasicComponent(
                                     title = saved.name.ifBlank { saved.addr },
-                                    summary = "$endpoint · $osText" + if (saved.password.isNotEmpty()) " · 已记住密码" else "",
+                                    summary = buildString {
+                                        append("$endpoint · $osText · $reachability · IP 直连")
+                                        if (saved.password.isNotEmpty()) append(" · 已记住密码")
+                                    },
                                     startAction = {
                                         Icon(
                                             painter = rememberSymbolPainter(
@@ -351,9 +363,6 @@ fun DevicesTab(
                                         }
                                     },
                                     onClick = {
-                                        val discMatch = uiState.discovered.firstOrNull {
-                                            it.addr == saved.addr && it.port == saved.port
-                                        }
                                         val native = discMatch?.primaryDisplaySize
                                         pendingTarget = ConnectTarget(
                                             endpoint = endpoint,
@@ -523,10 +532,16 @@ private fun DiscoveredHostRow(
 ) {
     val endpoint = if (host.port == SavedHost.DEFAULT_PORT) host.addr else "${host.addr}:${host.port}"
     val resText = host.primaryDisplaySize?.let { "${it.first}×${it.second}" }
+    val route = listOfNotNull(
+        host.via.takeIf { it.isNotBlank() }?.let { "本机$it" },
+        host.macVia.takeIf { it.isNotBlank() }?.let { "对端$it" },
+    ).joinToString(" → ")
     val summary = buildString {
+        append("${ConnectionReachability.label(discovering = false, discovered = true)} · IP 直连 · ")
         append(endpoint)
         append(" · ")
         append(host.osLabel)
+        if (route.isNotEmpty()) append(" · $route")
         if (resText != null) append(" · $resText")
         if (hasSavedPassword) append(" · 已记住密码")
     }
@@ -576,7 +591,7 @@ private fun ConnectPasswordDialog(
 
     WindowDialog(
         title = "连接到 ${target.title}",
-        summary = "${target.endpoint} · ${target.osLabel}",
+        summary = "IP 直连 · ${target.endpoint} · ${target.osLabel}",
         show = true,
         onDismissRequest = onDismiss,
     ) {

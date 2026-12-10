@@ -824,6 +824,8 @@ impl Ui {
             self.again.set(true);
             return;
         }
+        self.ctl.reconnecting.store(true, Relaxed);
+        self.ctl.notify();
         self.drop_conn();
         self.set_notice("正在应用新设置…");
         self.start_connect(1);
@@ -842,6 +844,8 @@ impl Ui {
                     self.start_connect(1);
                     return;
                 }
+                self.ctl.reconnecting.store(false, Relaxed);
+                self.ctl.notify();
                 self.install(client, gen);
                 self.send_viewport();
                 *self.good.borrow_mut() = self.req.borrow().clone();
@@ -903,6 +907,8 @@ impl Ui {
             return self.fail(format!("连接已断开：{why}"));
         }
         self.last_auto.set(Some(now));
+        self.ctl.reconnecting.store(true, Relaxed);
+        self.ctl.notify();
         self.drop_conn();
         self.set_notice(&if retry { format!("连接中断，正在重连…（{why}）") } else { "连接中断，正在重连…".to_string() });
         *self.lost.borrow_mut() = Some(why);

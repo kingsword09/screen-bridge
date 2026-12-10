@@ -417,6 +417,14 @@ data class DiscoveredHost(
     }
 }
 
+object ConnectionReachability {
+    fun label(discovering: Boolean, discovered: Boolean): String = when {
+        discovered -> "可达"
+        discovering -> "正在检查"
+        else -> "离线或未响应"
+    }
+}
+
 data class SessionInfo(
     val token: Int,
     val udpPort: Int,

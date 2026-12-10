@@ -496,11 +496,17 @@ impl MainView {
         let host = if !s.host_supported() {
             None
         } else if let Some(p) = &s.host_peer {
-            Some((theme.success, format!("被控中 · {}", p.split(" · ").next().unwrap_or(p))))
-        } else if s.host_on {
-            Some((theme.success, "允许被控 · 等待连接".to_string()))
+            Some((theme.success, format!("被控中 · {} · {}", CONNECTION_PATH_LABEL, p.split(" · ").next().unwrap_or(p))))
         } else {
-            Some((theme.muted_foreground.opacity(0.6), "未开启被控".to_string()))
+            let label = host_state_label(s.host_on, false);
+            Some((
+                if s.host_on { theme.success } else { theme.muted_foreground.opacity(0.6) },
+                if s.host_on {
+                    format!("允许被控 · {} · {label}", CONNECTION_PATH_LABEL)
+                } else {
+                    format!("{label}被控")
+                },
+            ))
         };
         // Clickable: it leads to 本机, where the warning says what to do.
         let warning = s.host_warning().map(|w| {
@@ -519,11 +525,11 @@ impl MainView {
                 }))
         });
         let session = s.running.as_ref().map(|r| {
-            if r.connected() {
-                (theme.success, format!("正在控制 {}", target_string(&r.addr, r.port)))
-            } else {
-                (theme.ring, format!("正在连接 {}…", target_string(&r.addr, r.port)))
-            }
+            let connected = r.connected();
+            let reconnecting = r.ctl.reconnecting.load(std::sync::atomic::Ordering::Relaxed);
+            let color = if reconnecting || !connected { theme.ring } else { theme.success };
+            let label = session_state_label(connected, reconnecting);
+            (color, format!("{} · {} {}", CONNECTION_PATH_LABEL, label, target_string(&r.addr, r.port)))
         });
         h_flex()
             .h(px(26.))
@@ -558,15 +564,28 @@ impl MainView {
             .collect();
 
         let mut list = list_group(&theme);
-        if found.is_empty() {
-            list = list.child(
-                div()
-                    .px_3()
-                    .py_2()
-                    .text_sm()
-                    .text_color(theme.muted_foreground)
-                    .child("正在搜索局域网里的设备…  请确认对方已打开 ScreenBridge 并允许被控，两台电脑在同一局域网。也可以在下面直接输入 IP。"),
-            );
+        match discovery_state(scanning, found.len()) {
+            DiscoveryState::Searching => {
+                list = list.child(
+                    div()
+                        .px_3()
+                        .py_2()
+                        .text_sm()
+                        .text_color(theme.muted_foreground)
+                        .child("正在搜索局域网里的设备…  也可以直接输入对方 IP 进行 IP 直连。"),
+                );
+            }
+            DiscoveryState::CompleteEmpty => {
+                list = list.child(
+                    div()
+                        .px_3()
+                        .py_2()
+                        .text_sm()
+                        .text_color(theme.muted_foreground)
+                        .child("没有发现设备。请确认对方已打开 ScreenBridge 并允许被控、两台设备在同一网络；也可以直接输入对方 IP 进行 IP 直连。"),
+                );
+            }
+            DiscoveryState::CompleteWithHosts => {}
         }
         for (i, f) in found.iter().enumerate() {
             let addr = f.addr.to_string();
@@ -578,7 +597,12 @@ impl MainView {
             for (i, h) in recent.iter().enumerate() {
                 let selected = target.as_ref().is_some_and(|(a, p)| *a == h.addr && *p == h.port);
                 let title = if h.name.is_empty() { h.addr.clone() } else { h.name.clone() };
-                let sub = format!("{}  ·  离线或未响应", target_string(&h.addr, h.port));
+                let sub = format!(
+                    "{}  ·  {}  ·  {}",
+                    CONNECTION_PATH_LABEL,
+                    target_string(&h.addr, h.port),
+                    reachability_label(scanning, false)
+                );
                 let (a, p) = (h.addr.clone(), h.port);
                 let (a2, p2) = (h.addr.clone(), h.port);
                 g = g.child(
@@ -609,8 +633,8 @@ impl MainView {
             g
         });
         let header = page_header(
-            "局域网设备",
-            "同一局域网里打开了 ScreenBridge、允许被控的电脑会出现在这里",
+            "设备连接",
+            "可选择局域网发现的设备，或输入 IP 直连；当前不提供公网打洞或中继",
             Some(
                 Button::new("refresh")
                     .icon(IconName::RefreshCw)
@@ -636,10 +660,10 @@ impl MainView {
         let theme = cx.theme().clone();
         let addr = f.addr.to_string();
         let shown = match (f.via, f.mac_via) {
-            ("", "") => addr.clone(),
-            (l, "") => format!("{addr}  ·  本机{l}"),
-            ("", m) => format!("{addr}  ·  对方{m}"),
-            (l, m) => format!("{addr}  ·  本机{l} → 对方{m}"),
+            ("", "") => format!("可达  ·  {CONNECTION_PATH_LABEL}  ·  {addr}"),
+            (l, "") => format!("可达  ·  {CONNECTION_PATH_LABEL}  ·  {addr}  ·  本机{l}"),
+            ("", m) => format!("可达  ·  {CONNECTION_PATH_LABEL}  ·  {addr}  ·  对方{m}"),
+            (l, m) => format!("可达  ·  {CONNECTION_PATH_LABEL}  ·  {addr}  ·  本机{l} → 对方{m}"),
         };
         let main = f.displays.iter().find(|d| d.main).or(f.displays.first());
         let sub = match main {
@@ -739,8 +763,20 @@ impl MainView {
                 .into_any_element(),
         };
         let summary: AnyElement = match &s.running {
-            Some(r) if r.connected() => status_item(theme.success, "会话进行中".into()).into_any_element(),
-            Some(r) => status_item(theme.ring, format!("正在连接 {}…", target_string(&r.addr, r.port))).into_any_element(),
+            Some(r) => {
+                let connected = r.connected();
+                let reconnecting = r.ctl.reconnecting.load(std::sync::atomic::Ordering::Relaxed);
+                let color = if reconnecting || !connected { theme.ring } else { theme.success };
+                status_item(
+                    color,
+                    format!(
+                        "{} · {} {}",
+                        CONNECTION_PATH_LABEL,
+                        session_state_label(connected, reconnecting),
+                        target_string(&r.addr, r.port)
+                    ),
+                ).into_any_element()
+            }
             None => div()
                 .text_sm()
                 .text_color(theme.muted_foreground)
@@ -782,6 +818,10 @@ impl MainView {
                     .gap_3()
                     .p_4()
                     .child(form_row("地址", Input::new(&self.addr).disabled(busy).w(field_w), &theme))
+                    .child(div().text_sm().text_color(theme.muted_foreground).child(format!(
+                        "连接路径：{}。当前版本不提供公网打洞或中继；跨网络直连是否可用取决于网络和防火墙。",
+                        CONNECTION_PATH_LABEL
+                    )))
                     .child(form_row(
                         "密码",
                         h_flex()
@@ -995,10 +1035,13 @@ impl MainView {
         let perms = s.platform.host.as_ref().map(|h| h.permissions()).unwrap_or_default();
         let shown_pw = if self.show_host_password || pw.is_empty() { pw.clone() } else { "••••••".into() };
 
-        let status: AnyElement = match (&peer, on) {
-            (Some(p), _) => h_flex()
+        let status: AnyElement = if let Some(p) = &peer {
+            h_flex()
                 .gap_3()
-                .child(status_item(theme.success, format!("正在被控制：{p}")))
+                .child(status_item(
+                    theme.success,
+                    format!("{} · {}：{p}", CONNECTION_PATH_LABEL, host_state_label(on, true)),
+                ))
                 .child(
                     Button::new("host-disconnect")
                         .danger()
@@ -1006,11 +1049,14 @@ impl MainView {
                         .label("断开")
                         .on_click(cx.listener(|this, _, _, cx| this.state.update(cx, |s, _| s.host_disconnect()))),
                 )
-                .into_any_element(),
-            (None, true) => status_item(theme.success, "正在等待连接".into()).into_any_element(),
-            (None, false) => {
-                status_item(theme.muted_foreground.opacity(0.6), "未开启：其他设备无法控制这台电脑".into()).into_any_element()
-            }
+                .into_any_element()
+        } else if on {
+            status_item(theme.success, format!("{} · {}", CONNECTION_PATH_LABEL, host_state_label(on, false))).into_any_element()
+        } else {
+            status_item(
+                theme.muted_foreground.opacity(0.6),
+                format!("{}：其他设备无法控制这台电脑", host_state_label(on, false)),
+            ).into_any_element()
         };
         let addr_rows = if addrs.is_empty() {
             vec![div().child("（没有可用的网络）").into_any_element()]

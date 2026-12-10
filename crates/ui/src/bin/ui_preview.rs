@@ -68,6 +68,7 @@ fn main() {
         mac_via: "有线",
         os: OS_MAC,
     }];
+    let empty_discovery_found = found.clone();
     let state = cx.update(|cx| cx.new(|cx| AppState::new_offline(platform, cfg, found, cx)));
     let (handle, _) = cx
         .update(|cx| {
@@ -106,6 +107,32 @@ fn main() {
         println!("{path}");
     }
     }
+
+    // 设备页的两个终态：扫描仍在运行，及搜索完成但没有可达设备。
+    for (scanning, name) in [(true, "searching"), (false, "empty")] {
+        cx.update(|cx| uulan_ui::theme_apply(Appearance::Dark, cx));
+        cx.update(|cx| {
+            state.update(cx, |s, cx| {
+                s.page = Page::Devices;
+                s.found.clear();
+                s.scanning = scanning;
+                cx.notify();
+            })
+        });
+        cx.run_until_parked();
+        cx.update_window(handle, |_, window, cx| window.render_frame(cx)).unwrap();
+        let img = cx.capture_screenshot(handle).expect("offscreen rendering");
+        let path = format!("{out}/ui-devices-{name}-dark.png");
+        img.save(&path).expect("save png");
+        println!("{path}");
+    }
+    cx.update(|cx| {
+        state.update(cx, |s, cx| {
+            s.found = empty_discovery_found.clone();
+            s.scanning = false;
+            cx.notify();
+        })
+    });
 
     // 本机 › 密码 › 自定义: the password being edited (in a taller window: the row is below the
     // fold of the usual one).

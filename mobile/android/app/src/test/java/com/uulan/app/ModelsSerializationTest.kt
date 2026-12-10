@@ -5,6 +5,7 @@ import com.uulan.app.model.AppConfig
 import com.uulan.app.model.Appearance
 import com.uulan.app.model.CodecPref
 import com.uulan.app.model.ConnectionPreset
+import com.uulan.app.model.ConnectionReachability
 import com.uulan.app.model.DiscoveredHost
 import com.uulan.app.model.Quality
 import com.uulan.app.model.RemoteCombo
@@ -24,6 +25,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ModelsSerializationTest {
+    @Test
+    fun connectionReachabilitySeparatesDiscoveryFromSessionConnection() {
+        assertEquals("正在检查", ConnectionReachability.label(discovering = true, discovered = false))
+        assertEquals("可达", ConnectionReachability.label(discovering = true, discovered = true))
+        assertEquals("离线或未响应", ConnectionReachability.label(discovering = false, discovered = false))
+    }
+
     @Test
     fun streamSettingsBitrateAndHevcAutoRules() {
         val settings = StreamSettings(

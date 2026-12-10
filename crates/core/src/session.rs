@@ -251,6 +251,8 @@ pub struct SessionCtl {
     pub stop: Arc<AtomicBool>,
     /// Set by the session once the first connection succeeded.
     pub connected: Arc<AtomicBool>,
+    /// Set by a platform viewer while it restores an interrupted session.
+    pub reconnecting: Arc<AtomicBool>,
     /// Host OS reported by HelloAck (OS_MAC / OS_WINDOWS), once connected.
     pub host_os: Arc<Mutex<Option<u8>>>,
     /// Bumped when the viewer's privacy-screen image changes while a session is running.

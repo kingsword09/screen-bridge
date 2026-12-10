@@ -155,7 +155,7 @@ fun MainScreen(
                     ) {
                         InfiniteProgressIndicator()
                         Text(
-                            text = "正在连接…",
+                            text = "IP 直连 · 正在连接…",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = MiuixTheme.colorScheme.onSurface,
