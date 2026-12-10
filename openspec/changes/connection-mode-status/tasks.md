@@ -14,4 +14,4 @@
 
 ## 3. 跨端验收
 
-- [ ] 3.1 对照 connection-status 的每个场景检查 Windows、macOS、iOS、Android；运行桌面、iOS、Android 可用 CI，确认用户界面只声明当前已实现的 IP 直连能力。
+- [x] 3.1 对照 connection-status 的每个场景检查 Windows、macOS、iOS、Android；运行桌面、iOS、Android 可用 CI，确认用户界面只声明当前已实现的 IP 直连能力。
