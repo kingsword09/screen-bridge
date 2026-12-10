@@ -140,7 +140,18 @@ private final class SelfTest {
 
     private func params(password pw: String? = nil, port p: UInt16? = nil, hevc: Bool,
                         clipboard: Bool = false, chroma444: Bool = false) -> ViewerParams {
-        var v = ViewerParams(host: "127.0.0.1", password: pw ?? password)
+        // Test-only override for older Intel Macs that capture 5K but cannot create a 5K
+        // VideoToolbox session. Production resolution negotiation stays unchanged.
+        let requestedSize = (ProcessInfo.processInfo.environment["SCREENBRIDGE_SELFTEST_SIZE"]
+            ?? ProcessInfo.processInfo.environment["UULAN_SELFTEST_SIZE"]).flatMap { raw -> (Int, Int)? in
+                let parts = raw.lowercased().split(separator: "x")
+                guard parts.count == 2, let width = Int(parts[0]), let height = Int(parts[1]),
+                      width >= 320, height >= 200, width <= 8192, height <= 8192 else { return nil }
+                return (width, height)
+            }
+        let width = requestedSize?.0 ?? 0
+        let height = requestedSize?.1 ?? 0
+        var v = ViewerParams(host: "127.0.0.1", password: pw ?? password, width: width, height: height)
         v.port = p ?? port
         v.fps = 60
         v.kbps = 20_000
@@ -155,11 +166,17 @@ private final class SelfTest {
 
     private func run() -> Int32 {
         let codecOverride = ProcessInfo.processInfo.environment["UULAN_SELFTEST_CODEC"]?.lowercased()
+        let sizeOverride = ProcessInfo.processInfo.environment["SCREENBRIDGE_SELFTEST_SIZE"]
+            ?? ProcessInfo.processInfo.environment["UULAN_SELFTEST_SIZE"]
+        let lossOverride = Double(ProcessInfo.processInfo.environment["SCREENBRIDGE_DROP"]
+            ?? ProcessInfo.processInfo.environment["UULAN_DROP"] ?? "0") ?? 0
         let hevc = codecOverride == "hevc" ||
             (codecOverride != "h264" && VTIsHardwareDecodeSupported(kCMVideoCodecType_HEVC))
         if codecOverride == "h264" {
             note("自测编码器：按 UULAN_SELFTEST_CODEC 使用 H.264")
         }
+        if let sizeOverride { note("自测分辨率：\(sizeOverride)") }
+        if lossOverride > 0 { note("加密 UDP 丢包注入：\(Int(lossOverride))%（要求至少修复一帧）") }
         say("uulan 本机自测：被控端和控制端都在这台 Mac 上，经 127.0.0.1:\(port) 连接（\(hevc ? "HEVC" : "H.264")）")
         guard CGPreflightScreenCaptureAccess() else {
             _ = CGRequestScreenCaptureAccess()
@@ -348,7 +365,7 @@ private final class SelfTest {
         runHevc444Test(host: host, hevc: hevc)
 
         host.server.shutdown()   // flushes the telemetry log
-        latency(opts.telemetryLogPath)
+        latency(opts.telemetryLogPath, requireRetransmit: lossOverride > 0)
         return finish()
     }
 
@@ -582,12 +599,13 @@ private final class SelfTest {
 
     /// Medians over the host's 500 ms telemetry intervals while A was streaming: what the viewer
     /// reported (capture -> received, capture -> handed to the decoder) and the host's own times.
-    private func latency(_ path: String) {
+    private func latency(_ path: String, requireRetransmit: Bool = false) {
         guard let text = try? String(contentsOfFile: path, encoding: .utf8) else {
             check(false, "延迟", "没有遥测记录 \(path)")
             return
         }
         var e2e: [Double] = [], e2e95: [Double] = [], rx: [Double] = [], enc: [Double] = [], tx: [Double] = []
+        var retransmits = 0
         for line in text.split(separator: "\n") {
             guard let o = (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any],
                   o["event"] as? String == "interval", let ts = (o["ts_ms"] as? NSNumber)?.int64Value,
@@ -599,6 +617,7 @@ private final class SelfTest {
             if let v = ms(c, "cap_to_rx_avg_us"), v > 0 { rx.append(v) }
             if let v = ms(h, "encode_avg_us"), v > 0 { enc.append(v) }
             if let v = ms(h, "cap_to_tx_avg_us"), v > 0 { tx.append(v) }
+            retransmits += (h["retransmits"] as? NSNumber)?.intValue ?? 0
         }
         func median(_ a: [Double]) -> Double {
             let s = a.sorted()
@@ -609,6 +628,9 @@ private final class SelfTest {
         check(!e2e.isEmpty && m < 50, "延迟", String(
             format: "%d 个 500 ms 区间的中位数：采集→交给解码 %.1f ms（p95 %.1f），采集→收到 %.1f，采集→发出 %.1f，编码 %.1f",
             e2e.count, m, median(e2e95), median(rx), median(tx), median(enc)))
+        if requireRetransmit {
+            check(retransmits > 0, "加密 UDP 丢包恢复", "Swift host 重传 \(retransmits) 个视频片段")
+        }
     }
 }
 
