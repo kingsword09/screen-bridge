@@ -1,5 +1,5 @@
 import SwiftUI
-import UulanAppleCore
+import ScreenBridgeAppleCore
 
 struct AboutView: View {
     @ObservedObject var updates: UpdateChecker

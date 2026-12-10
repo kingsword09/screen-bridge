@@ -55,16 +55,17 @@ export CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER="$CC_x86_64_linux_android"
 export CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS="${CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS:-} -C link-arg=-Wl,-z,max-page-size=16384"
 export CARGO_TARGET_X86_64_LINUX_ANDROID_RUSTFLAGS="${CARGO_TARGET_X86_64_LINUX_ANDROID_RUSTFLAGS:-} -C link-arg=-Wl,-z,max-page-size=16384"
 
-echo "Building uulan-mobile-ffi for Android (NDK: $NDK_DIR, API $API_LEVEL)..."
+echo "Building screenbridge-mobile-ffi for Android (NDK: $NDK_DIR, API $API_LEVEL)..."
 # The crate is a Rust library (the Mac app links it as one); the shared object is asked for here.
 for target in aarch64-linux-android x86_64-linux-android; do
-  cargo rustc --release -p uulan-mobile-ffi --lib --target "$target" --crate-type cdylib
+  cargo rustc --release -p screenbridge-mobile-ffi --lib --target "$target" --crate-type cdylib
 done
 
 JNILIBS="$ROOT/mobile/android/app/src/main/jniLibs"
 mkdir -p "$JNILIBS/arm64-v8a" "$JNILIBS/x86_64"
-cp -f "$ROOT/target/aarch64-linux-android/release/libuulan_mobile.so" "$JNILIBS/arm64-v8a/libuulan_mobile.so"
-cp -f "$ROOT/target/x86_64-linux-android/release/libuulan_mobile.so" "$JNILIBS/x86_64/libuulan_mobile.so"
+rm -f "$JNILIBS/arm64-v8a/libscreenbridge_mobile.so" "$JNILIBS/x86_64/libscreenbridge_mobile.so"
+cp -f "$ROOT/target/aarch64-linux-android/release/libscreenbridge_mobile.so" "$JNILIBS/arm64-v8a/libscreenbridge_mobile.so"
+cp -f "$ROOT/target/x86_64-linux-android/release/libscreenbridge_mobile.so" "$JNILIBS/x86_64/libscreenbridge_mobile.so"
 
-ls -lh "$JNILIBS/arm64-v8a/libuulan_mobile.so" "$JNILIBS/x86_64/libuulan_mobile.so"
+ls -lh "$JNILIBS/arm64-v8a/libscreenbridge_mobile.so" "$JNILIBS/x86_64/libscreenbridge_mobile.so"
 echo "Android FFI build complete."

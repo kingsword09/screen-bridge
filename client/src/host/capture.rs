@@ -2,7 +2,7 @@
 //! (BT.709 limited range) for the hardware encoder. Nothing leaves the GPU.
 //!
 //! Without a GPU video processor (no graphics driver: the Microsoft Basic Render Driver, VMs) or
-//! with UULAN_SOFTWARE_ENCODE=1, the picture is read back and converted on the CPU instead
+//! with SCREENBRIDGE_SOFTWARE_ENCODE=1, the picture is read back and converted on the CPU instead
 //! (`convert_cpu`) for the software encoder.
 //!
 //! The D3D11 device is created on the adapter that drives the monitor: on hybrid laptops
@@ -178,7 +178,7 @@ pub struct Capture {
     ctx: ID3D11DeviceContext,
     /// The GPU video processor; None without one (see `software`).
     video: Option<(ID3D11VideoDevice, ID3D11VideoContext)>,
-    /// No GPU video processor, or UULAN_SOFTWARE_ENCODE: convert with `convert_cpu` for the
+    /// No GPU video processor, or SCREENBRIDGE_SOFTWARE_ENCODE: convert with `convert_cpu` for the
     /// software encoder.
     pub software: bool,
     output: IDXGIOutput1,

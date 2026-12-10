@@ -26,20 +26,23 @@ val releaseKey = run {
     val props = Properties()
     listOf(rootProject.file("keystore.properties"), File(System.getProperty("user.home"), "screenbridge-android-release.properties"))
         .firstOrNull { it.isFile }?.inputStream()?.use { props.load(it) }
-    fun value(env: String, prop: String) = System.getenv(env)?.takeIf { it.isNotBlank() } ?: props.getProperty(prop)
-    val file = value("UULAN_ANDROID_KEYSTORE", "storeFile")
+    fun value(env: String, prop: String, legacyEnv: String? = null) =
+        System.getenv(env)?.takeIf { it.isNotBlank() }
+            ?: legacyEnv?.let { System.getenv(it)?.takeIf(String::isNotBlank) }
+            ?: props.getProperty(prop)
+    val file = value("SCREENBRIDGE_ANDROID_KEYSTORE", "storeFile", "UULAN_ANDROID_KEYSTORE")
     file?.let {
         mapOf(
             "storeFile" to it,
-            "storePassword" to value("UULAN_ANDROID_KEYSTORE_PASSWORD", "storePassword"),
-            "keyAlias" to value("UULAN_ANDROID_KEY_ALIAS", "keyAlias"),
-            "keyPassword" to value("UULAN_ANDROID_KEY_PASSWORD", "keyPassword"),
+            "storePassword" to value("SCREENBRIDGE_ANDROID_KEYSTORE_PASSWORD", "storePassword", "UULAN_ANDROID_KEYSTORE_PASSWORD"),
+            "keyAlias" to value("SCREENBRIDGE_ANDROID_KEY_ALIAS", "keyAlias", "UULAN_ANDROID_KEY_ALIAS"),
+            "keyPassword" to value("SCREENBRIDGE_ANDROID_KEY_PASSWORD", "keyPassword", "UULAN_ANDROID_KEY_PASSWORD"),
         )
     }
 }
 
 android {
-    namespace = "com.uulan.app"
+    namespace = "io.github.kingsword09.screenbridge"
     compileSdk {
         version = release(37) {
             minorApiLevel = 2
@@ -48,13 +51,13 @@ android {
 
     defaultConfig {
         // The app's identity on devices and in stores: it can never change once published.
-        // ScreenBridge application id; the internal Kotlin namespace
-        // (namespace) is separate and stays com.uulan.app.
+        // Keep this stable for Android updates: it matches the iOS bundle identifier.
         applicationId = "io.github.kingsword09.screenbridge"
         minSdk = 26
         targetSdk = 35
         versionCode = appVersion.first * 10000 + appVersion.second * 100 + appVersion.third
-        val nightlySha = System.getenv("UULAN_NIGHTLY_SHA")?.trim()?.takeIf { it.isNotEmpty() }
+        val nightlySha = (System.getenv("SCREENBRIDGE_NIGHTLY_SHA") ?: System.getenv("UULAN_NIGHTLY_SHA"))
+            ?.trim()?.takeIf { it.isNotEmpty() }
         versionName = buildString {
             append("${appVersion.first}.${appVersion.second}.${appVersion.third}")
             if (nightlySha != null) append("-nightly ($nightlySha)")

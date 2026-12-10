@@ -182,7 +182,7 @@ impl Injector {
                 b.told_us = now;
                 super::log(format!(
                     "input: the foreground window ({}) runs as administrator; Windows drops the viewer's \
-                     input to it unless uulan runs as administrator too",
+                     input to it unless ScreenBridge runs as administrator too",
                     b.app
                 ));
                 Some(b.app.clone())

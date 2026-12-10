@@ -1,6 +1,6 @@
 import PhotosUI
 import SwiftUI
-import UulanAppleCore
+import ScreenBridgeAppleCore
 
 struct SettingsView: View {
     @ObservedObject var appState: AppState
@@ -8,7 +8,7 @@ struct SettingsView: View {
     @State private var hasPrivacyImage = MobileBridge.hasPrivacyImage()
     @State private var privacyImageMessage: String?
 
-    private var settingsBinding: Binding<UulanConnectionSettings> {
+    private var settingsBinding: Binding<ScreenBridgeConnectionSettings> {
         Binding(
             get: { appState.connectionSettings },
             set: { appState.connectionSettings = $0 }
@@ -19,19 +19,19 @@ struct SettingsView: View {
         Form {
             Section {
                 Picker("默认分辨率", selection: settingsBinding.resolution) {
-                    ForEach(UulanResolution.allCases) { r in
+                    ForEach(ScreenBridgeResolution.allCases) { r in
                         Text(r.label).tag(r)
                     }
                 }
 
                 Picker("默认帧率", selection: settingsBinding.fps) {
-                    ForEach(UulanConnectionSettings.fpsChoices, id: \.self) { f in
+                    ForEach(ScreenBridgeConnectionSettings.fpsChoices, id: \.self) { f in
                         Text("\(f) fps").tag(f)
                     }
                 }
 
                 Picker("默认画质", selection: settingsBinding.quality) {
-                    ForEach(UulanQuality.allCases) { q in
+                    ForEach(ScreenBridgeQuality.allCases) { q in
                         Text(q == .custom ? "自定义（\(appState.connectionSettings.customMbps) Mbit/s）" : q.label)
                             .tag(q)
                     }
@@ -62,7 +62,7 @@ struct SettingsView: View {
                 }
 
                 let hevcAvail = hevcDecodeSupported()
-                let codecChoices = UulanCodecPref.allCases.filter { hevcAvail || $0 != .hevc }
+                let codecChoices = ScreenBridgeCodecPref.allCases.filter { hevcAvail || $0 != .hevc }
                 Picker("编码偏好", selection: settingsBinding.codec) {
                     ForEach(codecChoices) { c in
                         Text(c.label).tag(c)

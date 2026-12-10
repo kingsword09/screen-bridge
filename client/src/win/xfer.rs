@@ -7,7 +7,7 @@ use super::*;
 use crate::files::{Row, Transfers};
 use chrome::{fill, inside, paint_buffered, rgb, round_fill, round_frame, text};
 
-const XFER_CLASS: windows::core::PCWSTR = w!("uulan.xfer");
+const XFER_CLASS: windows::core::PCWSTR = w!("ScreenBridge.xfer");
 /// Logical px.
 const W_MAX: f32 = 460.0;
 const W_MIN: f32 = 240.0;

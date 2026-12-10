@@ -24,7 +24,7 @@ use std::path::PathBuf;
 use crate::config::Settings;
 use crate::net::{Client, Closer, Event, InputSender, SessionInfo, Stats};
 use crate::session::{bye_message, SessionCtl, SessionRequest};
-use uulan_core::session_ui::{self, Action, Cmd, Entry, Icon, MenuKind, Tool, Viewer};
+use screenbridge_core::session_ui::{self, Action, Cmd, Entry, Icon, MenuKind, Tool, Viewer};
 use anyhow::{anyhow, Result};
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
@@ -92,10 +92,10 @@ fn scancode_hotkey(sc: u16) -> Option<Action> {
     session_ui::hotkey(letter)
 }
 
-const VIEW_CLASS: windows::core::PCWSTR = w!("uulan.view");
-const VIDEO_CLASS: windows::core::PCWSTR = w!("uulan.video");
-const BAR_CLASS: windows::core::PCWSTR = w!("uulan.bar");
-const EDGE_CLASS: windows::core::PCWSTR = w!("uulan.edge");
+const VIEW_CLASS: windows::core::PCWSTR = w!("ScreenBridge.view");
+const VIDEO_CLASS: windows::core::PCWSTR = w!("ScreenBridge.video");
+const BAR_CLASS: windows::core::PCWSTR = w!("ScreenBridge.bar");
+const EDGE_CLASS: windows::core::PCWSTR = w!("ScreenBridge.edge");
 const TIMER_CLIP_RETRY: usize = 4;
 
 enum FileJob {
@@ -824,6 +824,8 @@ impl Ui {
             self.again.set(true);
             return;
         }
+        self.ctl.reconnecting.store(true, Relaxed);
+        self.ctl.notify();
         self.drop_conn();
         self.set_notice("正在应用新设置…");
         self.start_connect(1);
@@ -842,6 +844,8 @@ impl Ui {
                     self.start_connect(1);
                     return;
                 }
+                self.ctl.reconnecting.store(false, Relaxed);
+                self.ctl.notify();
                 self.install(client, gen);
                 self.send_viewport();
                 *self.good.borrow_mut() = self.req.borrow().clone();
@@ -903,6 +907,8 @@ impl Ui {
             return self.fail(format!("连接已断开：{why}"));
         }
         self.last_auto.set(Some(now));
+        self.ctl.reconnecting.store(true, Relaxed);
+        self.ctl.notify();
         self.drop_conn();
         self.set_notice(&if retry { format!("连接中断，正在重连…（{why}）") } else { "连接中断，正在重连…".to_string() });
         *self.lost.borrow_mut() = Some(why);
@@ -1178,7 +1184,7 @@ impl Ui {
         let rev = self.ctl.privacy_image_rev.clone();
         let hwnd = self.hwnd.0 as isize;
         let _ = std::thread::Builder::new().name("privacy-image".into()).spawn(move || {
-            let msg = match uulan_ui::set_privacy_image_file(&p) {
+            let msg = match screenbridge_ui::set_privacy_image_file(&p) {
                 Ok(()) => {
                     rev.fetch_add(1, Relaxed);
                     "隐私屏图片已更新（开启隐私屏时将在对方电脑显示）".to_string()

@@ -129,7 +129,7 @@ pub fn start(files: bool, send: impl Fn(Copied) + Send + 'static) -> Arc<Clipboa
     });
     let s2 = shared.clone();
     let _ = std::thread::Builder::new().name("host-clipboard".into()).spawn(move || unsafe {
-        let class = w!("uulan.host.clipboard");
+        let class = w!("ScreenBridge.host.clipboard");
         let hinst = GetModuleHandleW(None).unwrap_or_default();
         let wc = WNDCLASSW { lpfnWndProc: Some(wndproc), hInstance: hinst.into(), lpszClassName: class, ..Default::default() };
         RegisterClassW(&wc);

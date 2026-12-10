@@ -2,7 +2,7 @@
 //! Quick Sync), fed with NV12 textures straight from the capture device.
 //!
 //! Without one (no graphics driver, VMs, or all of them busy) the Windows software H.264 encoder
-//! takes NV12 pictures in memory instead (`submit_nv12`); UULAN_SOFTWARE_ENCODE=1 forces it.
+//! takes NV12 pictures in memory instead (`submit_nv12`); SCREENBRIDGE_SOFTWARE_ENCODE=1 forces it.
 //!
 //! These encoders are asynchronous MFTs: they ask for input (METransformNeedInput) and announce
 //! output (METransformHaveOutput) through events. An event thread pulls the output; the capture
@@ -115,22 +115,24 @@ pub struct Encoder {
     pub name: String,
 }
 
-fn env_on(name: &str) -> bool {
-    std::env::var(name).is_ok_and(|v| !v.is_empty() && v != "0")
+fn env_on(name: &str, legacy: &str) -> bool {
+    std::env::var(name)
+        .or_else(|_| std::env::var(legacy))
+        .is_ok_and(|v| !v.is_empty() && v != "0")
 }
 
 fn force_mft() -> bool {
-    env_on("UULAN_FORCE_MFT")
+    env_on("SCREENBRIDGE_FORCE_MFT", "UULAN_FORCE_MFT")
 }
 
 /// NVENC for 4:2:0 too (only for comparing it with the MFT; 4:4:4 always uses NVENC).
 fn force_nvenc() -> bool {
-    env_on("UULAN_NVENC")
+    env_on("SCREENBRIDGE_NVENC", "UULAN_NVENC")
 }
 
 /// CPU conversion and the software encoder even with a GPU (to try what PCs without one get).
 pub fn software_forced() -> bool {
-    env_on("UULAN_SOFTWARE_ENCODE")
+    env_on("SCREENBRIDGE_SOFTWARE_ENCODE", "UULAN_SOFTWARE_ENCODE")
 }
 
 unsafe fn enum_hw(subtype: GUID) -> Vec<IMFActivate> {
@@ -190,7 +192,7 @@ pub fn describe() -> Vec<String> {
 
 fn debug() -> bool {
     static D: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *D.get_or_init(|| std::env::var_os("UULAN_ENC_DEBUG").is_some())
+    *D.get_or_init(|| std::env::var_os("SCREENBRIDGE_ENC_DEBUG").is_some() || std::env::var_os("UULAN_ENC_DEBUG").is_some())
 }
 
 unsafe fn configure(c: &ICodecAPI, fps: u32, kbps: u32) {
@@ -328,7 +330,7 @@ impl Encoder {
             return Self::software(w, h, fps, kbps, next_id, out, stats);
         }
         // The native NVENC session is only used where the MFT can't go: 4:4:4. Plain 4:2:0 stays
-        // on the MFT, whose latency is measured (UULAN_NVENC=1 to compare).
+        // on the MFT, whose latency is measured (SCREENBRIDGE_NVENC=1 to compare).
         if vendor == 0x10DE && (want_444 || force_nvenc()) && !force_mft() {
             match super::nvenc::NvencEncoder::new(
                 device,

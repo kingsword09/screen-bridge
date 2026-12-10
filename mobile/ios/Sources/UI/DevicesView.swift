@@ -1,5 +1,5 @@
 import SwiftUI
-import UulanAppleCore
+import ScreenBridgeAppleCore
 
 private struct ConnectTarget: Identifiable {
     let id = UUID()
@@ -143,9 +143,9 @@ struct DevicesView: View {
                     || appState.isConnecting
             )
         } header: {
-            Text("手动直连")
+            Text("手动 IP 直连")
         } footer: {
-            Text("仅限可信局域网直连，不经过中转服务器。")
+            Text("路径：IP 直连。当前不提供公网打洞或中继；跨网络连接取决于网络可达性和防火墙设置。")
         }
     }
 
@@ -199,7 +199,7 @@ struct DevicesView: View {
                     } else {
                         Image(systemName: "wifi")
                             .foregroundStyle(.secondary)
-                        Text("未发现局域网设备，请确认被控端已打开「允许被控」")
+                        Text("未发现设备。请确认对端已打开「允许被控」且网络可达，也可以在上方输入 IP 直连。")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
@@ -208,6 +208,9 @@ struct DevicesView: View {
             } else {
                 ForEach(appState.discoveredHosts) { host in
                     let saved = appState.savedHost(addr: host.addr, port: host.port)
+                    let route = [host.via.map { "本机\($0)" }, host.macVia.map { "对端\($0)" }]
+                        .compactMap { $0 }
+                        .joined(separator: " → ")
                     Button {
                         selectedTarget = ConnectTarget(
                             title: host.name.isEmpty ? host.addr : host.name,
@@ -239,9 +242,12 @@ struct DevicesView: View {
                                             .foregroundStyle(Color.accentColor)
                                     }
                                 }
-                                Text("\(host.osLabel) · \(host.port == 47800 ? host.addr : "\(host.addr):\(host.port)")")
+                                Text("可达 · IP 直连 · \(host.osLabel) · \(host.port == 47800 ? host.addr : "\(host.addr):\(host.port)")")
                                     .font(.caption.monospacedDigit())
                                     .foregroundStyle(.secondary)
+                                    if !route.isEmpty {
+                                        Text(route).font(.caption2).foregroundStyle(.secondary)
+                                    }
                                 if let mainDisp = host.displays.first(where: { $0.main }) ?? host.displays.first {
                                     Text("\(mainDisp.width)×\(mainDisp.height)\(host.displays.count > 1 ? " 等 \(host.displays.count) 块屏" : "")")
                                         .font(.caption2)
@@ -258,7 +264,7 @@ struct DevicesView: View {
                 }
             }
         } header: {
-            Text("局域网发现（UDP 47802）")
+            Text("IP 直连 · 局域网发现（UDP 47802）")
         }
     }
 
@@ -298,7 +304,7 @@ struct DevicesView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(item.name.isEmpty ? item.addr : item.name)
                                     .foregroundStyle(.primary)
-                                Text(item.port == 47800 ? item.addr : "\(item.addr):\(item.port)")
+                                Text("\(item.port == 47800 ? item.addr : "\(item.addr):\(item.port)") · \(discMatch != nil ? "可达" : appState.isDiscovering ? "正在检查" : "离线或未响应") · IP 直连")
                                     .font(.caption.monospacedDigit())
                                     .foregroundStyle(.secondary)
                             }
@@ -355,7 +361,7 @@ private struct ConnectSheet: View {
     @State private var password: String
     @State private var rememberPassword = true
     @State private var selectedDisplayId: UInt32
-    @State private var settings: UulanConnectionSettings
+    @State private var settings: ScreenBridgeConnectionSettings
 
     init(appState: AppState, target: ConnectTarget) {
         self.appState = appState
@@ -373,6 +379,10 @@ private struct ConnectSheet: View {
                 Section("目标设备") {
                     LabeledContent("名称", value: target.title)
                     LabeledContent("地址", value: target.port == 47800 ? target.address : "\(target.address):\(target.port)")
+                    LabeledContent("连接路径", value: "IP 直连")
+                    Text("当前版本不提供公网打洞或中继；跨网络连接取决于网络可达性和防火墙设置。")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                     if target.displays.count > 1 {
                         Picker("显示器", selection: $selectedDisplayId) {
                             ForEach(target.displays) { d in
@@ -392,17 +402,17 @@ private struct ConnectSheet: View {
 
                 Section("本次连接画质") {
                     Picker("分辨率", selection: $settings.resolution) {
-                        ForEach(UulanResolution.allCases) { r in
+                        ForEach(ScreenBridgeResolution.allCases) { r in
                             Text(r.label).tag(r)
                         }
                     }
                     Picker("帧率", selection: $settings.fps) {
-                        ForEach(UulanConnectionSettings.fpsChoices, id: \.self) { f in
+                        ForEach(ScreenBridgeConnectionSettings.fpsChoices, id: \.self) { f in
                             Text("\(f) fps").tag(f)
                         }
                     }
                     Picker("画质", selection: $settings.quality) {
-                        ForEach(UulanQuality.allCases) { q in
+                        ForEach(ScreenBridgeQuality.allCases) { q in
                             Text(q == .custom ? "自定义（\(settings.customMbps) Mbit/s）" : q.label).tag(q)
                         }
                     }
@@ -426,7 +436,7 @@ private struct ConnectSheet: View {
                         }
                     }
                     let hevcAvail = hevcDecodeSupported()
-                    let codecChoices = UulanCodecPref.allCases.filter { hevcAvail || $0 != .hevc }
+                    let codecChoices = ScreenBridgeCodecPref.allCases.filter { hevcAvail || $0 != .hevc }
                     Picker("编码", selection: $settings.codec) {
                         ForEach(codecChoices) { c in
                             Text(c.label).tag(c)

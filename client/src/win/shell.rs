@@ -23,9 +23,9 @@ pub fn downloads(token: Option<HANDLE>) -> PathBuf {
                 if !s.is_empty() {
                     return PathBuf::from(s);
                 }
-                uulan_core::files::default_downloads()
+                screenbridge_core::files::default_downloads()
             }
-            Err(_) => uulan_core::files::default_downloads(),
+            Err(_) => screenbridge_core::files::default_downloads(),
         }
     }
 }
@@ -47,8 +47,8 @@ pub fn desktop() -> PathBuf {
 
 /// The top level of what the viewer may browse here: the user's home, Desktop, Documents and
 /// Downloads (of `token`'s user; None: this process's), then the drives.
-pub fn browse_places(token: Option<HANDLE>) -> Vec<uulan_core::files::DirEntry> {
-    use uulan_core::files::{place, DirEntry, EntryKind};
+pub fn browse_places(token: Option<HANDLE>) -> Vec<screenbridge_core::files::DirEntry> {
+    use screenbridge_core::files::{place, DirEntry, EntryKind};
     use windows::Win32::Storage::FileSystem::{GetDriveTypeW, GetLogicalDrives, GetVolumeInformationW};
     use windows::Win32::UI::Shell::{FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Profile};
     let known = |id: &windows::core::GUID| unsafe {

@@ -1,4 +1,4 @@
-//! `uulan --decode-test FILE.h265 [--drop N,N...]`: decodes an HEVC Annex B file
+//! `ScreenBridge --decode-test FILE.h265 [--drop N,N...]`: decodes an HEVC Annex B file
 //! (e.g. a `--headless --dump` of a real session) with Media Foundation's decoder and with the
 //! built-in D3D11VA decoder, reads every picture back and compares them (hardware HEVC decoding is
 //! bit-exact, so they must be identical), and prints the decode times. `--drop` leaves access

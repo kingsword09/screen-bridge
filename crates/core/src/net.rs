@@ -1366,7 +1366,7 @@ struct UdpRx {
     clock: Arc<ClockSync>,
     audio: Arc<AudioQueue>,
     stop: Arc<AtomicBool>,
-    /// Debug: drop this fraction of incoming video packets (UULAN_DROP=percent).
+    /// Debug: drop this fraction of incoming video packets (SCREENBRIDGE_DROP=percent; UULAN_DROP is retained as an alias).
     drop_rate: f64,
     rng: u64,
 }
@@ -1420,7 +1420,12 @@ impl UdpRx {
             clock: Arc::new(ClockSync::default()),
             audio,
             stop,
-            drop_rate: std::env::var("UULAN_DROP").ok().and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0) / 100.0,
+            drop_rate: std::env::var("SCREENBRIDGE_DROP")
+                .or_else(|_| std::env::var("UULAN_DROP"))
+                .ok()
+                .and_then(|v| v.parse::<f64>().ok())
+                .unwrap_or(0.0)
+                / 100.0,
             rng: 0x9E37_79B9_7F4A_7C15 ^ now_us(),
         };
         (rx, frames)

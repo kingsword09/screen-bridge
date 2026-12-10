@@ -24,5 +24,5 @@ cd "$ANDROID_DIR"
 APK_PATH="$ANDROID_DIR/app/build/outputs/apk/debug/app-debug.apk"
 if [[ -f "$APK_PATH" ]]; then
     echo "==> APK 构建完成: $APK_PATH"
-    unzip -l "$APK_PATH" | grep -E "lib/.*/libuulan_mobile\.so" || true
+    unzip -l "$APK_PATH" | grep -E "lib/.*/libscreenbridge_mobile\.so" || true
 fi

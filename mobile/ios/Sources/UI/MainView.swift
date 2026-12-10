@@ -109,7 +109,7 @@ struct MainView: View {
             VStack(spacing: 14) {
                 ProgressView()
                     .controlSize(.large)
-                Text("正在连接…")
+                Text("IP 直连 · 正在连接…")
                     .font(.headline)
                 Button("取消") {
                     appState.cancelConnecting()

@@ -7,7 +7,7 @@
 # Each app is released on its own and lists only the commits that touch it: the desktop apps
 # leave out commits that only change the phone apps (mobile/ and their build files), a phone app
 # takes the commits to its own folder and the shared Rust code (crates/core, crates/mobile-ffi;
-# iOS also host/Sources/UulanAppleCore). A scope naming another app drops a commit as well:
+# iOS also host/Sources/ScreenBridgeAppleCore). A scope naming another app drops a commit as well:
 # "fix(android): …" is left out of the desktop and iOS notes ("mobile" is both phones; "mac",
 # "macos", "windows", "desktop" the desktop apps).
 #
@@ -34,7 +34,7 @@ case $tag in
     ;;
   ios-v[0-9]*)
     app=ios prefix=ios-v own=mobile/ios
-    paths=(mobile/ios crates/core crates/mobile-ffi host/Sources/UulanAppleCore host/Package.swift tools/build-ios.sh
+    paths=(mobile/ios crates/core crates/mobile-ffi host/Sources/ScreenBridgeAppleCore host/Package.swift tools/build-ios.sh
       tools/build-ios-ffi.sh tools/package-ios-ipa.sh .github/workflows/ios.yml)
     other_scopes='android|mac|macos|windows|desktop'
     ;;
@@ -132,7 +132,7 @@ desktop)
 
 - **Windows**：`screenbridge-windows-x64-setup.exe` 安装包。默认装上系统服务与虚拟显示器驱动，对方电脑锁屏、登录界面、UAC 弹窗、无显示器或熄屏都能正常使用；已经装过的，运行新版安装包（或在应用内点「立即更新」）即可覆盖更新，设置和上次选项都会保留。
 - **Mac**（Apple 芯片，macOS 13 及以上）：`screenbridge-macos-arm64.pkg` 安装包，安装和更新都用它：会先退出正在运行的 ScreenBridge，装到「应用程序」，再自动打开。
-  安装包没有 Apple 开发者签名：第一次打开会被拦下，到「系统设置 › 隐私与安全性」点「仍要打开」。第一次使用要允许「屏幕录制」和「辅助功能」，在「本机」页打开「允许被控」后 uulan 会提示；以后更新会保留这两项权限，不用重新允许（从签名还不固定的旧版本更新过来时，安装包会自动清理旧授权让你重新允许一次）。
+  安装包没有 Apple 开发者签名：第一次打开会被拦下，到「系统设置 › 隐私与安全性」点「仍要打开」。第一次使用要允许「屏幕录制」和「辅助功能」，在「本机」页打开「允许被控」后 ScreenBridge 会提示；以后更新会保留这两项权限，不用重新允许（从签名还不固定的旧版本更新过来时，安装包会自动清理旧授权让你重新允许一次）。
 EOF
   ;;
 esac

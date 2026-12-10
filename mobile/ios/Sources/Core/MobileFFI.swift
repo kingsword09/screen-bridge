@@ -1,8 +1,8 @@
 import Foundation
-import UulanAppleCore
-import UulanMobileFFI
+import ScreenBridgeAppleCore
+import ScreenBridgeMobileFFI
 
-// MARK: - Discovered & Saved Config Models (matching uulan_mobile.h JSON)
+// MARK: - Discovered & Saved Config Models (matching screenbridge_mobile.h JSON)
 
 struct DiscoveredHost: Identifiable, Equatable, Codable {
     var addr: String
@@ -143,13 +143,13 @@ struct DesktopConfigSettings: Equatable, Codable {
         edgePos = try c.decodeIfPresent(Double.self, forKey: .edgePos) ?? 0.5
     }
 
-    var connectionSettings: UulanConnectionSettings {
-        var s = UulanConnectionSettings()
-        s.resolution = UulanResolution(rawValue: resolution) ?? .r1440
+    var connectionSettings: ScreenBridgeConnectionSettings {
+        var s = ScreenBridgeConnectionSettings()
+        s.resolution = ScreenBridgeResolution(rawValue: resolution) ?? .r1440
         s.fps = fps
-        s.quality = UulanQuality(rawValue: quality) ?? .ultra
+        s.quality = ScreenBridgeQuality(rawValue: quality) ?? .ultra
         s.customMbps = customMbps
-        s.codec = UulanCodecPref(rawValue: codec) ?? .auto
+        s.codec = ScreenBridgeCodecPref(rawValue: codec) ?? .auto
         s.chroma444 = chroma444
         s.audio = audio
         s.clipboard = clipboard
@@ -158,7 +158,7 @@ struct DesktopConfigSettings: Equatable, Codable {
         return s
     }
 
-    mutating func apply(_ s: UulanConnectionSettings) {
+    mutating func apply(_ s: ScreenBridgeConnectionSettings) {
         resolution = s.resolution.rawValue
         fps = s.fps
         quality = s.quality.rawValue
@@ -199,7 +199,7 @@ struct DesktopUiConfig: Equatable, Codable {
     }
 }
 
-struct UulanMobileConfig: Equatable, Codable {
+struct ScreenBridgeMobileConfig: Equatable, Codable {
     var settings: DesktopConfigSettings = DesktopConfigSettings()
     var hosts: [SavedHostEntry] = []
     var host: DesktopHostConfig = DesktopHostConfig()
@@ -231,7 +231,7 @@ enum MobileBridge {
     static var dataDirectoryURL: URL {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
-        return support.appendingPathComponent("uulan", isDirectory: true)
+        return support.appendingPathComponent("ScreenBridge", isDirectory: true)
     }
 
     static func initialize() {
@@ -240,110 +240,118 @@ enum MobileBridge {
         guard !initialized else { return }
         initialized = true
 
+        // Preserve settings and staged files from former Application Support folder names.
+        let support = dataDirectoryURL.deletingLastPathComponent()
+        let oldSupportDirs = ["screenbridge", "uulan"].map { support.appendingPathComponent($0, isDirectory: true) }
+        if !FileManager.default.fileExists(atPath: dataDirectoryURL.path),
+           let oldSupport = oldSupportDirs.first(where: { FileManager.default.fileExists(atPath: $0.path) }) {
+            try? FileManager.default.moveItem(at: oldSupport, to: dataDirectoryURL)
+        }
+
         try? FileManager.default.createDirectory(at: dataDirectoryURL, withIntermediateDirectories: true)
         try? FileManager.default.createDirectory(at: downloadDirectoryURL, withIntermediateDirectories: true)
 
-        UulanViewerFFI.shared = makeViewerFFI()
-        uulan_mobile_init(dataDirectoryURL.path, downloadDirectoryURL.path)
+        ScreenBridgeViewerFFI.shared = makeViewerFFI()
+        screenbridge_mobile_init(dataDirectoryURL.path, downloadDirectoryURL.path)
     }
 
     private static func takeString(_ p: UnsafeMutablePointer<CChar>?) -> String? {
         guard let p else { return nil }
-        defer { uulan_free_string(p) }
+        defer { screenbridge_free_string(p) }
         return String(cString: p)
     }
 
-    private static func makeViewerFFI() -> UulanViewerFFI {
-        UulanViewerFFI(
+    private static func makeViewerFFI() -> ScreenBridgeViewerFFI {
+        ScreenBridgeViewerFFI(
             connect: { json in
                 var err: UnsafeMutablePointer<CChar>?
-                guard let h = uulan_net_connect(json, &err) else {
+                guard let h = screenbridge_net_connect(json, &err) else {
                     return .failure(ViewerError(takeString(err) ?? "连接失败"))
                 }
                 return .success(h)
             },
-            info: { h in takeString(uulan_net_info(h)) },
+            info: { h in takeString(screenbridge_net_info(h)) },
             start: { h, ctx, onFrame, onEvent, onRelease in
-                uulan_net_start(h, ctx, onFrame, onEvent, onRelease)
+                screenbridge_net_start(h, ctx, onFrame, onEvent, onRelease)
             },
-            close: { h in uulan_net_close(h) },
-            freeHandle: { h in uulan_net_free(h) },
-            key: { h, sc, down in uulan_net_key(h, sc, down) },
-            isPaste: { h, sc in uulan_net_is_paste(h, sc) },
-            mouseMove: { h, x, y in uulan_net_mouse_move(h, x, y) },
-            mouseRelative: { h, dx, dy in uulan_net_mouse_relative(h, dx, dy) },
-            mouseButton: { h, b, down, x, y, atCurrent in uulan_net_mouse_button(h, b, down, x, y, atCurrent) },
-            scroll: { h, dx, dy in uulan_net_scroll(h, dx, dy) },
-            releaseAll: { h in uulan_net_release_all(h) },
-            clipboard: { h, text in uulan_net_clipboard(h, text) },
-            clipboardFiles: { h, clipJson in uulan_net_clipboard_files(h, clipJson) },
-            withdrawClipboardFiles: { h in uulan_net_withdraw_clipboard_files(h) },
-            viewport: { h, w, hgt in uulan_net_viewport(h, w, hgt) },
-            visible: { h, vis in uulan_net_visible(h, vis) },
-            privacy: { h, mode in uulan_net_privacy_mode(h, mode) },
-            syncPrivacyImage: { h in uulan_net_sync_privacy_image(h) },
-            filePull: { h in uulan_net_file_pull(h) },
-            requestKeyframe: { h, throttled in uulan_net_request_keyframe(h, throttled) },
+            close: { h in screenbridge_net_close(h) },
+            freeHandle: { h in screenbridge_net_free(h) },
+            key: { h, sc, down in screenbridge_net_key(h, sc, down) },
+            isPaste: { h, sc in screenbridge_net_is_paste(h, sc) },
+            mouseMove: { h, x, y in screenbridge_net_mouse_move(h, x, y) },
+            mouseRelative: { h, dx, dy in screenbridge_net_mouse_relative(h, dx, dy) },
+            mouseButton: { h, b, down, x, y, atCurrent in screenbridge_net_mouse_button(h, b, down, x, y, atCurrent) },
+            scroll: { h, dx, dy in screenbridge_net_scroll(h, dx, dy) },
+            releaseAll: { h in screenbridge_net_release_all(h) },
+            clipboard: { h, text in screenbridge_net_clipboard(h, text) },
+            clipboardFiles: { h, clipJson in screenbridge_net_clipboard_files(h, clipJson) },
+            withdrawClipboardFiles: { h in screenbridge_net_withdraw_clipboard_files(h) },
+            viewport: { h, w, hgt in screenbridge_net_viewport(h, w, hgt) },
+            visible: { h, vis in screenbridge_net_visible(h, vis) },
+            privacy: { h, mode in screenbridge_net_privacy_mode(h, mode) },
+            syncPrivacyImage: { h in screenbridge_net_sync_privacy_image(h) },
+            filePull: { h in screenbridge_net_file_pull(h) },
+            requestKeyframe: { h, throttled in screenbridge_net_request_keyframe(h, throttled) },
             stats: { h in
                 var frames: UInt64 = 0, bytes: UInt64 = 0, rtt: UInt64 = 0
-                uulan_net_stats(h, &frames, &bytes, &rtt)
+                screenbridge_net_stats(h, &frames, &bytes, &rtt)
                 return ViewerStats(frames: Int(frames), bytes: Int(bytes), rttUs: rtt)
             },
             audioFormat: { h in
                 var rate: UInt32 = 0, ch: UInt16 = 0
-                return uulan_net_audio_format(h, &rate, &ch) ? (Int(rate), Int(ch)) : nil
+                return screenbridge_net_audio_format(h, &rate, &ch) ? (Int(rate), Int(ch)) : nil
             },
             audioPop: { h, out, n, prebufferMs in
-                uulan_net_audio_pop(h, out, n, prebufferMs)
+                screenbridge_net_audio_pop(h, out, n, prebufferMs)
             },
             clipDecode: { bytes in
                 bytes.withUnsafeBufferPointer { buf in
-                    takeString(uulan_clip_decode(buf.baseAddress, buf.count))
+                    takeString(screenbridge_clip_decode(buf.baseAddress, buf.count))
                 }
             },
             offerViewerFiles: { viewerId, json in
-                takeString(uulan_viewer_offer_files(viewerId, json))
+                takeString(screenbridge_viewer_offer_files(viewerId, json))
             },
             clearViewerFiles: { viewerId in
-                uulan_viewer_clear_files(viewerId)
+                screenbridge_viewer_clear_files(viewerId)
             },
             connectViewerFileLink: { viewerId, host, port, token in
                 var err: UnsafeMutablePointer<CChar>?
-                guard uulan_viewer_file_connect(viewerId, host, port, token, &err) else {
+                guard screenbridge_viewer_file_connect(viewerId, host, port, token, &err) else {
                     return .failure(ViewerError(takeString(err) ?? "无法建立文件连接"))
                 }
                 return .success(())
             },
             closeViewerFileLink: { viewerId in
-                uulan_viewer_file_close(viewerId)
+                screenbridge_viewer_file_close(viewerId)
             },
             fetchViewerClip: { viewerId, clip in
-                takeString(uulan_files_fetch(viewerId, clip))
+                takeString(screenbridge_files_fetch(viewerId, clip))
             },
             listViewerClip: { viewerId, clip in
-                takeString(uulan_files_list_clip(viewerId, clip))
+                takeString(screenbridge_files_list_clip(viewerId, clip))
             }
         )
     }
 
     // MARK: - Config & Discovery
 
-    static func loadConfig() -> UulanMobileConfig {
+    static func loadConfig() -> ScreenBridgeMobileConfig {
         initialize()
-        guard let text = takeString(uulan_mobile_config_load()),
+        guard let text = takeString(screenbridge_mobile_config_load()),
               let data = text.data(using: .utf8),
-              let cfg = try? JSONDecoder().decode(UulanMobileConfig.self, from: data)
-        else { return UulanMobileConfig() }
+              let cfg = try? JSONDecoder().decode(ScreenBridgeMobileConfig.self, from: data)
+        else { return ScreenBridgeMobileConfig() }
         return cfg
     }
 
     @discardableResult
-    static func saveConfig(_ config: UulanMobileConfig) -> Bool {
+    static func saveConfig(_ config: ScreenBridgeMobileConfig) -> Bool {
         initialize()
         guard let data = try? JSONEncoder().encode(config),
               let json = String(data: data, encoding: .utf8)
         else { return false }
-        return uulan_mobile_config_save(json)
+        return screenbridge_mobile_config_save(json)
     }
 
     static func discover(port: UInt16 = 47800, saved: [SavedHostEntry] = [], timeoutMs: UInt32 = 800) -> [DiscoveredHost] {
@@ -352,9 +360,9 @@ enum MobileBridge {
         let savedJson: String? = (try? JSONSerialization.data(withJSONObject: savedPairs)).flatMap { String(data: $0, encoding: .utf8) }
         let raw: String?
         if let savedJson {
-            raw = savedJson.withCString { ptr in takeString(uulan_mobile_discover(port, ptr, timeoutMs)) }
+            raw = savedJson.withCString { ptr in takeString(screenbridge_mobile_discover(port, ptr, timeoutMs)) }
         } else {
-            raw = takeString(uulan_mobile_discover(port, nil, timeoutMs))
+            raw = takeString(screenbridge_mobile_discover(port, nil, timeoutMs))
         }
         guard let raw, let data = raw.data(using: .utf8),
               let hosts = try? JSONDecoder().decode([DiscoveredHost].self, from: data)
@@ -362,36 +370,36 @@ enum MobileBridge {
         return hosts
     }
 
-    static func combos(hostOS: UInt8) -> [UulanRemoteCombo] {
+    static func combos(hostOS: UInt8) -> [ScreenBridgeRemoteCombo] {
         initialize()
-        if let raw = takeString(uulan_mobile_combos(hostOS)),
+        if let raw = takeString(screenbridge_mobile_combos(hostOS)),
            let arr = (try? JSONSerialization.jsonObject(with: Data(raw.utf8))) as? [[String: Any]] {
-            let parsed = arr.compactMap { o -> UulanRemoteCombo? in
+            let parsed = arr.compactMap { o -> ScreenBridgeRemoteCombo? in
                 guard let idx = (o["index"] as? NSNumber)?.intValue,
                       let label = o["label"] as? String,
                       let keys = o["keys"] as? String,
                       let scs = o["scancodes"] as? [NSNumber] else { return nil }
-                return UulanRemoteCombo(id: idx, label: label, keys: keys, scancodes: scs.map(\.uint16Value))
+                return ScreenBridgeRemoteCombo(id: idx, label: label, keys: keys, scancodes: scs.map(\.uint16Value))
             }
             if !parsed.isEmpty { return parsed }
         }
-        return UulanRemoteCombos.combos(forHostOS: hostOS)
+        return ScreenBridgeRemoteCombos.combos(forHostOS: hostOS)
     }
 
     /// 检查更新（纯判断，不联网）：{"update": {...} | null} 或 {"error": "..."}。
     static func updateCheck(releasesJSON: String, current: String) -> String {
-        takeString(uulan_mobile_update_check(releasesJSON, "ios", current)) ?? #"{"error":"检查更新失败"}"#
+        takeString(screenbridge_mobile_update_check(releasesJSON, "ios", current)) ?? #"{"error":"检查更新失败"}"#
     }
 
     // MARK: - File Connection & Transfers
 
     static func bindViewer(viewerId: UInt64, sessionHandle: OpaquePointer?) {
         guard let sessionHandle else { return }
-        uulan_viewer_bind_net(viewerId, sessionHandle)
+        screenbridge_viewer_bind_net(viewerId, sessionHandle)
     }
 
     static func listDirectory(viewerId: UInt64, path: String, hidden: Bool = false) -> RemoteDirectoryListing? {
-        guard let raw = path.withCString({ takeString(uulan_files_list_dir(viewerId, $0, hidden)) }) else {
+        guard let raw = path.withCString({ takeString(screenbridge_files_list_dir(viewerId, $0, hidden)) }) else {
             return nil
         }
         return RemoteDirectoryListing.parse(json: raw)
@@ -402,7 +410,7 @@ enum MobileBridge {
               let data = try? JSONSerialization.data(withJSONObject: paths),
               let json = String(data: data, encoding: .utf8)
         else { return false }
-        return json.withCString { uulan_files_download(viewerId, $0) }
+        return json.withCString { screenbridge_files_download(viewerId, $0) }
     }
 
     static func sendFiles(viewerId: UInt64, paths: [String]) -> Bool {
@@ -410,36 +418,36 @@ enum MobileBridge {
               let data = try? JSONSerialization.data(withJSONObject: paths),
               let json = String(data: data, encoding: .utf8)
         else { return false }
-        return json.withCString { uulan_files_send(viewerId, $0) }
+        return json.withCString { screenbridge_files_send(viewerId, $0) }
     }
 
     static func cancelSend(viewerId: UInt64) -> Bool {
-        uulan_files_cancel_send(viewerId)
+        screenbridge_files_cancel_send(viewerId)
     }
 
     static func cancelRecv(viewerId: UInt64) -> Bool {
-        uulan_files_cancel_recv(viewerId)
+        screenbridge_files_cancel_recv(viewerId)
     }
 
     static func cancelAll(viewerId: UInt64) -> Bool {
-        uulan_files_cancel_all(viewerId)
+        screenbridge_files_cancel_all(viewerId)
     }
 
     static func setPrivacyImage(_ data: Data?) -> String? {
         guard let data, !data.isEmpty else {
-            return takeString(uulan_set_privacy_image(nil, 0))
+            return takeString(screenbridge_set_privacy_image(nil, 0))
         }
         return data.withUnsafeBytes { buf in
-            takeString(uulan_set_privacy_image(buf.baseAddress?.assumingMemoryBound(to: UInt8.self), buf.count))
+            takeString(screenbridge_set_privacy_image(buf.baseAddress?.assumingMemoryBound(to: UInt8.self), buf.count))
         }
     }
 
     static func hasPrivacyImage() -> Bool {
-        uulan_has_privacy_image()
+        screenbridge_has_privacy_image()
     }
 
     static func transferStatus(viewerId: UInt64) -> [TransferRowModel] {
-        guard let json = takeString(uulan_files_transfer_status(viewerId)),
+        guard let json = takeString(screenbridge_files_transfer_status(viewerId)),
               let rows = TransferRowModel.parseArray(json: json)
         else { return [] }
         return rows

@@ -1,3 +1,3 @@
--keep class com.uulan.app.core.UulanNative { *; }
--keep interface com.uulan.app.core.UulanCallback { *; }
--keepclassmembers class * implements com.uulan.app.core.UulanCallback { *; }
+-keep class io.github.kingsword09.screenbridge.core.ScreenBridgeNative { *; }
+-keep interface io.github.kingsword09.screenbridge.core.ScreenBridgeCallback { *; }
+-keepclassmembers class * implements io.github.kingsword09.screenbridge.core.ScreenBridgeCallback { *; }

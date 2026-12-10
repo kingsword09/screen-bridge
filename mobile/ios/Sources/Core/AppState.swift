@@ -1,7 +1,7 @@
 import Foundation
 import SwiftUI
 import UIKit
-import UulanAppleCore
+import ScreenBridgeAppleCore
 
 // MARK: - Mobile Control Preferences
 
@@ -65,10 +65,18 @@ struct MobileControlPrefs: Equatable, Codable {
     var keepScreenAwake: Bool = true
     var showTouchCursor: Bool = true
 
-    private static let storageKey = "uulan.mobile.controlPrefs"
+    private static let storageKey = "screenbridge.mobile.controlPrefs"
+    /// Migrate control preferences saved by versions branded as uulan.
+    private static let legacyStorageKey = "uulan.mobile.controlPrefs"
 
     static func load() -> MobileControlPrefs {
-        guard let data = UserDefaults.standard.data(forKey: storageKey),
+        let defaults = UserDefaults.standard
+        if defaults.object(forKey: storageKey) == nil,
+           let legacy = defaults.data(forKey: legacyStorageKey) {
+            defaults.set(legacy, forKey: storageKey)
+            defaults.removeObject(forKey: legacyStorageKey)
+        }
+        guard let data = defaults.data(forKey: storageKey),
               let prefs = try? JSONDecoder().decode(MobileControlPrefs.self, from: data)
         else { return MobileControlPrefs() }
         return prefs
@@ -109,7 +117,7 @@ enum ConnectionPreset: String, CaseIterable, Identifiable {
         }
     }
 
-    func apply(to settings: inout UulanConnectionSettings) {
+    func apply(to settings: inout ScreenBridgeConnectionSettings) {
         switch self {
         case .officeSmooth:
             settings.resolution = .r1080
@@ -143,7 +151,7 @@ enum ConnectionPreset: String, CaseIterable, Identifiable {
 
 @MainActor
 final class AppState: ObservableObject {
-    @Published var config: UulanMobileConfig
+    @Published var config: ScreenBridgeMobileConfig
     @Published var mobilePrefs: MobileControlPrefs {
         didSet { mobilePrefs.save() }
     }
@@ -163,11 +171,11 @@ final class AppState: ObservableObject {
         MobileBridge.initialize()
         var loaded = MobileBridge.loadConfig()
         var changed = false
-        if !hevcDecodeSupported() && loaded.settings.codec == UulanCodecPref.hevc.rawValue {
-            loaded.settings.codec = UulanCodecPref.auto.rawValue
+        if !hevcDecodeSupported() && loaded.settings.codec == ScreenBridgeCodecPref.hevc.rawValue {
+            loaded.settings.codec = ScreenBridgeCodecPref.auto.rawValue
             changed = true
         }
-        if (!hevc444Supported() || loaded.settings.codec == UulanCodecPref.h264.rawValue) && loaded.settings.chroma444 {
+        if (!hevc444Supported() || loaded.settings.codec == ScreenBridgeCodecPref.h264.rawValue) && loaded.settings.chroma444 {
             loaded.settings.chroma444 = false
             changed = true
         }
@@ -183,7 +191,7 @@ final class AppState: ObservableObject {
         )
     }
 
-    var connectionSettings: UulanConnectionSettings {
+    var connectionSettings: ScreenBridgeConnectionSettings {
         get { config.settings.connectionSettings }
         set {
             var sanitized = newValue
@@ -286,7 +294,7 @@ final class AppState: ObservableObject {
         displayId: UInt32 = 0,
         nativeSize: (width: Int, height: Int)? = nil,
         rememberPassword: Bool = true,
-        overrideSettings: UulanConnectionSettings? = nil
+        overrideSettings: ScreenBridgeConnectionSettings? = nil
     ) {
         guard let parsed = Self.parseAddress(rawAddress) else {
             connectError = "请输入有效的 IP 地址或 IP:端口"

@@ -16,6 +16,14 @@ pub struct HeadlessOptions {
     pub seconds: Option<u64>,
 }
 
+fn env_var(name: &str, legacy_name: &str) -> Result<String, std::env::VarError> {
+    std::env::var(name).or_else(|_| std::env::var(legacy_name))
+}
+
+fn env_var_os(name: &str, legacy_name: &str) -> Option<std::ffi::OsString> {
+    std::env::var_os(name).or_else(|| std::env::var_os(legacy_name))
+}
+
 /// Returns Some(reason) if the host went away.
 fn receive(client: &Client, o: &HeadlessOptions, ctl: Option<&SessionCtl>) -> Result<Option<String>> {
     let mut dump = match &o.dump {
@@ -81,11 +89,11 @@ fn receive(client: &Client, o: &HeadlessOptions, ctl: Option<&SessionCtl>) -> Re
         if ended.is_some() {
             break;
         }
-        // Test hook: UULAN_TEST_PRIVACY=1 turns the host's privacy screen on 1 s in (=2: on at
+        // Test hook: SCREENBRIDGE_TEST_PRIVACY=1 turns the host's privacy screen on 1 s in (=2: on at
         // 1 s, off again at 4 s); =cover[:N] / =dark[:N]: that mode (dark = 熄屏) at 1 s, off
-        // again at N s. Optional UULAN_TEST_PRIVACY_IMAGE=path (or path1;path2 to hot-swap 1 s
+        // again at N s. Optional SCREENBRIDGE_TEST_PRIVACY_IMAGE=path (or path1;path2 to hot-swap 1 s
         // after turning on) pushes that picture from the viewer to the host.
-        if let Ok(v) = std::env::var("UULAN_TEST_PRIVACY") {
+        if let Ok(v) = env_var("SCREENBRIDGE_TEST_PRIVACY", "UULAN_TEST_PRIVACY") {
             let (mode, off) = match v.split_once(':').unwrap_or((&v, "")) {
                 ("1", _) => (crate::proto::PRIVACY_MODE_COVER, None),
                 ("2", _) => (crate::proto::PRIVACY_MODE_COVER, Some(4)),
@@ -99,7 +107,7 @@ fn receive(client: &Client, o: &HeadlessOptions, ctl: Option<&SessionCtl>) -> Re
                 privacy_sent.0 = true;
                 eprintln!("privacy on (mode {mode})");
                 client.input.privacy(mode);
-                if let Ok(spec) = std::env::var("UULAN_TEST_PRIVACY_IMAGE") {
+                if let Ok(spec) = env_var("SCREENBRIDGE_TEST_PRIVACY_IMAGE", "UULAN_TEST_PRIVACY_IMAGE") {
                     let first = spec.split(';').next().unwrap_or("");
                     if let Ok(b) = std::fs::read(first) {
                         eprintln!("sending privacy image ({} bytes)", b.len());
@@ -109,7 +117,10 @@ fn receive(client: &Client, o: &HeadlessOptions, ctl: Option<&SessionCtl>) -> Re
             }
             if !privacy_swapped && t >= Duration::from_secs(2) {
                 privacy_swapped = true;
-                if let Some(next) = std::env::var("UULAN_TEST_PRIVACY_IMAGE").ok().and_then(|v| v.split(';').nth(1).map(String::from)) {
+                if let Some(next) = env_var("SCREENBRIDGE_TEST_PRIVACY_IMAGE", "UULAN_TEST_PRIVACY_IMAGE")
+                    .ok()
+                    .and_then(|v| v.split(';').nth(1).map(String::from))
+                {
                     // An empty second entry clears it (black again).
                     let b = if next.is_empty() { None } else { std::fs::read(&next).ok() };
                     eprintln!("swapping privacy image ({} bytes)", b.as_ref().map_or(0, |b| b.len()));
@@ -122,16 +133,16 @@ fn receive(client: &Client, o: &HeadlessOptions, ctl: Option<&SessionCtl>) -> Re
                 client.input.privacy(crate::proto::PRIVACY_MODE_OFF);
             }
         }
-        // Test hooks: UULAN_TEST_SEND=path[;path...] sends those files / folders 1 s in
-        // (UULAN_TEST_PASTE=path[;path...]: pastes them on the host instead);
-        // UULAN_TEST_PULL=1 asks for the host's copied files. Received files go to
-        // UULAN_TEST_DEST (default: Downloads).
+        // Test hooks: SCREENBRIDGE_TEST_SEND=path[;path...] sends those files / folders 1 s in
+        // (SCREENBRIDGE_TEST_PASTE=path[;path...]: pastes them on the host instead);
+        // SCREENBRIDGE_TEST_PULL=1 asks for the host's copied files. Received files go to
+        // SCREENBRIDGE_TEST_DEST (default: Downloads). Previous UULAN_TEST_* names remain aliases.
         if files.is_none() && started.elapsed() >= Duration::from_secs(1) {
-            let send = std::env::var("UULAN_TEST_SEND").ok().filter(|v| !v.is_empty());
-            let paste = std::env::var("UULAN_TEST_PASTE").ok().filter(|v| !v.is_empty());
-            let pull = std::env::var("UULAN_TEST_PULL").is_ok_and(|v| v == "1");
+            let send = env_var("SCREENBRIDGE_TEST_SEND", "UULAN_TEST_SEND").ok().filter(|v| !v.is_empty());
+            let paste = env_var("SCREENBRIDGE_TEST_PASTE", "UULAN_TEST_PASTE").ok().filter(|v| !v.is_empty());
+            let pull = env_var("SCREENBRIDGE_TEST_PULL", "UULAN_TEST_PULL").is_ok_and(|v| v == "1");
             if send.is_some() || paste.is_some() || pull {
-                let dest = std::env::var_os("UULAN_TEST_DEST").map(std::path::PathBuf::from);
+                let dest = env_var_os("SCREENBRIDGE_TEST_DEST", "UULAN_TEST_DEST").map(std::path::PathBuf::from);
                 let dest = dest.unwrap_or_else(crate::files::default_downloads);
                 let ev: crate::files::EventFn = std::sync::Arc::new(|e| match e.message() {
                     Some(m) => eprintln!("files: {m}"),
@@ -161,10 +172,10 @@ fn receive(client: &Client, o: &HeadlessOptions, ctl: Option<&SessionCtl>) -> Re
                 }
             }
         }
-        // Test hook: UULAN_TEST_VIEWPORT=WxH reports that viewport 3 s in (exercises stream re-sizing).
+        // Test hook: SCREENBRIDGE_TEST_VIEWPORT=WxH reports that viewport 3 s in (exercises stream re-sizing).
         if !viewport_sent && started.elapsed() >= Duration::from_secs(3) {
             viewport_sent = true;
-            if let Some((w, h)) = std::env::var("UULAN_TEST_VIEWPORT").ok().and_then(|v| {
+            if let Some((w, h)) = env_var("SCREENBRIDGE_TEST_VIEWPORT", "UULAN_TEST_VIEWPORT").ok().and_then(|v| {
                 let (a, b) = v.split_once('x')?;
                 Some((a.parse().ok()?, b.parse().ok()?))
             }) {

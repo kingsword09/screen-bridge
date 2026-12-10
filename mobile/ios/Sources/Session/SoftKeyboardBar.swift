@@ -1,5 +1,5 @@
 import SwiftUI
-import UulanAppleCore
+import ScreenBridgeAppleCore
 
 struct SoftKeyboardBar: View {
     @ObservedObject var viewModel: SessionViewModel
@@ -18,45 +18,45 @@ struct SoftKeyboardBar: View {
     private var modifierChips: [KeyChip] {
         if isWindowsHost {
             return [
-                KeyChip(id: "ctrl", label: "Ctrl", scancode: UulanScancode.lCtrl, isModifier: true),
-                KeyChip(id: "alt", label: "Alt", scancode: UulanScancode.lAlt, isModifier: true),
-                KeyChip(id: "shift", label: "Shift", scancode: UulanScancode.lShift, isModifier: true),
-                KeyChip(id: "win", label: "Win", scancode: UulanScancode.lWin, isModifier: true),
+                KeyChip(id: "ctrl", label: "Ctrl", scancode: ScreenBridgeScancode.lCtrl, isModifier: true),
+                KeyChip(id: "alt", label: "Alt", scancode: ScreenBridgeScancode.lAlt, isModifier: true),
+                KeyChip(id: "shift", label: "Shift", scancode: ScreenBridgeScancode.lShift, isModifier: true),
+                KeyChip(id: "win", label: "Win", scancode: ScreenBridgeScancode.lWin, isModifier: true),
             ]
         }
         return [
-            KeyChip(id: "cmd", label: "⌘ Cmd", scancode: UulanScancode.lWin, isModifier: true),
-            KeyChip(id: "opt", label: "⌥ Opt", scancode: UulanScancode.lAlt, isModifier: true),
-            KeyChip(id: "ctrl", label: "⌃ Ctrl", scancode: UulanScancode.lCtrl, isModifier: true),
-            KeyChip(id: "shift", label: "⇧ Shift", scancode: UulanScancode.lShift, isModifier: true),
+            KeyChip(id: "cmd", label: "⌘ Cmd", scancode: ScreenBridgeScancode.lWin, isModifier: true),
+            KeyChip(id: "opt", label: "⌥ Opt", scancode: ScreenBridgeScancode.lAlt, isModifier: true),
+            KeyChip(id: "ctrl", label: "⌃ Ctrl", scancode: ScreenBridgeScancode.lCtrl, isModifier: true),
+            KeyChip(id: "shift", label: "⇧ Shift", scancode: ScreenBridgeScancode.lShift, isModifier: true),
         ]
     }
 
     private var actionChips: [KeyChip] {
         [
-            KeyChip(id: "esc", label: "Esc", scancode: UulanScancode.esc, isModifier: false),
-            KeyChip(id: "tab", label: "Tab", scancode: UulanScancode.tab, isModifier: false),
-            KeyChip(id: "up", label: "↑", scancode: UulanScancode.up, isModifier: false),
-            KeyChip(id: "down", label: "↓", scancode: UulanScancode.down, isModifier: false),
-            KeyChip(id: "left", label: "←", scancode: UulanScancode.left, isModifier: false),
-            KeyChip(id: "right", label: "→", scancode: UulanScancode.right, isModifier: false),
-            KeyChip(id: "del", label: "Del", scancode: UulanScancode.delete, isModifier: false),
-            KeyChip(id: "home", label: "Home", scancode: UulanScancode.home, isModifier: false),
-            KeyChip(id: "end", label: "End", scancode: UulanScancode.end, isModifier: false),
-            KeyChip(id: "pgup", label: "PgUp", scancode: UulanScancode.pageUp, isModifier: false),
-            KeyChip(id: "pgdn", label: "PgDn", scancode: UulanScancode.pageDown, isModifier: false),
-            KeyChip(id: "f1", label: "F1", scancode: UulanScancode.f1, isModifier: false),
-            KeyChip(id: "f2", label: "F2", scancode: UulanScancode.f2, isModifier: false),
-            KeyChip(id: "f3", label: "F3", scancode: UulanScancode.f3, isModifier: false),
-            KeyChip(id: "f4", label: "F4", scancode: UulanScancode.f4, isModifier: false),
-            KeyChip(id: "f5", label: "F5", scancode: UulanScancode.f5, isModifier: false),
-            KeyChip(id: "f6", label: "F6", scancode: UulanScancode.f6, isModifier: false),
-            KeyChip(id: "f7", label: "F7", scancode: UulanScancode.f7, isModifier: false),
-            KeyChip(id: "f8", label: "F8", scancode: UulanScancode.f8, isModifier: false),
-            KeyChip(id: "f9", label: "F9", scancode: UulanScancode.f9, isModifier: false),
-            KeyChip(id: "f10", label: "F10", scancode: UulanScancode.f10, isModifier: false),
-            KeyChip(id: "f11", label: "F11", scancode: UulanScancode.f11, isModifier: false),
-            KeyChip(id: "f12", label: "F12", scancode: UulanScancode.f12, isModifier: false),
+            KeyChip(id: "esc", label: "Esc", scancode: ScreenBridgeScancode.esc, isModifier: false),
+            KeyChip(id: "tab", label: "Tab", scancode: ScreenBridgeScancode.tab, isModifier: false),
+            KeyChip(id: "up", label: "↑", scancode: ScreenBridgeScancode.up, isModifier: false),
+            KeyChip(id: "down", label: "↓", scancode: ScreenBridgeScancode.down, isModifier: false),
+            KeyChip(id: "left", label: "←", scancode: ScreenBridgeScancode.left, isModifier: false),
+            KeyChip(id: "right", label: "→", scancode: ScreenBridgeScancode.right, isModifier: false),
+            KeyChip(id: "del", label: "Del", scancode: ScreenBridgeScancode.delete, isModifier: false),
+            KeyChip(id: "home", label: "Home", scancode: ScreenBridgeScancode.home, isModifier: false),
+            KeyChip(id: "end", label: "End", scancode: ScreenBridgeScancode.end, isModifier: false),
+            KeyChip(id: "pgup", label: "PgUp", scancode: ScreenBridgeScancode.pageUp, isModifier: false),
+            KeyChip(id: "pgdn", label: "PgDn", scancode: ScreenBridgeScancode.pageDown, isModifier: false),
+            KeyChip(id: "f1", label: "F1", scancode: ScreenBridgeScancode.f1, isModifier: false),
+            KeyChip(id: "f2", label: "F2", scancode: ScreenBridgeScancode.f2, isModifier: false),
+            KeyChip(id: "f3", label: "F3", scancode: ScreenBridgeScancode.f3, isModifier: false),
+            KeyChip(id: "f4", label: "F4", scancode: ScreenBridgeScancode.f4, isModifier: false),
+            KeyChip(id: "f5", label: "F5", scancode: ScreenBridgeScancode.f5, isModifier: false),
+            KeyChip(id: "f6", label: "F6", scancode: ScreenBridgeScancode.f6, isModifier: false),
+            KeyChip(id: "f7", label: "F7", scancode: ScreenBridgeScancode.f7, isModifier: false),
+            KeyChip(id: "f8", label: "F8", scancode: ScreenBridgeScancode.f8, isModifier: false),
+            KeyChip(id: "f9", label: "F9", scancode: ScreenBridgeScancode.f9, isModifier: false),
+            KeyChip(id: "f10", label: "F10", scancode: ScreenBridgeScancode.f10, isModifier: false),
+            KeyChip(id: "f11", label: "F11", scancode: ScreenBridgeScancode.f11, isModifier: false),
+            KeyChip(id: "f12", label: "F12", scancode: ScreenBridgeScancode.f12, isModifier: false),
         ]
     }
 

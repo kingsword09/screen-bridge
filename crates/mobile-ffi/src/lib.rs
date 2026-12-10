@@ -1,14 +1,14 @@
 //! The viewer's connection behind a C interface, shared by every viewer that isn't written in
-//! Rust: the Mac app (linked into the `uulan` binary as a Rust library; Swift calls it through
-//! `host/Sources/CUulan/include/uulan.h`), iOS (`UulanMobileFFI.xcframework`, built by
-//! tools/build-ios-ffi.sh) and Android (`libuulan_mobile.so` through the JNI bridge in
+//! Rust: the Mac app (linked into the `screenbridge` binary as a Rust library; Swift calls it through
+//! `host/Sources/CScreenBridge/include/screenbridge.h`), iOS (`ScreenBridgeMobileFFI.xcframework`, built by
+//! tools/build-ios-ffi.sh) and Android (`libscreenbridge_mobile.so` through the JNI bridge in
 //! jni_android.rs, built by tools/build-android-ffi.sh).
 //!
-//! The session itself is `uulan_core::net` (TCP control, UDP reassembly with NACK, clock sync,
+//! The session itself is `screenbridge_core::net` (TCP control, UDP reassembly with NACK, clock sync,
 //! telemetry, input), the same code as the Windows viewer. The phones also get initialization,
-//! LAN discovery, config, menus and file sending (`crates/mobile-ffi/include/uulan_mobile.h`).
+//! LAN discovery, config, menus and file sending (`crates/mobile-ffi/include/screenbridge_mobile.h`).
 //!
-//! A handle lives from `uulan_net_connect` to `uulan_net_free`. `uulan_net_close` ends the
+//! A handle lives from `screenbridge_net_connect` to `screenbridge_net_free`. `screenbridge_net_close` ends the
 //! session; the handle stays valid (input is then dropped) until it is freed. Callbacks come
 //! from two threads of ours: frames from `udp-rx` (the receive thread itself, so the frame
 //! callback must not block), events from `viewer-events`. `release` is called once both are
@@ -27,13 +27,13 @@ use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 use zeroize::Zeroizing;
-use uulan_core::config::{self, Config, Settings};
-use uulan_core::discovery;
-use uulan_core::files::{self, ClipFiles, ClipShelf, Dir, EventFn, FileEvent, FileLink, Transfers};
-use uulan_core::net::{self, AudioQueue, Closer, Event, Frame, FrameSinkSlot, InputSender, Params, SessionInfo, Stats};
-use uulan_core::proto::DEFAULT_PORT;
-use uulan_core::session_ui;
-use uulan_core::secure::{self, AuthThrottle, PakePurpose, SecureTcpStream, TcpOpener, TcpSealer, UdpOpener, UdpSealer};
+use screenbridge_core::config::{self, Config, Settings};
+use screenbridge_core::discovery;
+use screenbridge_core::files::{self, ClipFiles, ClipShelf, Dir, EventFn, FileEvent, FileLink, Transfers};
+use screenbridge_core::net::{self, AudioQueue, Closer, Event, Frame, FrameSinkSlot, InputSender, Params, SessionInfo, Stats};
+use screenbridge_core::proto::DEFAULT_PORT;
+use screenbridge_core::session_ui;
+use screenbridge_core::secure::{self, AuthThrottle, PakePurpose, SecureTcpStream, TcpOpener, TcpSealer, UdpOpener, UdpSealer};
 
 #[cfg(unix)]
 pub struct SecureHostConn {
@@ -119,7 +119,7 @@ pub struct NetSession {
     totals: Mutex<Totals>,
     pub(crate) event_tx: EventSinkRef,
     /// The host's privacy screen: what was asked, what the host said (T_PRIVACY).
-    pub(crate) privacy: Arc<Mutex<uulan_core::session::Privacy>>,
+    pub(crate) privacy: Arc<Mutex<screenbridge_core::session::Privacy>>,
 }
 
 impl Drop for NetSession {
@@ -145,7 +145,7 @@ fn log(msg: &str) {
     write_log(&format!("[{:.3}] {msg}", t % 100_000.0));
 }
 
-/// A log line: to logcat (tag "uulan") on Android, whose stderr goes nowhere; to stderr elsewhere
+/// A log line: to logcat (tag "ScreenBridge") on Android, whose stderr goes nowhere; to stderr elsewhere
 /// (Xcode's console on iOS).
 fn write_log(line: &str) {
     #[cfg(target_os = "android")]
@@ -156,7 +156,7 @@ fn write_log(line: &str) {
         }
         const ANDROID_LOG_INFO: std::ffi::c_int = 4;
         if let Ok(text) = CString::new(line.replace('\0', " ")) {
-            unsafe { __android_log_write(ANDROID_LOG_INFO, c"uulan".as_ptr(), text.as_ptr()) };
+            unsafe { __android_log_write(ANDROID_LOG_INFO, c"ScreenBridge".as_ptr(), text.as_ptr()) };
         }
     }
     #[cfg(not(target_os = "android"))]
@@ -175,14 +175,14 @@ fn c_string(s: &str) -> *mut c_char {
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_free_string(p: *mut c_char) {
+pub unsafe extern "C" fn screenbridge_free_string(p: *mut c_char) {
     if !p.is_null() {
         drop(CString::from_raw(p));
     }
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_free_bytes(p: *mut u8, len: usize) {
+pub unsafe extern "C" fn screenbridge_free_bytes(p: *mut u8, len: usize) {
     if !p.is_null() {
         drop(Box::from_raw(std::ptr::slice_from_raw_parts_mut(p, len)));
     }
@@ -192,7 +192,7 @@ pub unsafe extern "C" fn uulan_free_bytes(p: *mut u8, len: usize) {
 /// returned as 0 for the control channel and 1 for the independent file channel.
 #[cfg(unix)]
 #[no_mangle]
-pub unsafe extern "C" fn uulan_host_secure_begin(
+pub unsafe extern "C" fn screenbridge_host_secure_begin(
     fd: i32,
     password: *const c_char,
     purpose: *mut u8,
@@ -253,7 +253,7 @@ pub unsafe extern "C" fn uulan_host_secure_begin(
 
 #[cfg(unix)]
 #[no_mangle]
-pub unsafe extern "C" fn uulan_host_secure_read(
+pub unsafe extern "C" fn screenbridge_host_secure_read(
     handle: *mut SecureHostConn,
     kind: *mut u8,
     out: *mut *mut u8,
@@ -276,7 +276,7 @@ pub unsafe extern "C" fn uulan_host_secure_read(
 
 #[cfg(unix)]
 #[no_mangle]
-pub unsafe extern "C" fn uulan_host_secure_write(
+pub unsafe extern "C" fn screenbridge_host_secure_write(
     handle: *mut SecureHostConn,
     kind: u8,
     data: *const u8,
@@ -295,7 +295,7 @@ pub unsafe extern "C" fn uulan_host_secure_write(
 /// records. This adapter keeps the existing file protocol byte-oriented after PAKE.
 #[cfg(unix)]
 #[no_mangle]
-pub unsafe extern "C" fn uulan_host_secure_read_legacy(
+pub unsafe extern "C" fn screenbridge_host_secure_read_legacy(
     handle: *mut SecureHostConn,
     kind: *mut u8,
     out: *mut *mut u8,
@@ -328,7 +328,7 @@ pub unsafe extern "C" fn uulan_host_secure_read_legacy(
 
 #[cfg(unix)]
 #[no_mangle]
-pub unsafe extern "C" fn uulan_host_secure_udp_open(
+pub unsafe extern "C" fn screenbridge_host_secure_udp_open(
     handle: *mut SecureHostConn,
     packet: *const u8,
     packet_len: usize,
@@ -349,7 +349,7 @@ pub unsafe extern "C" fn uulan_host_secure_udp_open(
 
 #[cfg(unix)]
 #[no_mangle]
-pub unsafe extern "C" fn uulan_host_secure_udp_seal(
+pub unsafe extern "C" fn screenbridge_host_secure_udp_seal(
     handle: *mut SecureHostConn,
     packet: *const u8,
     packet_len: usize,
@@ -367,15 +367,15 @@ pub unsafe extern "C" fn uulan_host_secure_udp_seal(
 
 #[cfg(unix)]
 #[no_mangle]
-pub unsafe extern "C" fn uulan_host_secure_free(handle: *mut SecureHostConn) {
+pub unsafe extern "C" fn screenbridge_host_secure_free(handle: *mut SecureHostConn) {
     if !handle.is_null() { drop(Box::from_raw(handle)); }
 }
 
 /// Consumes a file-purpose handshake context and returns its authenticated byte-stream adapter.
-/// The caller takes ownership of the returned opaque pointer as `uulan_core::secure::SecureTcpStream`.
+/// The caller takes ownership of the returned opaque pointer as `screenbridge_core::secure::SecureTcpStream`.
 #[cfg(unix)]
 #[no_mangle]
-pub unsafe extern "C" fn uulan_host_secure_into_file_stream(handle: *mut SecureHostConn) -> *mut c_void {
+pub unsafe extern "C" fn screenbridge_host_secure_into_file_stream(handle: *mut SecureHostConn) -> *mut c_void {
     if handle.is_null() { return std::ptr::null_mut(); }
     let SecureHostConn { reader, writer: _, tcp_opener, tcp_sealer, udp_opener: _, udp_sealer: _, purpose, byte_buffer } =
         *Box::from_raw(handle);
@@ -394,13 +394,14 @@ pub unsafe extern "C" fn uulan_host_secure_into_file_stream(handle: *mut SecureH
 // ---- Mobile initialization, discovery, config & metadata ----
 
 pub(crate) fn mobile_init_impl(data_dir: &str, download_dir: &str) {
-    uulan_core::set_log_hook(write_log);
+    screenbridge_core::set_log_hook(write_log);
     if !data_dir.trim().is_empty() {
         let data = PathBuf::from(data_dir);
         let _ = std::fs::create_dir_all(&data);
         config::set_config_dir(data.clone());
-        let stage = data.join("uulan-files");
+        let stage = files::stage_root(&data);
         files::clean_stage(&stage);
+        files::clean_stage(&data.join("uulan-files"));
         files::set_stage_dir(stage);
     }
     if !download_dir.trim().is_empty() {
@@ -411,7 +412,7 @@ pub(crate) fn mobile_init_impl(data_dir: &str, download_dir: &str) {
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_mobile_init(data_dir: *const c_char, download_dir: *const c_char) {
+pub unsafe extern "C" fn screenbridge_mobile_init(data_dir: *const c_char, download_dir: *const c_char) {
     mobile_init_impl(&str_arg(data_dir), &str_arg(download_dir));
 }
 
@@ -459,7 +460,7 @@ pub(crate) fn mobile_discover_impl(port: u16, saved_json: &str, timeout_ms: u32)
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_mobile_discover(port: u16, saved_json: *const c_char, timeout_ms: u32) -> *mut c_char {
+pub unsafe extern "C" fn screenbridge_mobile_discover(port: u16, saved_json: *const c_char, timeout_ms: u32) -> *mut c_char {
     c_string(&mobile_discover_impl(port, &str_arg(saved_json), timeout_ms))
 }
 
@@ -469,7 +470,7 @@ pub(crate) fn mobile_config_load_impl() -> String {
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_mobile_config_load() -> *mut c_char {
+pub unsafe extern "C" fn screenbridge_mobile_config_load() -> *mut c_char {
     c_string(&mobile_config_load_impl())
 }
 
@@ -482,7 +483,7 @@ pub(crate) fn mobile_config_save_impl(json_str: &str) -> bool {
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_mobile_config_save(json: *const c_char) -> bool {
+pub unsafe extern "C" fn screenbridge_mobile_config_save(json: *const c_char) -> bool {
     if json.is_null() {
         return false;
     }
@@ -490,12 +491,12 @@ pub unsafe extern "C" fn uulan_mobile_config_save(json: *const c_char) -> bool {
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_mobile_combos(host_os: u8) -> *mut c_char {
+pub unsafe extern "C" fn screenbridge_mobile_combos(host_os: u8) -> *mut c_char {
     c_string(&session_ui::combos_json(host_os).to_string())
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_mobile_stream_options() -> *mut c_char {
+pub unsafe extern "C" fn screenbridge_mobile_stream_options() -> *mut c_char {
     c_string(&session_ui::stream_options_json().to_string())
 }
 
@@ -503,17 +504,17 @@ pub unsafe extern "C" fn uulan_mobile_stream_options() -> *mut c_char {
 /// "android" / "ios"，`current` 是「关于」里的版本（"0.1.0" 或 "0.1.0-nightly (abc1234)"）。
 /// {"update": {version, nightly, url, date, notes} | null}，判断不了时 {"error": "…"}。
 pub(crate) fn update_check_impl(releases_json: &str, channel: &str, current: &str) -> String {
-    let Some(ch) = uulan_core::update::Channel::from_name(channel) else {
+    let Some(ch) = screenbridge_core::update::Channel::from_name(channel) else {
         return json!({ "error": format!("unknown channel {channel}") }).to_string();
     };
-    match uulan_core::update::check(releases_json, ch, current) {
+    match screenbridge_core::update::check(releases_json, ch, current) {
         Ok(u) => json!({ "update": u }).to_string(),
         Err(e) => json!({ "error": e }).to_string(),
     }
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_mobile_update_check(
+pub unsafe extern "C" fn screenbridge_mobile_update_check(
     releases_json: *const c_char,
     channel: *const c_char,
     current: *const c_char,
@@ -550,7 +551,7 @@ pub(crate) fn mobile_build_params_impl(
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_mobile_build_params(
+pub unsafe extern "C" fn screenbridge_mobile_build_params(
     settings_json: *const c_char,
     password: *const c_char,
     display_id: u32,
@@ -618,7 +619,7 @@ pub(crate) fn net_connect_impl(params_json: &str) -> Result<Box<NetSession>, Str
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_net_connect(params: *const c_char, err: *mut *mut c_char) -> *mut NetSession {
+pub unsafe extern "C" fn screenbridge_net_connect(params: *const c_char, err: *mut *mut c_char) -> *mut NetSession {
     match net_connect_impl(&str_arg(params)) {
         Ok(s) => Box::into_raw(s),
         Err(msg) => {
@@ -664,7 +665,7 @@ pub(crate) fn net_info_impl(s: &NetSession) -> String {
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_net_info(h: *const NetSession) -> *mut c_char {
+pub unsafe extern "C" fn screenbridge_net_info(h: *const NetSession) -> *mut c_char {
     if h.is_null() {
         return c_string("{}");
     }
@@ -753,7 +754,7 @@ where
                             log(&format!("viewer: disconnected: {reason}"));
                             // What the host said before closing beats how the socket closed.
                             let (flags, msg) = match (bye, host_error.take()) {
-                                (Some(code), _) => (CLOSED_BY_HOST_BYE, uulan_core::session::bye_message(code).to_string()),
+                                (Some(code), _) => (CLOSED_BY_HOST_BYE, screenbridge_core::session::bye_message(code).to_string()),
                                 (None, Some((retry, text))) => (if retry { CLOSED_RETRY } else { 0 }, text),
                                 (None, None) => (CLOSED_RETRY, format!("连接已断开：{reason}")),
                             };
@@ -761,10 +762,10 @@ where
                             break;
                         }
                         Event::SecureDesktop(true) => {
-                            on_event(EV_NOTICE, 0, 0, 0, 0, 0, uulan_core::session::SECURE_DESKTOP_NOTICE.as_bytes())
+                            on_event(EV_NOTICE, 0, 0, 0, 0, 0, screenbridge_core::session::SECURE_DESKTOP_NOTICE.as_bytes())
                         }
                         Event::InputBlocked(Some(app)) => {
-                            on_event(EV_NOTICE, 0, 0, 0, 0, 0, uulan_core::session::input_blocked_notice(&app).as_bytes())
+                            on_event(EV_NOTICE, 0, 0, 0, 0, 0, screenbridge_core::session::input_blocked_notice(&app).as_bytes())
                         }
                         Event::SecureDesktop(false) | Event::InputBlocked(None) | Event::StreamTargets { .. } => {}
                     },
@@ -782,7 +783,7 @@ where
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_net_start(
+pub unsafe extern "C" fn screenbridge_net_start(
     h: *const NetSession,
     ctx: *mut c_void,
     on_frame: FrameCb,
@@ -810,14 +811,14 @@ pub(crate) fn net_close_impl(s: &NetSession) {
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_net_close(h: *const NetSession) {
+pub unsafe extern "C" fn screenbridge_net_close(h: *const NetSession) {
     if !h.is_null() {
         net_close_impl(&*h);
     }
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_net_free(h: *mut NetSession) {
+pub unsafe extern "C" fn screenbridge_net_free(h: *mut NetSession) {
     if !h.is_null() {
         drop(Box::from_raw(h));
     }
@@ -826,33 +827,33 @@ pub unsafe extern "C" fn uulan_net_free(h: *mut NetSession) {
 // ---- input (any thread) ----
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_net_key(h: *const NetSession, sc: u16, down: bool) {
+pub unsafe extern "C" fn screenbridge_net_key(h: *const NetSession, sc: u16, down: bool) {
     if !h.is_null() {
         (*h).input.key(sc, down);
     }
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_net_is_paste(h: *const NetSession, sc: u16) -> bool {
+pub unsafe extern "C" fn screenbridge_net_is_paste(h: *const NetSession, sc: u16) -> bool {
     !h.is_null() && (*h).input.is_paste(sc, (*h).info.host_os)
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_net_mouse_move(h: *const NetSession, x: u16, y: u16) {
+pub unsafe extern "C" fn screenbridge_net_mouse_move(h: *const NetSession, x: u16, y: u16) {
     if !h.is_null() {
         (*h).input.mouse_move(x, y);
     }
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_net_mouse_relative(h: *const NetSession, dx: i32, dy: i32) {
+pub unsafe extern "C" fn screenbridge_net_mouse_relative(h: *const NetSession, dx: i32, dy: i32) {
     if !h.is_null() {
         (*h).input.mouse_relative(dx, dy);
     }
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_net_mouse_button(h: *const NetSession, button: u8, down: bool, x: u16, y: u16, here: bool) {
+pub unsafe extern "C" fn screenbridge_net_mouse_button(h: *const NetSession, button: u8, down: bool, x: u16, y: u16, here: bool) {
     if h.is_null() {
         return;
     }
@@ -865,21 +866,21 @@ pub unsafe extern "C" fn uulan_net_mouse_button(h: *const NetSession, button: u8
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_net_scroll(h: *const NetSession, dx: i16, dy: i16) {
+pub unsafe extern "C" fn screenbridge_net_scroll(h: *const NetSession, dx: i16, dy: i16) {
     if !h.is_null() {
         (*h).input.scroll(dx, dy);
     }
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_net_release_all(h: *const NetSession) {
+pub unsafe extern "C" fn screenbridge_net_release_all(h: *const NetSession) {
     if !h.is_null() {
         (*h).input.release_all();
     }
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_net_clipboard(h: *const NetSession, text: *const c_char) {
+pub unsafe extern "C" fn screenbridge_net_clipboard(h: *const NetSession, text: *const c_char) {
     if !h.is_null() {
         (*h).input.clipboard(&str_arg(text));
     }
@@ -898,28 +899,28 @@ pub(crate) fn net_clipboard_files_impl(s: &NetSession, text: &str) {
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_net_clipboard_files(h: *const NetSession, clip_json: *const c_char) {
+pub unsafe extern "C" fn screenbridge_net_clipboard_files(h: *const NetSession, clip_json: *const c_char) {
     if !h.is_null() {
         net_clipboard_files_impl(&*h, &str_arg(clip_json));
     }
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_net_withdraw_clipboard_files(h: *const NetSession) {
+pub unsafe extern "C" fn screenbridge_net_withdraw_clipboard_files(h: *const NetSession) {
     if !h.is_null() {
         (*h).input.clipboard_files(&ClipFiles::empty());
     }
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_net_viewport(h: *const NetSession, w: u32, hh: u32) {
+pub unsafe extern "C" fn screenbridge_net_viewport(h: *const NetSession, w: u32, hh: u32) {
     if !h.is_null() {
         (*h).input.viewport(w, hh);
     }
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_net_visible(h: *const NetSession, visible: bool) {
+pub unsafe extern "C" fn screenbridge_net_visible(h: *const NetSession, visible: bool) {
     if !h.is_null() {
         (*h).input.set_visible(visible);
     }
@@ -927,14 +928,14 @@ pub unsafe extern "C" fn uulan_net_visible(h: *const NetSession, visible: bool) 
 
 /// Older apps: on = the black cover, off.
 #[no_mangle]
-pub unsafe extern "C" fn uulan_net_privacy(h: *const NetSession, on: bool) {
-    uulan_net_privacy_mode(h, on as u8);
+pub unsafe extern "C" fn screenbridge_net_privacy(h: *const NetSession, on: bool) {
+    screenbridge_net_privacy_mode(h, on as u8);
 }
 
 /// Privacy screen on the host: mode 0 off, 1 black cover, 2 displays dark (熄屏). The answer comes
-/// as UULAN_EV_PRIVACY, with what to tell the user.
+/// as SCREENBRIDGE_EV_PRIVACY, with what to tell the user.
 #[no_mangle]
-pub unsafe extern "C" fn uulan_net_privacy_mode(h: *const NetSession, mode: u8) {
+pub unsafe extern "C" fn screenbridge_net_privacy_mode(h: *const NetSession, mode: u8) {
     if !h.is_null() {
         privacy_ask(&*h, mode);
     }
@@ -943,22 +944,22 @@ pub unsafe extern "C" fn uulan_net_privacy_mode(h: *const NetSession, mode: u8) 
 /// Syncs the viewer's configured privacy-screen picture (data_dir()/privacy-image) to the host
 /// right away (updates the picture live if the privacy screen is already up).
 #[no_mangle]
-pub unsafe extern "C" fn uulan_net_sync_privacy_image(h: *const NetSession) {
+pub unsafe extern "C" fn screenbridge_net_sync_privacy_image(h: *const NetSession) {
     if !h.is_null() {
         (*h).input.sync_privacy_image();
     }
 }
 
 /// Saves `data[..len]` as the viewer's privacy-screen picture (or clears it when NULL/0).
-/// Returns NULL on success, or an error string (free with `uulan_free_string`).
+/// Returns NULL on success, or an error string (free with `screenbridge_free_string`).
 #[no_mangle]
-pub unsafe extern "C" fn uulan_set_privacy_image(data: *const u8, len: usize) -> *mut c_char {
+pub unsafe extern "C" fn screenbridge_set_privacy_image(data: *const u8, len: usize) -> *mut c_char {
     let slice = if data.is_null() || len == 0 {
         None
     } else {
         Some(std::slice::from_raw_parts(data, len))
     };
-    match uulan_core::config::set_privacy_image_bytes(slice) {
+    match screenbridge_core::config::set_privacy_image_bytes(slice) {
         Ok(()) => std::ptr::null_mut(),
         Err(e) => c_string(&e),
     }
@@ -966,8 +967,8 @@ pub unsafe extern "C" fn uulan_set_privacy_image(data: *const u8, len: usize) ->
 
 /// Whether the viewer currently has a custom privacy-screen picture saved.
 #[no_mangle]
-pub extern "C" fn uulan_has_privacy_image() -> bool {
-    uulan_core::config::has_privacy_image()
+pub extern "C" fn screenbridge_has_privacy_image() -> bool {
+    screenbridge_core::config::has_privacy_image()
 }
 
 pub(crate) fn privacy_ask(s: &NetSession, mode: u8) {
@@ -976,14 +977,14 @@ pub(crate) fn privacy_ask(s: &NetSession, mode: u8) {
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_net_file_pull(h: *const NetSession) {
+pub unsafe extern "C" fn screenbridge_net_file_pull(h: *const NetSession) {
     if !h.is_null() {
         (*h).input.file_pull();
     }
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_net_request_keyframe(h: *const NetSession, throttled: bool) {
+pub unsafe extern "C" fn screenbridge_net_request_keyframe(h: *const NetSession, throttled: bool) {
     if h.is_null() {
         return;
     }
@@ -1043,7 +1044,7 @@ pub(crate) fn net_stats_impl(s: &NetSession) -> (u64, u64, u64) {
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_net_stats(h: *const NetSession, frames: *mut u64, bytes: *mut u64, rtt_us: *mut u64) {
+pub unsafe extern "C" fn screenbridge_net_stats(h: *const NetSession, frames: *mut u64, bytes: *mut u64, rtt_us: *mut u64) {
     if h.is_null() {
         return;
     }
@@ -1060,7 +1061,7 @@ pub unsafe extern "C" fn uulan_net_stats(h: *const NetSession, frames: *mut u64,
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_net_audio_format(h: *const NetSession, rate: *mut u32, channels: *mut u16) -> bool {
+pub unsafe extern "C" fn screenbridge_net_audio_format(h: *const NetSession, rate: *mut u32, channels: *mut u16) -> bool {
     if h.is_null() {
         return false;
     }
@@ -1079,7 +1080,7 @@ pub unsafe extern "C" fn uulan_net_audio_format(h: *const NetSession, rate: *mut
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_net_audio_pop(h: *const NetSession, out: *mut i16, n: usize, prebuffer_ms: u32) -> usize {
+pub unsafe extern "C" fn screenbridge_net_audio_pop(h: *const NetSession, out: *mut i16, n: usize, prebuffer_ms: u32) -> usize {
     if h.is_null() || out.is_null() || n == 0 {
         return 0;
     }
@@ -1197,7 +1198,7 @@ pub(crate) fn clip_decode_impl(slice: &[u8]) -> Option<String> {
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_clip_decode(data: *const u8, len: usize) -> *mut c_char {
+pub unsafe extern "C" fn screenbridge_clip_decode(data: *const u8, len: usize) -> *mut c_char {
     if data.is_null() {
         return std::ptr::null_mut();
     }
@@ -1233,7 +1234,7 @@ pub(crate) fn viewer_offer_files_impl(viewer: u64, paths_json: &str) -> Option<S
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_viewer_offer_files(viewer: u64, paths_json: *const c_char) -> *mut c_char {
+pub unsafe extern "C" fn screenbridge_viewer_offer_files(viewer: u64, paths_json: *const c_char) -> *mut c_char {
     if paths_json.is_null() {
         return std::ptr::null_mut();
     }
@@ -1244,7 +1245,7 @@ pub unsafe extern "C" fn uulan_viewer_offer_files(viewer: u64, paths_json: *cons
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_viewer_clear_files(viewer: u64) {
+pub unsafe extern "C" fn screenbridge_viewer_clear_files(viewer: u64) {
     clear_viewer_shelf(viewer);
 }
 
@@ -1256,7 +1257,7 @@ pub(crate) fn viewer_file_connect_impl(viewer: u64, host: &str, port: u16, token
         .and_then(|mut a| a.find(|a| a.is_ipv4()))
         .ok_or_else(|| format!("找不到 {host}"))?;
 
-    // Progress and notices go to the session bound with uulan_viewer_bind_net (the phones);
+    // Progress and notices go to the session bound with screenbridge_viewer_bind_net (the phones);
     // without one (the Mac) they are only logged.
 
     let transfers = viewer_transfers(viewer);
@@ -1297,7 +1298,7 @@ pub(crate) fn viewer_file_connect_impl(viewer: u64, host: &str, port: u16, token
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_viewer_file_connect(
+pub unsafe extern "C" fn screenbridge_viewer_file_connect(
     viewer: u64,
     host: *const c_char,
     port: u16,
@@ -1331,12 +1332,12 @@ pub(crate) fn viewer_file_close_impl(viewer: u64) {
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_viewer_file_close(viewer: u64) {
+pub unsafe extern "C" fn screenbridge_viewer_file_close(viewer: u64) {
     viewer_file_close_impl(viewer);
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_viewer_bind_net(viewer: u64, h: *const NetSession) {
+pub unsafe extern "C" fn screenbridge_viewer_bind_net(viewer: u64, h: *const NetSession) {
     if !h.is_null() {
         viewer_bind_net_impl(viewer, &(*h).event_tx);
         viewer_bind_password_bytes_impl(viewer, &(*h).password);
@@ -1348,7 +1349,7 @@ pub(crate) fn files_list_clip_impl(viewer: u64, clip: u32) -> String {
 }
 
 /// Blocking: the files in `clip` on the other side of `link`, as JSON {"entries": [{rel, dir,
-/// size, modified_ms}]} or {"error": "..."}. Also the Mac host's (uulan_host_files_list).
+/// size, modified_ms}]} or {"error": "..."}. Also the Mac host's (screenbridge_host_files_list).
 pub fn list_clip_json(link: Option<FileLink>, clip: u32) -> String {
     let r = match link {
         Some(l) => l.list_clip(clip, Duration::from_secs(20)),
@@ -1373,7 +1374,7 @@ pub(crate) fn files_fetch_impl(viewer: u64, clip: u32) -> String {
 
 /// Blocking: fetches `clip` from the other side of `link` (`who`, for the log) into a staged
 /// folder. JSON {"paths": [...]} (the copied items, in order) or {"error": "..."}. Also the Mac
-/// host's (uulan_host_files_fetch).
+/// host's (screenbridge_host_files_fetch).
 pub fn fetch_clip_json(link: Option<FileLink>, clip: u32, who: &str) -> String {
     let r = match link {
         Some(l) => {
@@ -1390,7 +1391,7 @@ pub fn fetch_clip_json(link: Option<FileLink>, clip: u32, who: &str) -> String {
 }
 
 pub(crate) fn files_list_dir_impl(viewer: u64, path: &str, hidden: bool) -> String {
-    use uulan_core::files::EntryKind;
+    use screenbridge_core::files::EntryKind;
     let r = match viewer_link(viewer) {
         Some(l) => l.list_dir(path, hidden, Duration::from_secs(20)),
         None => Err("文件传输连接已断开".into()),
@@ -1418,7 +1419,7 @@ pub(crate) fn files_list_dir_impl(viewer: u64, path: &str, hidden: bool) -> Stri
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_files_list_dir(viewer: u64, path: *const c_char, hidden: bool) -> *mut c_char {
+pub unsafe extern "C" fn screenbridge_files_list_dir(viewer: u64, path: *const c_char, hidden: bool) -> *mut c_char {
     c_string(&files_list_dir_impl(viewer, &str_arg(path), hidden))
 }
 
@@ -1438,7 +1439,7 @@ pub(crate) fn files_download_impl(viewer: u64, paths_json: &str) -> bool {
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_files_download(viewer: u64, paths_json: *const c_char) -> bool {
+pub unsafe extern "C" fn screenbridge_files_download(viewer: u64, paths_json: *const c_char) -> bool {
     files_download_impl(viewer, &str_arg(paths_json))
 }
 
@@ -1458,17 +1459,17 @@ pub(crate) fn files_send_impl(viewer: u64, paths_json: &str) -> bool {
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_files_send(viewer: u64, paths_json: *const c_char) -> bool {
+pub unsafe extern "C" fn screenbridge_files_send(viewer: u64, paths_json: *const c_char) -> bool {
     files_send_impl(viewer, &str_arg(paths_json))
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_files_fetch(viewer: u64, clip: u32) -> *mut c_char {
+pub unsafe extern "C" fn screenbridge_files_fetch(viewer: u64, clip: u32) -> *mut c_char {
     c_string(&files_fetch_impl(viewer, clip))
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_files_list_clip(viewer: u64, clip: u32) -> *mut c_char {
+pub unsafe extern "C" fn screenbridge_files_list_clip(viewer: u64, clip: u32) -> *mut c_char {
     c_string(&files_list_clip_impl(viewer, clip))
 }
 
@@ -1496,7 +1497,7 @@ pub(crate) fn files_cancel_send_impl(viewer: u64) -> bool {
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_files_cancel_send(viewer: u64) -> bool {
+pub unsafe extern "C" fn screenbridge_files_cancel_send(viewer: u64) -> bool {
     files_cancel_send_impl(viewer)
 }
 
@@ -1505,7 +1506,7 @@ pub(crate) fn files_cancel_recv_impl(viewer: u64) -> bool {
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_files_cancel_recv(viewer: u64) -> bool {
+pub unsafe extern "C" fn screenbridge_files_cancel_recv(viewer: u64) -> bool {
     files_cancel_recv_impl(viewer)
 }
 
@@ -1536,7 +1537,7 @@ pub(crate) fn files_cancel_all_impl(viewer: u64) -> bool {
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_files_cancel_all(viewer: u64) -> bool {
+pub unsafe extern "C" fn screenbridge_files_cancel_all(viewer: u64) -> bool {
     files_cancel_all_impl(viewer)
 }
 
@@ -1554,7 +1555,7 @@ pub(crate) fn files_transfer_status_impl(viewer: u64) -> String {
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_files_transfer_status(viewer: u64) -> *mut c_char {
+pub unsafe extern "C" fn screenbridge_files_transfer_status(viewer: u64) -> *mut c_char {
     c_string(&files_transfer_status_impl(viewer))
 }
 
@@ -1562,14 +1563,14 @@ pub unsafe extern "C" fn uulan_files_transfer_status(viewer: u64) -> *mut c_char
 mod tests {
     use super::*;
     use std::net::TcpListener;
-    use uulan_core::files::{Browse, ClipShelf, FileLink};
-    use uulan_core::net::read_msg;
-    use uulan_core::proto::{CLIP_FILES, FILE_HELLO, OS_MAC, OS_WINDOWS};
+    use screenbridge_core::files::{Browse, ClipShelf, FileLink};
+    use screenbridge_core::net::read_msg;
+    use screenbridge_core::proto::{CLIP_FILES, FILE_HELLO, OS_MAC, OS_WINDOWS};
 
     fn take_c_str(p: *mut c_char) -> String {
         assert!(!p.is_null());
         let s = unsafe { CStr::from_ptr(p) }.to_string_lossy().into_owned();
-        unsafe { uulan_free_string(p) };
+        unsafe { screenbridge_free_string(p) };
         s
     }
 
@@ -1591,26 +1592,26 @@ mod tests {
             let (stream, _) = listener.accept().unwrap();
             let mut purpose = 255;
             let mut err = std::ptr::null_mut();
-            let handle = unsafe { uulan_host_secure_begin(stream.as_raw_fd(), password.as_ptr(), &mut purpose, &mut err) };
+            let handle = unsafe { screenbridge_host_secure_begin(stream.as_raw_fd(), password.as_ptr(), &mut purpose, &mut err) };
             assert!(!handle.is_null(), "host PAKE failed: {}", if err.is_null() { String::new() } else { take_c_str(err) });
             assert_eq!(purpose, PakePurpose::Control as u8);
             let (mut kind, mut data, mut len) = (0u8, std::ptr::null_mut(), 0usize);
-            assert!(unsafe { uulan_host_secure_read(handle, &mut kind, &mut data, &mut len) });
-            assert_eq!(kind, uulan_core::proto::T_HELLO);
+            assert!(unsafe { screenbridge_host_secure_read(handle, &mut kind, &mut data, &mut len) });
+            assert_eq!(kind, screenbridge_core::proto::T_HELLO);
             assert_eq!(unsafe { std::slice::from_raw_parts(data, len) }, b"encrypted Hello");
-            unsafe { uulan_free_bytes(data, len) };
+            unsafe { screenbridge_free_bytes(data, len) };
             handle_tx.send(handle as usize).unwrap();
         });
 
         let mut stream = TcpStream::connect(addr).unwrap();
         stream.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
         let (mut sealer, mut opener, mut udp_tx, mut udp_rx) = secure::controller_handshake(&mut stream, b"ffi host password", PakePurpose::Control).unwrap();
-        sealer.write_message(&mut stream, uulan_core::proto::T_HELLO, b"encrypted Hello").unwrap();
+        sealer.write_message(&mut stream, screenbridge_core::proto::T_HELLO, b"encrypted Hello").unwrap();
         let handle = handle_rx.recv_timeout(Duration::from_secs(3)).unwrap() as *mut SecureHostConn;
 
         let mut route = [0u8; 8];
-        route[..2].copy_from_slice(&uulan_core::proto::MAGIC.to_le_bytes());
-        route[2] = uulan_core::proto::U_MOUSE_MOVE;
+        route[..2].copy_from_slice(&screenbridge_core::proto::MAGIC.to_le_bytes());
+        route[2] = screenbridge_core::proto::U_MOUSE_MOVE;
         route[4..].copy_from_slice(&1234u32.to_le_bytes());
         let input = udp_tx.seal(&route, b"mouse movement").unwrap();
         let mut opened = std::ptr::null_mut();
@@ -1618,35 +1619,35 @@ mod tests {
         let mut tampered_input = input.clone();
         *tampered_input.last_mut().unwrap() ^= 0x40;
         assert!(!unsafe {
-            uulan_host_secure_udp_open(handle, tampered_input.as_ptr(), tampered_input.len(), &mut opened, &mut opened_len)
+            screenbridge_host_secure_udp_open(handle, tampered_input.as_ptr(), tampered_input.len(), &mut opened, &mut opened_len)
         }, "the Swift host FFI must reject a modified UDP record");
-        assert!(unsafe { uulan_host_secure_udp_open(handle, input.as_ptr(), input.len(), &mut opened, &mut opened_len) });
+        assert!(unsafe { screenbridge_host_secure_udp_open(handle, input.as_ptr(), input.len(), &mut opened, &mut opened_len) });
         assert_eq!(unsafe { std::slice::from_raw_parts(opened, opened_len) }, [route.as_slice(), b"mouse movement"].concat());
-        unsafe { uulan_free_bytes(opened, opened_len) };
+        unsafe { screenbridge_free_bytes(opened, opened_len) };
         opened = std::ptr::null_mut();
         opened_len = 0;
-        assert!(!unsafe { uulan_host_secure_udp_open(handle, input.as_ptr(), input.len(), &mut opened, &mut opened_len) },
+        assert!(!unsafe { screenbridge_host_secure_udp_open(handle, input.as_ptr(), input.len(), &mut opened, &mut opened_len) },
             "the Swift host FFI must reject a replayed UDP record");
 
-        for kind in [uulan_core::proto::U_NACK, uulan_core::proto::U_TELEMETRY] {
+        for kind in [screenbridge_core::proto::U_NACK, screenbridge_core::proto::U_TELEMETRY] {
             route[2] = kind;
-            let body = if kind == uulan_core::proto::U_NACK {
+            let body = if kind == screenbridge_core::proto::U_NACK {
                 [7u32.to_le_bytes().as_slice(), 1u16.to_le_bytes().as_slice(), 1u16.to_le_bytes().as_slice()].concat()
             } else {
-                vec![uulan_core::proto::TELEMETRY_SCHEMA, 0, 100, 0, 1, 0, 0, 0]
+                vec![screenbridge_core::proto::TELEMETRY_SCHEMA, 0, 100, 0, 1, 0, 0, 0]
             };
             let packet = udp_tx.seal(&route, &body).unwrap();
             opened = std::ptr::null_mut();
             opened_len = 0;
-            assert!(unsafe { uulan_host_secure_udp_open(handle, packet.as_ptr(), packet.len(), &mut opened, &mut opened_len) });
+            assert!(unsafe { screenbridge_host_secure_udp_open(handle, packet.as_ptr(), packet.len(), &mut opened, &mut opened_len) });
             assert_eq!(unsafe { std::slice::from_raw_parts(opened, opened_len) }, [route.as_slice(), body.as_slice()].concat());
-            unsafe { uulan_free_bytes(opened, opened_len) };
+            unsafe { screenbridge_free_bytes(opened, opened_len) };
         }
 
         let media_packets = [
-            (uulan_core::proto::U_PONG, b"pong".to_vec()),
-            (uulan_core::proto::U_HEARTBEAT, 7u32.to_le_bytes().to_vec()),
-            (uulan_core::proto::U_VIDEO, {
+            (screenbridge_core::proto::U_PONG, b"pong".to_vec()),
+            (screenbridge_core::proto::U_HEARTBEAT, 7u32.to_le_bytes().to_vec()),
+            (screenbridge_core::proto::U_VIDEO, {
                 let mut body = Vec::new();
                 body.extend_from_slice(&7u32.to_le_bytes()); // frame id
                 body.extend_from_slice(&0u16.to_le_bytes()); // fragment index
@@ -1655,7 +1656,7 @@ mod tests {
                 body.extend_from_slice(b"encrypted frame");
                 body
             }),
-            (uulan_core::proto::U_AUDIO, {
+            (screenbridge_core::proto::U_AUDIO, {
                 let mut body = Vec::new();
                 body.extend_from_slice(&1u32.to_le_bytes()); // audio sequence
                 body.extend_from_slice(&456u64.to_le_bytes()); // capture time
@@ -1672,59 +1673,59 @@ mod tests {
             let mut encrypted = std::ptr::null_mut();
             let mut encrypted_len = 0usize;
             assert!(unsafe {
-                uulan_host_secure_udp_seal(handle, response.as_ptr(), response.len(), &mut encrypted, &mut encrypted_len)
+                screenbridge_host_secure_udp_seal(handle, response.as_ptr(), response.len(), &mut encrypted, &mut encrypted_len)
             });
             let (response_header, response_body) = udp_rx
                 .open(unsafe { std::slice::from_raw_parts(encrypted, encrypted_len) })
                 .unwrap();
             assert_eq!(response_header, route);
             assert_eq!(response_body, body);
-            unsafe { uulan_free_bytes(encrypted, encrypted_len) };
+            unsafe { screenbridge_free_bytes(encrypted, encrypted_len) };
         }
 
         let response = b"encrypted HelloAck";
-        assert!(unsafe { uulan_host_secure_write(handle, uulan_core::proto::T_HELLO_ACK, response.as_ptr(), response.len()) });
-        assert_eq!(opener.read_message(&mut stream).unwrap(), (uulan_core::proto::T_HELLO_ACK, b"encrypted HelloAck".to_vec()));
-        unsafe { uulan_host_secure_free(handle) };
+        assert!(unsafe { screenbridge_host_secure_write(handle, screenbridge_core::proto::T_HELLO_ACK, response.as_ptr(), response.len()) });
+        assert_eq!(opener.read_message(&mut stream).unwrap(), (screenbridge_core::proto::T_HELLO_ACK, b"encrypted HelloAck".to_vec()));
+        unsafe { screenbridge_host_secure_free(handle) };
         host.join().unwrap();
     }
 
     #[test]
     fn mobile_init_config_and_metadata_round_trip() {
         let _guard = test_lock();
-        let base = std::env::temp_dir().join(format!("uulan-mobile-ffi-test-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("screenbridge-mobile-ffi-test-{}", std::process::id()));
         let data_dir = base.join("data");
         let dl_dir = base.join("downloads");
         let _ = std::fs::remove_dir_all(&base);
 
         let d_c = CString::new(data_dir.to_string_lossy().as_ref()).unwrap();
         let dl_c = CString::new(dl_dir.to_string_lossy().as_ref()).unwrap();
-        unsafe { uulan_mobile_init(d_c.as_ptr(), dl_c.as_ptr()) };
+        unsafe { screenbridge_mobile_init(d_c.as_ptr(), dl_c.as_ptr()) };
 
         assert_eq!(config::data_dir().as_deref(), Some(data_dir.as_path()));
         assert_eq!(files::default_downloads(), dl_dir);
         assert_eq!(files::default_dest(files::Purpose::Save), dl_dir);
-        assert_eq!(files::default_dest(files::Purpose::Paste), data_dir.join("uulan-files"));
+        assert_eq!(files::default_dest(files::Purpose::Paste), files::stage_root(&data_dir));
 
-        let initial_cfg = take_c_str(unsafe { uulan_mobile_config_load() });
+        let initial_cfg = take_c_str(unsafe { screenbridge_mobile_config_load() });
         let mut parsed: Value = serde_json::from_str(&initial_cfg).unwrap();
         parsed["settings"]["fps"] = json!(90);
         parsed["hosts"] = json!([{"addr": "192.168.1.88", "port": 47800, "name": "StudioMac"}]);
         let save_c = CString::new(parsed.to_string()).unwrap();
-        assert!(unsafe { uulan_mobile_config_save(save_c.as_ptr()) });
+        assert!(unsafe { screenbridge_mobile_config_save(save_c.as_ptr()) });
         assert!(data_dir.join("config.json").exists());
 
-        let reloaded = take_c_str(unsafe { uulan_mobile_config_load() });
+        let reloaded = take_c_str(unsafe { screenbridge_mobile_config_load() });
         let reloaded_v: Value = serde_json::from_str(&reloaded).unwrap();
         assert_eq!(reloaded_v["settings"]["fps"], 90);
         assert_eq!(reloaded_v["hosts"][0]["name"], "StudioMac");
 
-        let mac_combos: Value = serde_json::from_str(&take_c_str(unsafe { uulan_mobile_combos(OS_MAC) })).unwrap();
+        let mac_combos: Value = serde_json::from_str(&take_c_str(unsafe { screenbridge_mobile_combos(OS_MAC) })).unwrap();
         assert!(!mac_combos.as_array().unwrap().is_empty());
         assert_eq!(mac_combos[0]["index"], 0);
         assert_eq!(mac_combos[0]["keys"], "⌘⌥Esc");
 
-        let win_combos: Value = serde_json::from_str(&take_c_str(unsafe { uulan_mobile_combos(OS_WINDOWS) })).unwrap();
+        let win_combos: Value = serde_json::from_str(&take_c_str(unsafe { screenbridge_mobile_combos(OS_WINDOWS) })).unwrap();
         assert!(!win_combos.as_array().unwrap().is_empty());
         assert_eq!(win_combos[0]["keys"], "Win");
 
@@ -1736,26 +1737,26 @@ mod tests {
         let (android, ios, cur) =
             (CString::new("android").unwrap(), CString::new("ios").unwrap(), CString::new("0.1.0").unwrap());
         let found: Value = serde_json::from_str(&take_c_str(unsafe {
-            uulan_mobile_update_check(releases.as_ptr(), android.as_ptr(), cur.as_ptr())
+            screenbridge_mobile_update_check(releases.as_ptr(), android.as_ptr(), cur.as_ptr())
         }))
         .unwrap();
         assert_eq!(found["update"]["version"], "0.2.0");
         assert_eq!(found["update"]["notes"], json!(["新功能"]));
         let none: Value =
-            serde_json::from_str(&take_c_str(unsafe { uulan_mobile_update_check(releases.as_ptr(), ios.as_ptr(), cur.as_ptr()) }))
+            serde_json::from_str(&take_c_str(unsafe { screenbridge_mobile_update_check(releases.as_ptr(), ios.as_ptr(), cur.as_ptr()) }))
                 .unwrap();
         assert!(none["update"].is_null() && none.get("error").is_none());
         let bad: Value = serde_json::from_str(&update_check_impl("<html>", "android", "0.1.0")).unwrap();
         assert!(bad["error"].as_str().unwrap().contains("不是发布列表"));
 
-        let opts: Value = serde_json::from_str(&take_c_str(unsafe { uulan_mobile_stream_options() })).unwrap();
+        let opts: Value = serde_json::from_str(&take_c_str(unsafe { screenbridge_mobile_stream_options() })).unwrap();
         assert!(!opts["resolutions"].as_array().unwrap().is_empty());
         assert_eq!(opts["fps_choices"], json!([30, 60, 90, 120, 144]));
 
         let settings_c = CString::new(r#"{"resolution":"R1080","fps":60,"quality":"High"}"#).unwrap();
         let pw_c = CString::new("123456").unwrap();
         let built: Value = serde_json::from_str(&take_c_str(unsafe {
-            uulan_mobile_build_params(settings_c.as_ptr(), pw_c.as_ptr(), 0, 1920, 1080, true)
+            screenbridge_mobile_build_params(settings_c.as_ptr(), pw_c.as_ptr(), 0, 1920, 1080, true)
         }))
         .unwrap();
         assert_eq!(built["width"], 1920);
@@ -1769,7 +1770,7 @@ mod tests {
     #[test]
     fn mobile_ffi_clip_send_list_dir_and_transfer_status() {
         let _guard = test_lock();
-        let base = std::env::temp_dir().join(format!("uulan-mobile-files-test-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("screenbridge-mobile-files-test-{}", std::process::id()));
         let host_root = base.join("host_root");
         let mobile_dl = base.join("mobile_dl");
         let mobile_data = base.join("mobile_data");
@@ -1783,7 +1784,7 @@ mod tests {
 
         let d_c = CString::new(mobile_data.to_string_lossy().as_ref()).unwrap();
         let dl_c = CString::new(mobile_dl.to_string_lossy().as_ref()).unwrap();
-        unsafe { uulan_mobile_init(d_c.as_ptr(), dl_c.as_ptr()) };
+        unsafe { screenbridge_mobile_init(d_c.as_ptr(), dl_c.as_ptr()) };
 
         let token: u32 = 0x1122_3344;
         let viewer_id: u64 = 90_001;
@@ -1823,38 +1824,38 @@ mod tests {
         viewer_bind_password_impl(viewer_id, "mobile file test password");
         let host_c = CString::new("127.0.0.1").unwrap();
         let mut err_ptr: *mut c_char = std::ptr::null_mut();
-        assert!(unsafe { uulan_viewer_file_connect(viewer_id, host_c.as_ptr(), port, token, &mut err_ptr) });
+        assert!(unsafe { screenbridge_viewer_file_connect(viewer_id, host_c.as_ptr(), port, token, &mut err_ptr) });
         let (host_link, host_clip) = host_t.join().unwrap();
 
         let wire = host_clip.encode();
         assert_eq!(wire[0], CLIP_FILES);
         let decoded: Value = serde_json::from_str(&take_c_str(unsafe {
-            uulan_clip_decode(wire[1..].as_ptr(), wire.len() - 1)
+            screenbridge_clip_decode(wire[1..].as_ptr(), wire.len() - 1)
         }))
         .unwrap();
         assert_eq!(decoded["id"].as_u64().unwrap() as u32, host_clip.id);
 
         let root_c = CString::new("").unwrap();
         let listing: Value = serde_json::from_str(&take_c_str(unsafe {
-            uulan_files_list_dir(viewer_id, root_c.as_ptr(), false)
+            screenbridge_files_list_dir(viewer_id, root_c.as_ptr(), false)
         }))
         .unwrap();
         assert_eq!(listing["entries"][0]["name"], "Root");
 
         let send_json = CString::new(json!([local_file.to_string_lossy()]).to_string()).unwrap();
-        assert!(unsafe { uulan_files_send(viewer_id, send_json.as_ptr()) });
+        assert!(unsafe { screenbridge_files_send(viewer_id, send_json.as_ptr()) });
         let recv_items = host_done_rx.recv_timeout(Duration::from_secs(5)).unwrap();
         assert_eq!(std::fs::read(&recv_items[0]).unwrap(), b"mobile to host payload");
 
         let status: Value = serde_json::from_str(&take_c_str(unsafe {
-            uulan_files_transfer_status(viewer_id)
+            screenbridge_files_transfer_status(viewer_id)
         }))
         .unwrap();
         assert!(status.is_array());
 
-        assert!(!unsafe { uulan_files_cancel_send(viewer_id) });
-        assert!(!unsafe { uulan_files_cancel_recv(viewer_id) });
-        assert!(!unsafe { uulan_files_cancel_all(viewer_id) });
+        assert!(!unsafe { screenbridge_files_cancel_send(viewer_id) });
+        assert!(!unsafe { screenbridge_files_cancel_recv(viewer_id) });
+        assert!(!unsafe { screenbridge_files_cancel_all(viewer_id) });
 
         // Replacing the file link closes the previous link without clearing the viewer's shelf.
         let prev_link = viewer_link(viewer_id).unwrap();
@@ -1865,7 +1866,7 @@ mod tests {
             Duration::from_millis(50)
         ).is_ok()); // link closed, shelf itself still holds entries
 
-        unsafe { uulan_viewer_file_close(viewer_id) };
+        unsafe { screenbridge_viewer_file_close(viewer_id) };
         host_link.close();
         let _ = std::fs::remove_dir_all(&base);
     }

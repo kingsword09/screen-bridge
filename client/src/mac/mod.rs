@@ -1,17 +1,17 @@
-//! uulan for macOS: the shared GPUI main window on top of the Swift host and viewer
-//! (../host, linked as the static library UulanMac by build.rs; C interface in its FFI.swift).
+//! ScreenBridge for macOS: the shared GPUI main window on top of the Swift host and viewer
+//! (../host, linked as the static library ScreenBridgeMac by build.rs; C interface in its FFI.swift).
 
 #[cfg(test)]
 mod viewer_files_test;
 
-use uulan_core::config::{Config, Settings};
-use uulan_core::files::{self, ClipFiles, ClipShelf, Dir, EventFn, FileEvent, FileLink, PasteStart, Purpose, Transfers};
-use uulan_core::placement::{self, Monitor, Rect, WindowPlace};
-use uulan_core::proto;
-use uulan_core::session::{SessionCtl, SessionEnd, SessionRequest};
-use uulan_core::session_ui::{self, Cmd, Viewer};
-use uulan_core::secure::SecureTcpStream;
-use uulan_ui::{HostBackend, Permission, Platform};
+use screenbridge_core::config::{Config, Settings};
+use screenbridge_core::files::{self, ClipFiles, ClipShelf, Dir, EventFn, FileEvent, FileLink, PasteStart, Purpose, Transfers};
+use screenbridge_core::placement::{self, Monitor, Rect, WindowPlace};
+use screenbridge_core::proto;
+use screenbridge_core::session::{SessionCtl, SessionEnd, SessionRequest};
+use screenbridge_core::session_ui::{self, Cmd, Viewer};
+use screenbridge_core::secure::SecureTcpStream;
+use screenbridge_ui::{HostBackend, Permission, Platform};
 use serde_json::{json, Value};
 use std::ffi::{c_char, c_void, CStr, CString};
 use std::collections::VecDeque;
@@ -49,7 +49,7 @@ extern "C" {
     fn ls_viewer_offer_files(id: u64, clip_json: *const c_char);
     fn ls_viewer_withdraw_files(id: u64);
     fn ls_host_paste_files(paths_json: *const c_char);
-    fn uulan_host_secure_into_file_stream(handle: *mut c_void) -> *mut c_void;
+    fn screenbridge_host_secure_into_file_stream(handle: *mut c_void) -> *mut c_void;
 }
 
 /// Takes ownership of a string returned by the Swift side.
@@ -69,11 +69,13 @@ fn cstr(s: &str) -> CString {
 /// Once, before the UI starts.
 pub fn init(selftest: bool) {
     unsafe { ls_init(selftest) };
-    uulan_core::set_log_hook(|s| eprintln!("{s}"));
+    screenbridge_core::set_log_hook(|s| eprintln!("{s}"));
     // Staged for copy-paste by sessions that did not end cleanly.
-    files::clean_stage(&files::stage_root(&std::env::temp_dir()));
+    let stage = files::stage_root(&std::env::temp_dir());
+    files::clean_stage(&stage);
+    files::clean_stage(&stage.with_file_name("uulan-files"));
     let kinds = take(unsafe { ls_interface_kinds() }).unwrap_or_default();
-    uulan_core::discovery::set_interface_kinds(
+    screenbridge_core::discovery::set_interface_kinds(
         kinds
             .lines()
             .filter_map(|l| l.split_once('='))
@@ -82,8 +84,8 @@ pub fn init(selftest: bool) {
     );
 }
 
-/// `uulan --selftest`: this Mac's host and viewer against each other over 127.0.0.1
-/// (host/Sources/UulanMac/SelfTest.swift). The process exit code: 0 passed, 1 failed, 2 couldn't run.
+/// `screenbridge --selftest`: this Mac's host and viewer against each other over 127.0.0.1
+/// (host/Sources/ScreenBridgeMac/SelfTest.swift). The process exit code: 0 passed, 1 failed, 2 couldn't run.
 pub fn selftest(seconds: u32) -> i32 {
     unsafe { ls_selftest(seconds.min(600) as i32) }
 }
@@ -108,10 +110,10 @@ pub fn platform() -> Platform {
     }
 }
 
-/// For 关于 → 导出日志: ~/Library/Logs/uulan (host.log has the viewer's and the host's output)
+/// For 关于 → 导出日志: ~/Library/Logs/ScreenBridge (host.log has the viewer's and the host's output)
 /// and what this Mac is; the zip goes into Downloads, where received files go too (no new
 /// folder permission prompt, unlike the Desktop).
-fn diagnostics() -> uulan_ui::Diagnostics {
+fn diagnostics() -> screenbridge_ui::Diagnostics {
     let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
     let run = |cmd: &str, args: &[&str]| {
         std::process::Command::new(cmd)
@@ -130,8 +132,8 @@ fn diagnostics() -> uulan_ui::Diagnostics {
         run("/usr/sbin/sysctl", &["-n", "machdep.cpu.brand_string"]),
         mem >> 30,
     );
-    uulan_ui::Diagnostics {
-        log_dirs: vec![("", home.join("Library/Logs/uulan"))],
+    screenbridge_ui::Diagnostics {
+        log_dirs: vec![("", home.join("Library/Logs/ScreenBridge"))],
         system,
         save_dir: Some(home.join("Downloads")),
     }
@@ -151,10 +153,10 @@ static HOST_FILES: Mutex<Option<(u32, FileLink)>> = Mutex::new(None);
 static HOST_SHELF: std::sync::LazyLock<Arc<ClipShelf>> = std::sync::LazyLock::new(|| Arc::new(ClipShelf::default()));
 
 /// Swift (host session, off the main thread): files were copied on this Mac. Keeps them for the
-/// viewer and returns the Clipboard message to announce them (free with uulan_free_bytes, from
-/// uulan_mobile).
+/// viewer and returns the Clipboard message to announce them (free with screenbridge_free_bytes, from
+/// screenbridge_mobile).
 #[no_mangle]
-pub unsafe extern "C" fn uulan_host_offer_files(paths_json: *const c_char, len: *mut usize) -> *mut u8 {
+pub unsafe extern "C" fn screenbridge_host_offer_files(paths_json: *const c_char, len: *mut usize) -> *mut u8 {
     let v: Value = serde_json::from_slice(CStr::from_ptr(paths_json).to_bytes()).unwrap_or(Value::Null);
     let paths: Vec<PathBuf> = v.as_array().map(|a| a.iter().filter_map(|p| p.as_str()).map(PathBuf::from).collect()).unwrap_or_default();
     let clip = if paths.is_empty() {
@@ -170,7 +172,7 @@ pub unsafe extern "C" fn uulan_host_offer_files(paths_json: *const c_char, len: 
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_host_clear_files() {
+pub unsafe extern "C" fn screenbridge_host_clear_files() {
     HOST_SHELF.clear();
 }
 
@@ -179,8 +181,10 @@ fn host_file_link(token: u32) -> Option<FileLink> {
 }
 
 fn accept_host_file_stream(stream: SecureTcpStream, token: u32) -> bool {
-    // Test hook: UULAN_HOST_FILES_DIR=path receives there, without showing Finder.
-    let test_dir = std::env::var_os("UULAN_HOST_FILES_DIR").map(PathBuf::from);
+    // Test hook: SCREENBRIDGE_HOST_FILES_DIR=path receives there, without showing Finder.
+    let test_dir = std::env::var_os("SCREENBRIDGE_HOST_FILES_DIR")
+        .or_else(|| std::env::var_os("UULAN_HOST_FILES_DIR"))
+        .map(PathBuf::from);
     let quiet = test_dir.is_some();
     let ev: EventFn = Arc::new(move |e: FileEvent| {
         if let Some(line) = e.log_line() {
@@ -231,39 +235,39 @@ fn end_host_file_session(token: u32) {
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_host_file_accept_secure(fd: i32, token: u32, secure: *mut c_void) -> bool {
+pub unsafe extern "C" fn screenbridge_host_file_accept_secure(fd: i32, token: u32, secure: *mut c_void) -> bool {
     use std::os::fd::FromRawFd;
     if fd < 0 || secure.is_null() { return false; }
     // The original fd is transferred by Swift; the opaque PAKE state holds its duplicated socket.
     drop(std::net::TcpStream::from_raw_fd(fd));
-    let stream = uulan_host_secure_into_file_stream(secure);
+    let stream = screenbridge_host_secure_into_file_stream(secure);
     if stream.is_null() { return false; }
     let stream = *Box::from_raw(stream as *mut SecureTcpStream);
     accept_host_file_stream(stream, token)
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_host_session_end(token: u32) {
+pub unsafe extern "C" fn screenbridge_host_session_end(token: u32) {
     end_host_file_session(token);
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_host_files_list(token: u32, clip: u32) -> *mut c_char {
-    cstr(&uulan_mobile::list_clip_json(host_file_link(token), clip)).into_raw()
+pub unsafe extern "C" fn screenbridge_host_files_list(token: u32, clip: u32) -> *mut c_char {
+    cstr(&screenbridge_mobile::list_clip_json(host_file_link(token), clip)).into_raw()
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_host_files_fetch(token: u32, clip: u32) -> *mut c_char {
-    cstr(&uulan_mobile::fetch_clip_json(host_file_link(token), clip, "the viewer")).into_raw()
+pub unsafe extern "C" fn screenbridge_host_files_fetch(token: u32, clip: u32) -> *mut c_char {
+    cstr(&screenbridge_mobile::fetch_clip_json(host_file_link(token), clip, "the viewer")).into_raw()
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_host_files_cancel_recv(token: u32) -> bool {
+pub unsafe extern "C" fn screenbridge_host_files_cancel_recv(token: u32) -> bool {
     host_file_link(token).is_some_and(|l| l.cancel(Dir::Recv))
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_host_notice(token: u32, text: *const c_char) {
+pub unsafe extern "C" fn screenbridge_host_notice(token: u32, text: *const c_char) {
     if text.is_null() {
         return;
     }
@@ -320,7 +324,7 @@ extern "C" fn host_event(_ctx: *mut c_void, json: *const c_char) {
         }
         Some("file_conn") => {
             if let (Some(fd), Some(secure)) = (v["fd"].as_i64().filter(|&fd| fd >= 0), v["secure"].as_u64()) {
-                unsafe { uulan_host_file_accept_secure(fd as i32, token, secure as usize as *mut c_void) };
+                unsafe { screenbridge_host_file_accept_secure(fd as i32, token, secure as usize as *mut c_void) };
             }
         }
         Some("file_pull") => {
@@ -344,10 +348,10 @@ extern "C" {
     fn CFRunLoopRun();
 }
 
-/// `uulan --host`: the host without the main window, until the process is killed.
+/// `screenbridge --host`: the host without the main window, until the process is killed.
 pub fn run_host_cli(port: u16, password: &str) -> anyhow::Result<()> {
     MacHost.start(port, password, Box::new(|peer| eprintln!("host: {}", peer.as_deref().unwrap_or("no session"))))?;
-    eprintln!("uulan host listening on TCP {port}");
+    eprintln!("ScreenBridge host listening on TCP {port}");
     unsafe { CFRunLoopRun() };
     Ok(())
 }
@@ -572,6 +576,7 @@ fn privacy_cmd(mode: u8) -> &'static str {
 
 struct MacSession {
     id: u64,
+    ctl: SessionCtl,
     /// Back to this session's own event loop (file connection results and events).
     tx: mpsc::Sender<Value>,
     /// The host's privacy screen (re-applied after an in-place reconnect). The answers' notes and
@@ -605,7 +610,7 @@ struct MacSession {
     game_reconnect: bool,
 }
 
-fn params_key(p: &uulan_core::net::Params) -> (u16, u16, u16, u32, bool, bool, bool, bool, u32, bool) {
+fn params_key(p: &screenbridge_core::net::Params) -> (u16, u16, u16, u32, bool, bool, bool, bool, u32, bool) {
     (
         p.width,
         p.height,
@@ -621,11 +626,12 @@ fn params_key(p: &uulan_core::net::Params) -> (u16, u16, u16, u32, bool, bool, b
 }
 
 impl MacSession {
-    fn new(id: u64, req: SessionRequest, tx: mpsc::Sender<Value>) -> Self {
+    fn new(id: u64, req: SessionRequest, tx: mpsc::Sender<Value>, ctl: SessionCtl) -> Self {
         let fullscreen = req.settings.fullscreen;
         let good = req.clone();
         Self {
             id,
+            ctl,
             tx,
             privacy: Default::default(),
             file_target: None,
@@ -683,6 +689,8 @@ impl MacSession {
             return;
         }
         self.reconnecting = true;
+        self.ctl.reconnecting.store(true, Relaxed);
+        self.ctl.notify();
         self.game_reconnect = for_game;
         if !for_game {
             self.toast("正在应用新设置…");
@@ -703,6 +711,7 @@ impl MacSession {
         reconnected: bool,
         show_switch_toast: bool,
     ) {
+        ctl.reconnecting.store(false, Relaxed);
         let host_name = v["host_name"].as_str().unwrap_or("").to_string();
         let host_os = v["host_os"].as_u64().unwrap_or(proto::OS_MAC as u64) as u8;
         let display_id = v["display_id"].as_u64().unwrap_or(0) as u32;
@@ -735,7 +744,7 @@ impl MacSession {
         if let Some((_, l)) = self.files.take() {
             l.close();
         }
-        uulan_mobile::set_viewer_link(self.id, None);
+        screenbridge_mobile::set_viewer_link(self.id, None);
         unsafe { ls_viewer_withdraw_files(self.id) };
         let token = v["token"].as_u64().unwrap_or(0) as u32;
         self.file_clip_bidir = v["file_clip_bidir"].as_bool().unwrap_or(false);
@@ -831,6 +840,8 @@ impl MacSession {
 
     fn on_reconnect_failed(&mut self, v: &Value, ctl: &SessionCtl, end: &mut SessionEnd) {
         self.reconnecting = false;
+        ctl.reconnecting.store(false, Relaxed);
+        ctl.notify();
         self.again = false;
         self.game_reconnect = false;
         let restored = v["restored"].as_bool().unwrap_or(false);
@@ -1007,7 +1018,7 @@ impl MacSession {
         let jobs = std::mem::take(&mut self.file_jobs);
         match r {
             Ok(link) if gen == self.conn_gen => {
-                uulan_mobile::set_viewer_link(self.id, Some(link.clone()));
+                screenbridge_mobile::set_viewer_link(self.id, Some(link.clone()));
                 for j in jobs {
                     self.run_file_job(&link, j);
                 }
@@ -1038,7 +1049,7 @@ impl MacSession {
                 PasteStart::Closed => self.toast("文件传输连接已断开"),
             },
             FileJob::Offer(clip, gen) => {
-                let mut obj = uulan_mobile::clip_json(&clip);
+                let mut obj = screenbridge_mobile::clip_json(&clip);
                 obj["gen"] = json!(gen);
                 let j = cstr(&obj.to_string());
                 unsafe { ls_viewer_offer_files(self.id, j.as_ptr()) };
@@ -1188,7 +1199,7 @@ fn run_session(mut req: SessionRequest, ctl: SessionCtl) -> SessionEnd {
     let ctx = Box::into_raw(Box::new(tx)) as *mut c_void;
     let json = cstr(&params);
     let id = unsafe { ls_viewer_open(json.as_ptr(), viewer_event, ctx) };
-    let mut sess = MacSession::new(id, req, own_tx);
+    let mut sess = MacSession::new(id, req, own_tx, ctl.clone());
     *ctl.status.lock().unwrap() = format!("正在连接 {}…", sess.req.addr);
     let mut last_privacy_rev = ctl.privacy_image_rev.load(Relaxed);
     let mut close_sent = false;
@@ -1202,6 +1213,11 @@ fn run_session(mut req: SessionRequest, ctl: SessionCtl) -> SessionEnd {
         match rx.recv_timeout(Duration::from_millis(100)) {
             Ok(v) if v["event"] == "connected" => {
                 sess.on_connected(&v, &ctl, &mut end, false);
+            }
+            Ok(v) if v["event"] == "reconnecting" => {
+                sess.reconnecting = true;
+                ctl.reconnecting.store(true, Relaxed);
+                ctl.notify();
             }
             Ok(v) if v["event"] == "reconnected" => {
                 sess.on_connected(&v, &ctl, &mut end, true);
@@ -1229,7 +1245,7 @@ fn run_session(mut req: SessionRequest, ctl: SessionCtl) -> SessionEnd {
             }
             Ok(v) if v["event"] == "privacy_image" => {
                 if let Some(p) = v["path"].as_str().filter(|s| !s.is_empty()) {
-                    match uulan_ui::set_privacy_image_file(std::path::Path::new(p)) {
+                    match screenbridge_ui::set_privacy_image_file(std::path::Path::new(p)) {
                         Ok(()) => {
                             sess.viewer_cmd("sync_privacy_image");
                             sess.toast("隐私屏图片已更新（开启隐私屏时将在对方电脑显示）");
@@ -1259,7 +1275,7 @@ fn run_session(mut req: SessionRequest, ctl: SessionCtl) -> SessionEnd {
                 }
             }
             Ok(v) if v["event"] == "host_copied" => {
-                if let Some(clip) = uulan_mobile::clip_from_json(&v["clip"]) {
+                if let Some(clip) = screenbridge_mobile::clip_from_json(&v["clip"]) {
                     let gen = v["clip"]["gen"].as_u64().unwrap_or(0);
                     sess.on_host_copied(clip, gen);
                 }
@@ -1355,7 +1371,7 @@ fn run_session(mut req: SessionRequest, ctl: SessionCtl) -> SessionEnd {
         }
     }
     let _ = ACTIVE_VIEWER.compare_exchange(id, 0, Relaxed, Relaxed);
-    uulan_mobile::set_viewer_link(id, None);
+    screenbridge_mobile::set_viewer_link(id, None);
     if let Some((_, l)) = sess.files.take() {
         l.close();
     }

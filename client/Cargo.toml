@@ -1,15 +1,15 @@
 [package]
-name = "uulan"
+name = "screenbridge"
 version = "0.5.0"
 edition = "2021"
 license = "MIT"
 repository = "https://github.com/kingsword09/screen-bridge"
 publish = false
-description = "uulan for Windows and macOS: viewer, host and the shared GPUI main window"
+description = "ScreenBridge for Windows and macOS: viewer, host and the shared GPUI main window"
 build = "build.rs"
 
 [[bin]]
-name = "uulan"
+name = "screenbridge"
 path = "src/main.rs"
 
 [dependencies]
@@ -17,15 +17,15 @@ anyhow = "1"
 socket2 = "0.5"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-uulan-core = { path = "../crates/core" }
-uulan-ui = { path = "../crates/ui" }
+screenbridge-core = { path = "../crates/core" }
+screenbridge-ui = { path = "../crates/ui" }
 
 [build-dependencies]
 serde_json = "1"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # The viewer's C interface for the Swift side, shared with iOS and Android.
-uulan-mobile-ffi = { path = "../crates/mobile-ffi" }
+screenbridge-mobile-ffi = { path = "../crates/mobile-ffi" }
 
 [target.'cfg(windows)'.dependencies]
 # For #[implement] (COM objects: the clipboard's virtual files).

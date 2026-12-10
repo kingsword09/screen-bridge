@@ -1,5 +1,5 @@
 [package]
-name = "uulan-mobile-ffi"
+name = "screenbridge-mobile-ffi"
 version = "0.4.0"
 edition = "2021"
 license = "MIT"
@@ -7,7 +7,7 @@ publish = false
 description = "The viewer's C interface (macOS, iOS) and Android JNI bridge"
 
 [lib]
-name = "uulan_mobile"
+name = "screenbridge_mobile"
 # A Rust library for the Mac app (client); tools/build-ios-ffi.sh and tools/build-android-ffi.sh
 # build the static library / shared object with `cargo rustc --crate-type`.
 crate-type = ["lib"]
@@ -16,7 +16,7 @@ crate-type = ["lib"]
 anyhow = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-uulan-core = { path = "../core" }
+screenbridge-core = { path = "../core" }
 zeroize = "1.9"
 
 [target.'cfg(unix)'.dependencies]

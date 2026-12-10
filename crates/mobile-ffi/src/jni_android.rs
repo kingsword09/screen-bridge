@@ -1,4 +1,4 @@
-//! Android JNI bridge mapping `com.uulan.app.core.UulanNative` to `uulan-mobile-ffi`.
+//! Android JNI bridge mapping `io.github.kingsword09.screenbridge.core.ScreenBridgeNative` to `screenbridge-mobile-ffi`.
 //!
 //! Sessions are handed to Kotlin as handles into a registry, not as pointers (see `SESSIONS`).
 //! Video frames are delivered non-blockingly on `udp-rx` and events on `viewer-events`.
@@ -25,8 +25,8 @@ use crate::{
     net_stats_impl, viewer_bind_net_impl, viewer_file_close_impl, viewer_file_connect_impl, viewer_offer_files_impl,
     NetSession,
 };
-use uulan_core::files::ClipFiles;
-use uulan_core::session_ui;
+use screenbridge_core::files::ClipFiles;
+use screenbridge_core::session_ui;
 
 static JAVA_VM: OnceLock<JavaVM> = OnceLock::new();
 
@@ -68,7 +68,7 @@ struct JniCallbackCtx {
 }
 
 impl JniCallbackCtx {
-    /// Looks the UulanCallback methods up once (the GlobalRef keeps their class loaded).
+    /// Looks the ScreenBridgeCallback methods up once (the GlobalRef keeps their class loaded).
     fn new(env: &mut JNIEnv, vm: JavaVM, callback: &JObject) -> jni::errors::Result<Self> {
         let class = env.get_object_class(callback)?;
         let on_frame = env.get_method_id(&class, "onFrame", "(Ljava/nio/ByteBuffer;IZ)V")?;
@@ -133,7 +133,7 @@ fn throw_runtime(env: &mut JNIEnv, msg: &str) {
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_uulan_app_core_UulanNative_init(
+pub extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_init(
     mut env: JNIEnv,
     _class: JClass,
     data_dir: JString,
@@ -145,7 +145,7 @@ pub extern "system" fn Java_com_uulan_app_core_UulanNative_init(
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_uulan_app_core_UulanNative_discover<'a>(
+pub extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_discover<'a>(
     mut env: JNIEnv<'a>,
     _class: JClass,
     port: jint,
@@ -158,7 +158,7 @@ pub extern "system" fn Java_com_uulan_app_core_UulanNative_discover<'a>(
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_uulan_app_core_UulanNative_configLoad<'a>(
+pub extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_configLoad<'a>(
     mut env: JNIEnv<'a>,
     _class: JClass,
 ) -> jni::sys::jstring {
@@ -166,7 +166,7 @@ pub extern "system" fn Java_com_uulan_app_core_UulanNative_configLoad<'a>(
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_uulan_app_core_UulanNative_configSave(
+pub extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_configSave(
     mut env: JNIEnv,
     _class: JClass,
     json: JString,
@@ -176,7 +176,7 @@ pub extern "system" fn Java_com_uulan_app_core_UulanNative_configSave(
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_uulan_app_core_UulanNative_combos<'a>(
+pub extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_combos<'a>(
     mut env: JNIEnv<'a>,
     _class: JClass,
     host_os: jint,
@@ -186,7 +186,7 @@ pub extern "system" fn Java_com_uulan_app_core_UulanNative_combos<'a>(
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_uulan_app_core_UulanNative_updateCheck<'a>(
+pub extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_updateCheck<'a>(
     mut env: JNIEnv<'a>,
     _class: JClass,
     releases_json: JString,
@@ -201,7 +201,7 @@ pub extern "system" fn Java_com_uulan_app_core_UulanNative_updateCheck<'a>(
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_uulan_app_core_UulanNative_streamOptions<'a>(
+pub extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_streamOptions<'a>(
     mut env: JNIEnv<'a>,
     _class: JClass,
 ) -> jni::sys::jstring {
@@ -210,7 +210,7 @@ pub extern "system" fn Java_com_uulan_app_core_UulanNative_streamOptions<'a>(
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_uulan_app_core_UulanNative_buildParams<'a>(
+pub extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_buildParams<'a>(
     mut env: JNIEnv<'a>,
     _class: JClass,
     settings_json: JString<'a>,
@@ -234,7 +234,7 @@ pub extern "system" fn Java_com_uulan_app_core_UulanNative_buildParams<'a>(
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_uulan_app_core_UulanNative_netConnect(
+pub extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_netConnect(
     mut env: JNIEnv,
     _class: JClass,
     params_json: JString,
@@ -250,7 +250,7 @@ pub extern "system" fn Java_com_uulan_app_core_UulanNative_netConnect(
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netInfo<'a>(
+pub unsafe extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_netInfo<'a>(
     mut env: JNIEnv<'a>,
     _class: JClass,
     handle: jlong,
@@ -264,7 +264,7 @@ pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netInfo<'a>(
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netStart(
+pub unsafe extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_netStart(
     env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -287,7 +287,7 @@ pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netStart(
             if env.exception_check().unwrap_or(false) {
                 let _ = env.exception_clear();
             }
-            throw_runtime(&mut env, &format!("UulanCallback: {e}"));
+            throw_runtime(&mut env, &format!("ScreenBridgeCallback: {e}"));
             return;
         }
     };
@@ -336,7 +336,7 @@ pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netStart(
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netClose(_env: JNIEnv, _class: JClass, handle: jlong) {
+pub unsafe extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_netClose(_env: JNIEnv, _class: JClass, handle: jlong) {
     let keep = session(handle);
     let ptr = keep.as_ref().map_or(std::ptr::null(), Arc::as_ptr);
     if !ptr.is_null() {
@@ -345,13 +345,13 @@ pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netClose(_env:
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netFree(_env: JNIEnv, _class: JClass, handle: jlong) {
+pub unsafe extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_netFree(_env: JNIEnv, _class: JClass, handle: jlong) {
     // The session goes once no call into it is still running (each holds an Arc).
     drop(unregister(handle));
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netKey(
+pub unsafe extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_netKey(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -366,7 +366,7 @@ pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netKey(
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netIsPaste(
+pub unsafe extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_netIsPaste(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -378,7 +378,7 @@ pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netIsPaste(
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netMouseMove(
+pub unsafe extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_netMouseMove(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -393,7 +393,7 @@ pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netMouseMove(
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netMouseRelative(
+pub unsafe extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_netMouseRelative(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -408,7 +408,7 @@ pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netMouseRelati
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netMouseButton(
+pub unsafe extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_netMouseButton(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -432,7 +432,7 @@ pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netMouseButton
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netScroll(
+pub unsafe extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_netScroll(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -447,7 +447,7 @@ pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netScroll(
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netReleaseAll(
+pub unsafe extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_netReleaseAll(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -460,7 +460,7 @@ pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netReleaseAll(
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netClipboard(
+pub unsafe extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_netClipboard(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -475,7 +475,7 @@ pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netClipboard(
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netClipboardFiles(
+pub unsafe extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_netClipboardFiles(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -490,7 +490,7 @@ pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netClipboardFi
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netWithdrawClipboardFiles(
+pub unsafe extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_netWithdrawClipboardFiles(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -503,7 +503,7 @@ pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netWithdrawCli
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netViewport(
+pub unsafe extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_netViewport(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -518,7 +518,7 @@ pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netViewport(
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netVisible(
+pub unsafe extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_netVisible(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -532,7 +532,7 @@ pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netVisible(
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netPrivacy(
+pub unsafe extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_netPrivacy(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -546,7 +546,7 @@ pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netPrivacy(
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netPrivacyMode(
+pub unsafe extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_netPrivacyMode(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -560,7 +560,7 @@ pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netPrivacyMode
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netSyncPrivacyImage(
+pub unsafe extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_netSyncPrivacyImage(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -573,7 +573,7 @@ pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netSyncPrivacy
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_setPrivacyImage<'local>(
+pub unsafe extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_setPrivacyImage<'local>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     data: jni::objects::JByteArray<'local>,
@@ -587,22 +587,22 @@ pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_setPrivacyImag
             Err(e) => return new_jstring(&mut env, &format!("读取图片失败：{e}")),
         }
     };
-    match uulan_core::config::set_privacy_image_bytes(bytes.as_deref()) {
+    match screenbridge_core::config::set_privacy_image_bytes(bytes.as_deref()) {
         Ok(()) => std::ptr::null_mut(),
         Err(e) => new_jstring(&mut env, &e),
     }
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_hasPrivacyImage(
+pub unsafe extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_hasPrivacyImage(
     _env: JNIEnv,
     _class: JClass,
 ) -> jboolean {
-    uulan_core::config::has_privacy_image() as jboolean
+    screenbridge_core::config::has_privacy_image() as jboolean
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netFilePull(
+pub unsafe extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_netFilePull(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -615,7 +615,7 @@ pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netFilePull(
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netRequestKeyframe(
+pub unsafe extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_netRequestKeyframe(
     _env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -634,7 +634,7 @@ pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netRequestKeyf
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netStats(
+pub unsafe extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_netStats(
     env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -655,7 +655,7 @@ pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netStats(
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netAudioFormat(
+pub unsafe extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_netAudioFormat(
     env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -679,7 +679,7 @@ pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netAudioFormat
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netAudioPop(
+pub unsafe extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_netAudioPop(
     env: JNIEnv,
     _class: JClass,
     handle: jlong,
@@ -712,7 +712,7 @@ pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_netAudioPop(
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_uulan_app_core_UulanNative_clipDecode<'a>(
+pub extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_clipDecode<'a>(
     mut env: JNIEnv<'a>,
     _class: JClass,
     data: JByteArray<'a>,
@@ -730,7 +730,7 @@ pub extern "system" fn Java_com_uulan_app_core_UulanNative_clipDecode<'a>(
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_uulan_app_core_UulanNative_viewerFileConnect<'a>(
+pub extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_viewerFileConnect<'a>(
     mut env: JNIEnv<'a>,
     _class: JClass,
     viewer: jlong,
@@ -746,7 +746,7 @@ pub extern "system" fn Java_com_uulan_app_core_UulanNative_viewerFileConnect<'a>
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_uulan_app_core_UulanNative_viewerFileClose(
+pub extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_viewerFileClose(
     _env: JNIEnv,
     _class: JClass,
     viewer: jlong,
@@ -755,7 +755,7 @@ pub extern "system" fn Java_com_uulan_app_core_UulanNative_viewerFileClose(
 }
 
 #[no_mangle]
-pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_viewerBindNet(
+pub unsafe extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_viewerBindNet(
     _env: JNIEnv,
     _class: JClass,
     viewer: jlong,
@@ -769,7 +769,7 @@ pub unsafe extern "system" fn Java_com_uulan_app_core_UulanNative_viewerBindNet(
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_uulan_app_core_UulanNative_viewerOfferFiles<'a>(
+pub extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_viewerOfferFiles<'a>(
     mut env: JNIEnv<'a>,
     _class: JClass,
     viewer: jlong,
@@ -783,7 +783,7 @@ pub extern "system" fn Java_com_uulan_app_core_UulanNative_viewerOfferFiles<'a>(
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_uulan_app_core_UulanNative_viewerClearFiles(
+pub extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_viewerClearFiles(
     _env: JNIEnv,
     _class: JClass,
     viewer: jlong,
@@ -792,7 +792,7 @@ pub extern "system" fn Java_com_uulan_app_core_UulanNative_viewerClearFiles(
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_uulan_app_core_UulanNative_filesListDir<'a>(
+pub extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_filesListDir<'a>(
     mut env: JNIEnv<'a>,
     _class: JClass,
     viewer: jlong,
@@ -805,7 +805,7 @@ pub extern "system" fn Java_com_uulan_app_core_UulanNative_filesListDir<'a>(
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_uulan_app_core_UulanNative_filesDownload(
+pub extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_filesDownload(
     mut env: JNIEnv,
     _class: JClass,
     viewer: jlong,
@@ -816,7 +816,7 @@ pub extern "system" fn Java_com_uulan_app_core_UulanNative_filesDownload(
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_uulan_app_core_UulanNative_filesSend(
+pub extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_filesSend(
     mut env: JNIEnv,
     _class: JClass,
     viewer: jlong,
@@ -827,7 +827,7 @@ pub extern "system" fn Java_com_uulan_app_core_UulanNative_filesSend(
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_uulan_app_core_UulanNative_filesFetch<'a>(
+pub extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_filesFetch<'a>(
     mut env: JNIEnv<'a>,
     _class: JClass,
     viewer: jlong,
@@ -838,7 +838,7 @@ pub extern "system" fn Java_com_uulan_app_core_UulanNative_filesFetch<'a>(
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_uulan_app_core_UulanNative_filesListClip<'a>(
+pub extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_filesListClip<'a>(
     mut env: JNIEnv<'a>,
     _class: JClass,
     viewer: jlong,
@@ -849,7 +849,7 @@ pub extern "system" fn Java_com_uulan_app_core_UulanNative_filesListClip<'a>(
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_uulan_app_core_UulanNative_filesCancelSend(
+pub extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_filesCancelSend(
     _env: JNIEnv,
     _class: JClass,
     viewer: jlong,
@@ -858,7 +858,7 @@ pub extern "system" fn Java_com_uulan_app_core_UulanNative_filesCancelSend(
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_uulan_app_core_UulanNative_filesCancelRecv(
+pub extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_filesCancelRecv(
     _env: JNIEnv,
     _class: JClass,
     viewer: jlong,
@@ -867,7 +867,7 @@ pub extern "system" fn Java_com_uulan_app_core_UulanNative_filesCancelRecv(
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_uulan_app_core_UulanNative_filesCancelAll(
+pub extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_filesCancelAll(
     _env: JNIEnv,
     _class: JClass,
     viewer: jlong,
@@ -876,7 +876,7 @@ pub extern "system" fn Java_com_uulan_app_core_UulanNative_filesCancelAll(
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_uulan_app_core_UulanNative_filesTransferStatus<'a>(
+pub extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_filesTransferStatus<'a>(
     mut env: JNIEnv<'a>,
     _class: JClass,
     viewer: jlong,

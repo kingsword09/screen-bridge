@@ -1,4 +1,4 @@
-//! uulan's main window (devices / this computer / settings / about) and tray icon, written
+//! ScreenBridge's main window (devices / this computer / settings / about) and tray icon, written
 //! once with GPUI for macOS and Windows. The remote-session window itself stays native per
 //! platform (lowest latency); this crate only starts sessions and the host through [`Platform`].
 
@@ -15,7 +15,7 @@ mod update;
 mod view;
 
 use gpui_kit::*;
-use uulan_core::session::{SessionCtl, SessionEnd, SessionRequest};
+use screenbridge_core::session::{SessionCtl, SessionEnd, SessionRequest};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -37,7 +37,7 @@ pub use view::{apply_theme as view_apply_theme, MainView};
 pub struct Platform {
     /// This computer's name as other devices see it.
     pub device_name: String,
-    /// uulan_core::proto::OS_MAC / OS_WINDOWS.
+    /// screenbridge_core::proto::OS_MAC / OS_WINDOWS.
     pub os: u8,
     /// Whether this machine can decode HEVC (may be slow: called on a background thread).
     pub hevc_available: Arc<dyn Fn() -> bool + Send + Sync>,
@@ -115,7 +115,7 @@ pub trait HostBackend: Send + Sync {
 /// How the app starts.
 #[derive(Default)]
 pub struct Launch {
-    /// Connect right away (command line `uulan <host>`).
+    /// Connect right away (command line `screenbridge <host>`).
     pub connect: Option<SessionRequest>,
     /// Start in the tray / menu bar without opening the main window.
     pub background: bool,

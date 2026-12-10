@@ -486,7 +486,7 @@ mod tests {
 single-word-header
 0123456789ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef  screenbridge-macos-arm64.pkg
 fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210 *dist/screenbridge-windows-x64-setup.exe
-badhash  uulan-broken.exe
+badhash  screenbridge-broken.exe
 ";
         assert_eq!(
             parse_sha256(sums, "screenbridge-macos-arm64.pkg").as_deref(),
@@ -496,7 +496,7 @@ badhash  uulan-broken.exe
             parse_sha256(sums, "screenbridge-windows-x64-setup.exe").as_deref(),
             Some("fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210")
         );
-        assert_eq!(parse_sha256(sums, "uulan-broken.exe"), None);
+        assert_eq!(parse_sha256(sums, "screenbridge-broken.exe"), None);
         assert_eq!(parse_sha256(sums, "missing.pkg"), None);
     }
 

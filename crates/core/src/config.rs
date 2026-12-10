@@ -271,7 +271,7 @@ impl Default for HostConfig {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct UiConfig {
-    /// Closing the main window keeps uulan running in the tray / menu bar.
+    /// Closing the main window keeps ScreenBridge running in the tray / menu bar.
     pub close_to_tray: bool,
     /// Hide the main window while a remote session is open.
     pub hide_during_session: bool,
@@ -447,7 +447,8 @@ pub fn set_privacy_image(src: Option<&std::path::Path>) -> Result<(), String> {
     set_privacy_image_bytes(Some(&bytes))
 }
 
-/// Windows: %APPDATA%\uulan; macOS: ~/Library/Application Support/uulan; else ~/.config/uulan.
+/// Windows: %APPDATA%\ScreenBridge; macOS: ~/Library/Application Support/ScreenBridge; else
+/// ~/.config/ScreenBridge. The previous uulan directory is moved into place on first use.
 pub fn data_dir() -> Option<PathBuf> {
     if let Some(dir) = CONFIG_DIR.get().and_then(|m| m.lock().unwrap().clone()) {
         return Some(dir);
@@ -459,7 +460,33 @@ pub fn data_dir() -> Option<PathBuf> {
     } else {
         std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config"))
     }?;
-    Some(base.join("uulan"))
+    Some(resolve_data_dir(&base))
+}
+
+fn resolve_data_dir(base: &std::path::Path) -> PathBuf {
+    let current = base.join("ScreenBridge");
+    if current.exists() {
+        return current;
+    }
+
+    // Move the old directory only when the new one does not exist. If the move is blocked (for
+    // example, by permissions), keep reading and writing the legacy path rather than strand settings.
+    for legacy_name in ["uulan", "screenbridge"] {
+        let legacy = base.join(legacy_name);
+        if !legacy.exists() {
+            continue;
+        }
+        if std::fs::rename(&legacy, &current).is_ok() {
+            return current;
+        }
+        if current.exists() {
+            return current;
+        }
+        if legacy.exists() {
+            return legacy;
+        }
+    }
+    current
 }
 
 fn path() -> Option<PathBuf> {
@@ -532,6 +559,37 @@ pub fn unix_now() -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn temp_dir(tag: &str) -> PathBuf {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        std::env::temp_dir().join(format!(
+            "screenbridge-config-{tag}-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        ))
+    }
+
+    #[test]
+    fn migrates_legacy_data_directory_without_overwriting_current_data() {
+        let base = temp_dir("migration");
+        let _ = std::fs::remove_dir_all(&base);
+        let legacy = base.join("uulan");
+        std::fs::create_dir_all(&legacy).unwrap();
+        std::fs::write(legacy.join("config.json"), b"legacy").unwrap();
+
+        let current = resolve_data_dir(&base);
+        assert_eq!(current, base.join("ScreenBridge"));
+        assert_eq!(std::fs::read(current.join("config.json")).unwrap(), b"legacy");
+        assert!(!legacy.exists());
+
+        let other_legacy = base.join("uulan");
+        std::fs::create_dir_all(&other_legacy).unwrap();
+        std::fs::write(other_legacy.join("config.json"), b"newer legacy data").unwrap();
+        assert_eq!(resolve_data_dir(&base), current);
+        assert_eq!(std::fs::read(current.join("config.json")).unwrap(), b"legacy");
+        assert!(other_legacy.exists());
+        let _ = std::fs::remove_dir_all(base);
+    }
 
     #[test]
     fn chosen_passwords() {

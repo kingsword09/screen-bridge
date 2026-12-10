@@ -1,5 +1,5 @@
 import SwiftUI
-import UulanAppleCore
+import ScreenBridgeAppleCore
 
 struct VirtualMouseOverlay: View {
     let onMoveDelta: (CGPoint, CFTimeInterval) -> Void

@@ -1,13 +1,14 @@
-//! One uulan app per Windows sign-in.
+//! One ScreenBridge app per Windows sign-in.
 //!
 //! With 「关闭窗口时留在托盘」 the app keeps running after its window closes, so starting it again
-//! (Start menu, desktop shortcut, `uulan <host>`) must not open a second app: that one would put
+//! (Start menu, desktop shortcut, `ScreenBridge <host>`) must not open a second app: that one would put
 //! a second icon in the tray, and its host could not get the port. Instead the new process hands
 //! its command line to the running app, which shows its window (or connects), and exits.
 //!
-//! The first app holds the mutex `Local\uulan-app` (one per Windows session) and a message-only
-//! window of class `uulan-app-instance`; later ones find that window and send it their arguments
-//! in a WM_COPYDATA (NUL-separated UTF-8).
+//! The first app holds `Local\ScreenBridge-app` and the legacy `Local\uulan-app` mutex during the
+//! migration. The message-only window keeps its legacy class name so old launchers can forward
+//! arguments while an old installation is still running. Later ones find that window and send
+//! their arguments in a WM_COPYDATA (NUL-separated UTF-8).
 
 use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering::SeqCst};
 use std::sync::Mutex;
@@ -38,6 +39,7 @@ enum Sink {
 
 static SINK: Mutex<Sink> = Mutex::new(Sink::Waiting(Vec::new()));
 static MUTEX: AtomicIsize = AtomicIsize::new(0);
+static LEGACY_MUTEX: AtomicIsize = AtomicIsize::new(0);
 static LISTENER_HWND: AtomicIsize = AtomicIsize::new(0);
 static RELEASED: AtomicBool = AtomicBool::new(false);
 
@@ -45,22 +47,39 @@ static RELEASED: AtomicBool = AtomicBool::new(false);
 /// False: an app already runs in this session and has been handed `args`; exit.
 pub fn claim(args: &[String]) -> bool {
     unsafe {
-        match CreateMutexW(None, false, w!("Local\\uulan-app")) {
+        let mut app_mutex = None;
+        let mut legacy_mutex = None;
+        let mut already_running = false;
+        match CreateMutexW(None, false, w!("Local\\ScreenBridge-app")) {
             Ok(mutex) => {
-                if GetLastError() != ERROR_ALREADY_EXISTS {
-                    RELEASED.store(false, SeqCst);
-                    MUTEX.store(mutex.0 as isize, SeqCst);
-                    listen();
-                    return true;
-                }
-                let _ = CloseHandle(mutex);
+                already_running |= GetLastError() == ERROR_ALREADY_EXISTS;
+                app_mutex = Some(mutex);
             }
-            // An elevated instance holds Local\uulan-app: forward our args to it via WM_COPYDATA.
-            Err(e) if e.code() == ERROR_ACCESS_DENIED.to_hresult() => {}
+            Err(e) if e.code() == ERROR_ACCESS_DENIED.to_hresult() => already_running = true,
             Err(_) => return true, // can't tell: run
         }
+        match CreateMutexW(None, false, w!("Local\\uulan-app")) {
+            Ok(mutex) => {
+                already_running |= GetLastError() == ERROR_ALREADY_EXISTS;
+                legacy_mutex = Some(mutex);
+            }
+            Err(e) if e.code() == ERROR_ACCESS_DENIED.to_hresult() => already_running = true,
+            Err(_) => {
+                if let Some(mutex) = app_mutex { let _ = CloseHandle(mutex); }
+                return true;
+            }
+        }
+        if already_running {
+            if let Some(mutex) = app_mutex { let _ = CloseHandle(mutex); }
+            if let Some(mutex) = legacy_mutex { let _ = CloseHandle(mutex); }
+            return !forward(args);
+        }
+        RELEASED.store(false, SeqCst);
+        MUTEX.store(app_mutex.unwrap().0 as isize, SeqCst);
+        LEGACY_MUTEX.store(legacy_mutex.unwrap().0 as isize, SeqCst);
+        listen();
+        return true;
     }
-    !forward(args)
 }
 
 /// Releases the single-instance claim before restarting this app (for example after installing
@@ -71,6 +90,12 @@ pub fn release() {
     if h != 0 {
         unsafe {
             let _ = CloseHandle(HANDLE(h as *mut _));
+        }
+    }
+    let legacy = LEGACY_MUTEX.swap(0, SeqCst);
+    if legacy != 0 {
+        unsafe {
+            let _ = CloseHandle(HANDLE(legacy as *mut _));
         }
     }
     let hwnd = LISTENER_HWND.swap(0, SeqCst);

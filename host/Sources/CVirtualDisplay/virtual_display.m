@@ -1,6 +1,6 @@
 #import <CoreGraphics/CoreGraphics.h>
 #import <Foundation/Foundation.h>
-#import "uulan_virtual_display.h"
+#import "screenbridge_virtual_display.h"
 
 // What the private classes respond to (CoreGraphics, macOS 11+). Only for typing the messages:
 // the classes themselves come from NSClassFromString.
@@ -34,7 +34,7 @@
 - (BOOL)applySettings:(CGVirtualDisplaySettings *)settings;
 @end
 
-void *uulan_vd_create(const char *name, uint32_t pixel_w, uint32_t pixel_h, bool hidpi, uint32_t hz,
+void *screenbridge_vd_create(const char *name, uint32_t pixel_w, uint32_t pixel_h, bool hidpi, uint32_t hz,
                       uint32_t vendor, uint32_t serial, uint32_t *display_id, uint32_t *actual_hz) {
     @autoreleasepool {
         Class descClass = NSClassFromString(@"CGVirtualDisplayDescriptor");
@@ -45,11 +45,11 @@ void *uulan_vd_create(const char *name, uint32_t pixel_w, uint32_t pixel_h, bool
 
         static dispatch_queue_t queue;
         static dispatch_once_t once;
-        dispatch_once(&once, ^{ queue = dispatch_queue_create("uulan.virtual-display", DISPATCH_QUEUE_SERIAL); });
+        dispatch_once(&once, ^{ queue = dispatch_queue_create("screenbridge.virtual-display", DISPATCH_QUEUE_SERIAL); });
 
         CGVirtualDisplayDescriptor *d = [[descClass alloc] init];
         [d setDispatchQueue:queue];
-        d.name = [NSString stringWithUTF8String:name] ?: @"uulan";
+        d.name = [NSString stringWithUTF8String:name] ?: @"screenbridge";
         d.maxPixelsWide = pixel_w;
         d.maxPixelsHigh = pixel_h;
         // A plausible panel: ~110 ppi at 1x, ~220 ppi for HiDPI.
@@ -97,7 +97,7 @@ void *uulan_vd_create(const char *name, uint32_t pixel_w, uint32_t pixel_h, bool
     }
 }
 
-void uulan_vd_destroy(void *handle) {
+void screenbridge_vd_destroy(void *handle) {
     if (!handle) return;
     @autoreleasepool {
         CGVirtualDisplay *display = (__bridge_transfer CGVirtualDisplay *)handle;

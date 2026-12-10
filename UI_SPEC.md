@@ -2,7 +2,7 @@
 
 会话窗口里的工具条、全屏悬浮按钮、菜单、快捷键和组合键。按钮、菜单项、文字、顺序、快捷键和行为由
 `crates/core/src/session_ui.rs` 定义一次，Windows（`client/src/win`，Win32 / GDI）和 Mac
-（`host/Sources/UulanMac/ViewerWindow.swift`，AppKit）各用原生控件画出来。
+（`host/Sources/ScreenBridgeMac/ViewerWindow.swift`，AppKit）各用原生控件画出来。
 改这里描述的东西，先改 `session_ui.rs`，两端自动跟上。
 
 ## 为什么不用 GPUI 悬浮窗

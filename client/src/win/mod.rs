@@ -65,7 +65,7 @@ static MAIN_TID: AtomicU32 = AtomicU32::new(0);
 static SESSION_TID: AtomicU32 = AtomicU32::new(0);
 static RENDER_TID: AtomicU32 = AtomicU32::new(0);
 
-/// Pre-opened raw HANDLE to `%APPDATA%\uulan\crash.log` (0 = unavailable).
+/// Pre-opened raw HANDLE to `%APPDATA%\ScreenBridge\crash.log` (0 = unavailable).
 static CRASH_LOG_HANDLE: AtomicIsize = AtomicIsize::new(0);
 static VEH_REGISTERED: OnceLock<()> = OnceLock::new();
 static VEH_ACTIVE: AtomicBool = AtomicBool::new(false);
@@ -376,7 +376,7 @@ unsafe extern "system" fn veh_handler(info: *mut EXCEPTION_POINTERS) -> i32 {
 }
 
 fn crash_log_path() -> Option<PathBuf> {
-    std::env::var_os("APPDATA").map(|a| PathBuf::from(a).join("uulan").join("crash.log"))
+    std::env::var_os("APPDATA").map(|a| PathBuf::from(a).join("ScreenBridge").join("crash.log"))
 }
 
 fn open_crash_log() {
@@ -468,7 +468,7 @@ fn watchdog(shared: &Shared, hwnd: isize) {
     }
 }
 
-// ---- lightweight startup & panic breadcrumb log (%APPDATA%\uulan\client.log) ----
+// ---- lightweight startup & panic breadcrumb log (%APPDATA%\ScreenBridge\client.log) ----
 
 struct LogState {
     start: Instant,
@@ -480,7 +480,7 @@ static PANIC_HOOK_SET: OnceLock<()> = OnceLock::new();
 static MF_INIT_LOCK: Mutex<()> = Mutex::new(());
 
 fn log_path() -> Option<PathBuf> {
-    std::env::var_os("APPDATA").map(|a| PathBuf::from(a).join("uulan").join("client.log"))
+    std::env::var_os("APPDATA").map(|a| PathBuf::from(a).join("ScreenBridge").join("client.log"))
 }
 
 pub(crate) fn log_reset() {

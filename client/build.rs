@@ -26,7 +26,7 @@ fn main() {
 
     // Always an optimized Swift build: the host's packetizer / pacing run in it.
     let status = Command::new("swift")
-        .args(["build", "-c", "release", "--product", "UulanMac", "--package-path"])
+        .args(["build", "-c", "release", "--product", "ScreenBridgeMac", "--package-path"])
         .arg(&pkg)
         // cargo's own variables confuse swift's clang invocations.
         .env_remove("CC")
@@ -36,7 +36,7 @@ fn main() {
         .expect("running `swift build` (Xcode or the Command Line Tools must be installed)");
     assert!(status.success(), "swift build failed");
     println!("cargo:rustc-link-search=native={}", pkg.join(".build/release").display());
-    println!("cargo:rustc-link-lib=static=UulanMac");
+    println!("cargo:rustc-link-lib=static=ScreenBridgeMac");
 
     // The Swift runtime: system copies in /usr/lib/swift, toolchain back-deploy libs next to them.
     let info = Command::new("swift").arg("-print-target-info").output().expect("swift -print-target-info");

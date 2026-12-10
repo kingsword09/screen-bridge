@@ -1,10 +1,10 @@
 //! UDP side of the Windows host: video/audio out, mouse/NACK/ping/telemetry in.
-//! A port of host/Sources/UulanMac/UdpServer.swift; only packets carrying the current
+//! A port of host/Sources/ScreenBridgeMac/UdpServer.swift; only packets carrying the current
 //! session token *and* coming from the TCP-authenticated peer IP are accepted.
 
 use crate::net::now_us;
 use crate::proto::*;
-use uulan_core::secure::{UdpOpener, UdpSealer};
+use screenbridge_core::secure::{UdpOpener, UdpSealer};
 use super::adapt::Report;
 use anyhow::{Context, Result};
 use std::collections::{HashMap, VecDeque};
@@ -647,7 +647,7 @@ impl Sender {
 #[cfg(test)]
 mod security_tests {
     use super::*;
-    use uulan_core::secure::{
+    use screenbridge_core::secure::{
         controller_finish, controller_start, host_finish, host_start, PakePurpose,
     };
     use std::sync::atomic::{AtomicU64, Ordering};

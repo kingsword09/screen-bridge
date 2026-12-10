@@ -1,8 +1,8 @@
 //! Session window placement on Windows: the live monitor list and where the window is, for
-//! uulan_core::placement, which decides and is remembered in the settings (per host).
+//! screenbridge-core::placement, which decides and is remembered in the ScreenBridge settings (per host).
 
-use uulan_core::config::Settings;
-use uulan_core::placement::{self, Monitor, Rect, WindowPlace};
+use screenbridge_core::config::Settings;
+use screenbridge_core::placement::{self, Monitor, Rect, WindowPlace};
 use std::cell::RefCell;
 use windows::core::PCWSTR;
 use windows::Win32::Foundation::*;

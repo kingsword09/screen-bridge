@@ -1,6 +1,6 @@
 //! The Windows host behind the shared UI's "允许被控" switch.
 //!
-//! With the uulan service running (host/service.rs) the app hosts nothing itself: the system
+//! With the ScreenBridge service running (host/service.rs) the app hosts nothing itself: the system
 //! host takes port / password / on-off from the config.json the UI saves, and reports the
 //! current viewer in service-status.json, which this polls.
 
@@ -20,7 +20,7 @@ pub struct WinHost {
 }
 
 fn app_dir() -> Option<PathBuf> {
-    uulan_core::config::data_dir()
+    screenbridge_core::config::data_dir()
 }
 
 impl WinHost {
@@ -51,7 +51,7 @@ impl WinHost {
     }
 }
 
-impl uulan_ui::HostBackend for WinHost {
+impl screenbridge_ui::HostBackend for WinHost {
     fn start(&self, port: u16, password: &str, on_status: StatusFn) -> anyhow::Result<()> {
         if self.service_mode() {
             // The UI saves enabled / password right after this; the system host picks them up.
@@ -94,7 +94,7 @@ impl uulan_ui::HostBackend for WinHost {
         }
     }
 
-    fn permissions(&self) -> Vec<uulan_ui::Permission> {
+    fn permissions(&self) -> Vec<screenbridge_ui::Permission> {
         let state = service::state();
         let running = state == Some(windows::Win32::System::Services::SERVICE_RUNNING);
         let current = running && service::up_to_date();
@@ -110,14 +110,14 @@ impl uulan_ui::HostBackend for WinHost {
             (Some(_), true) if !current => "服务还是旧版本，点「更新服务」更新",
             _ => "",
         };
-        let warning = (!running && !elevated).then_some(uulan_ui::PermissionWarning {
+        let warning = (!running && !elevated).then_some(screenbridge_ui::PermissionWarning {
             short: "没装系统服务：管理员窗口会挡住远程操作",
             detail: "ScreenBridge 现在以普通权限运行。这台电脑上以管理员身份运行的窗口（任务管理器、安装程序、\
                      UU 远程等远程软件的窗口）在前台时，Windows 会挡住对方的鼠标和键盘，看起来就像鼠标失灵了；\
                      锁屏、登录界面和 UAC 授权弹窗出现时，对方也看不到。点下面的按钮装上系统服务就好，\
                      或者退出 ScreenBridge 后右键它选「以管理员身份运行」。",
         });
-        vec![uulan_ui::Permission {
+        vec![screenbridge_ui::Permission {
             name: "锁屏和 UAC 弹窗（系统服务）",
             granted: current,
             required: false,

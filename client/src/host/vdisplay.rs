@@ -3,8 +3,8 @@
 //!
 //! Windows can't make one by itself. This drives the Virtual Display Driver
 //! (github.com/VirtualDrivers/Virtual-Display-Driver, MIT, an IddCx driver signed by SignPath
-//! Foundation), which the setup program puts in %ProgramFiles%\uulan\vdd and --install-service
-//! installs on a device of our own, ROOT\UULANVDD\NNNN, left disabled. When a session finds no
+//! Foundation), which the setup program puts in %ProgramFiles%\ScreenBridge\vdd and --install-service
+//! installs on a ScreenBridge device (legacy devices remain supported), left disabled. When a session finds no
 //! monitor, the driver's settings get the viewer's screen as the first (preferred) mode and the
 //! device is enabled: its monitor shows up like a plugged-in one. 15 s after the last session
 //! using it, the device is disabled again. The driver reads its settings when the device starts,
@@ -26,8 +26,9 @@ use windows::Win32::System::Registry::*;
 
 /// The driver's hardware ID (its INF).
 const HWID: &str = r"Root\MttVDD";
-/// Our device: ROOT\UULANVDD\NNNN.
-const DEVICE: &str = "UULANVDD";
+/// New device instance prefix. Keep recognizing the legacy instance prefix below.
+const DEVICE: &str = "SCREENBRIDGEVDD";
+const LEGACY_DEVICE: &str = "UULANVDD";
 const REG_KEY: &str = r"SOFTWARE\MikeTheTech\VirtualDisplayDriver";
 /// Where the setup program puts the driver package (MttVDD.inf / .dll / .cat).
 const FILES: [&str; 3] = ["MttVDD.inf", "MttVDD.dll", "MttVDD.cat"];
@@ -38,10 +39,13 @@ fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(Some(0)).collect()
 }
 
-/// %ProgramFiles%\uulan\vdd: the driver package, and its settings (the driver's host reads them
-/// as LOCAL SERVICE, so not in the SYSTEM-only %ProgramData%\uulan).
+/// %ProgramFiles%\ScreenBridge\vdd: the driver package and its settings.
 pub fn dir() -> PathBuf {
     super::service::installed_exe().parent().unwrap().join("vdd")
+}
+
+fn legacy_dir() -> PathBuf {
+    super::service::legacy_installed_exe().parent().unwrap().join("vdd")
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -95,7 +99,7 @@ fn settings_xml(s: Spec) -> String {
     }
     format!(
         "<?xml version='1.0' encoding='utf-8'?>
-<!-- Written by uulan for its virtual monitor (client/src/host/vdisplay.rs): each session rewrites it. -->
+<!-- Written by ScreenBridge for its virtual monitor: each session rewrites it. -->
 <vdd_settings>
   <monitors><count>1</count></monitors>
   <gpu><friendlyname>default</friendlyname></gpu>
@@ -174,6 +178,8 @@ unsafe fn find() -> Result<(DevSet, Found)> {
         let id = instance_id(&set, &d).to_ascii_uppercase();
         if id.starts_with(&format!(r"ROOT\{DEVICE}\")) {
             found.ours = Some(d);
+        } else if id.starts_with(&format!(r"ROOT\{LEGACY_DEVICE}\")) {
+            if found.ours.is_none() { found.ours = Some(d); }
         } else {
             found.foreign = true;
         }
@@ -241,12 +247,11 @@ fn set_vddpath(path: Option<&Path>) -> Result<()> {
     }
 }
 
-/// HKLM\Software\uulan\VddInf: the driver package's name in the driver store (oemNN.inf), for
-/// uninstall.
+/// HKLM\Software\ScreenBridge\VddInf: the driver package's name in the driver store (oemNN.inf).
 fn remember_inf(name: Option<&str>) {
     unsafe {
         let mut key = HKEY::default();
-        if RegCreateKeyExW(HKEY_LOCAL_MACHINE, windows::core::w!(r"Software\uulan"), 0, PCWSTR::null(), REG_OPTION_NON_VOLATILE, KEY_ALL_ACCESS, None, &mut key, None).is_err() {
+        if RegCreateKeyExW(HKEY_LOCAL_MACHINE, windows::core::w!(r"Software\ScreenBridge"), 0, PCWSTR::null(), REG_OPTION_NON_VOLATILE, KEY_ALL_ACCESS, None, &mut key, None).is_err() {
             return;
         }
         let vname = windows::core::w!("VddInf");
@@ -258,24 +263,38 @@ fn remember_inf(name: Option<&str>) {
             None => RegDeleteValueW(key, vname),
         };
         let _ = RegCloseKey(key);
+        if name.is_none() {
+            let mut legacy = HKEY::default();
+            if RegOpenKeyExW(HKEY_LOCAL_MACHINE, windows::core::w!(r"Software\uulan"), 0, KEY_ALL_ACCESS, &mut legacy).is_ok() {
+                let _ = RegDeleteValueW(legacy, windows::core::w!("VddInf"));
+                let _ = RegCloseKey(legacy);
+            }
+        }
     }
 }
 
 fn remembered_inf() -> Option<String> {
     unsafe {
-        let mut key = HKEY::default();
-        RegOpenKeyExW(HKEY_LOCAL_MACHINE, windows::core::w!(r"Software\uulan"), 0, KEY_READ, &mut key).ok().ok()?;
-        let mut buf = [0u16; 260];
-        let mut len = (buf.len() * 2) as u32;
-        let r = RegQueryValueExW(key, windows::core::w!("VddInf"), None, None, Some(buf.as_mut_ptr() as *mut u8), Some(&mut len));
-        let _ = RegCloseKey(key);
-        r.ok().ok()?;
-        Some(String::from_utf16_lossy(&buf[..buf.iter().position(|&c| c == 0).unwrap_or(0)])).filter(|s| !s.is_empty())
+        for key_path in [r"Software\ScreenBridge", r"Software\uulan"] {
+            let mut key = HKEY::default();
+            if RegOpenKeyExW(HKEY_LOCAL_MACHINE, PCWSTR(wide(key_path).as_ptr()), 0, KEY_READ, &mut key).is_err() {
+                continue;
+            }
+            let mut buf = [0u16; 260];
+            let mut len = (buf.len() * 2) as u32;
+            let result = RegQueryValueExW(key, windows::core::w!("VddInf"), None, None, Some(buf.as_mut_ptr() as *mut u8), Some(&mut len));
+            let _ = RegCloseKey(key);
+            if result.is_ok() {
+                let value = String::from_utf16_lossy(&buf[..buf.iter().position(|&c| c == 0).unwrap_or(0)]);
+                if !value.is_empty() { return Some(value); }
+            }
+        }
+        None
     }
 }
 
 /// --install-service, as administrator: the driver package from `src` (next to the exe being
-/// installed) into %ProgramFiles%\uulan\vdd, into the driver store (where Windows asks whether
+/// installed) into %ProgramFiles%\ScreenBridge\vdd, into the driver store (where Windows asks whether
 /// to trust its publisher, unless it already does), and onto our device, which is then disabled
 /// until a session needs it.
 pub fn install(src: &Path) -> Result<()> {
@@ -294,11 +313,11 @@ pub fn install(src: &Path) -> Result<()> {
     unsafe {
         let (_set, found) = find()?;
         if found.foreign {
-            bail!("这台电脑已经装了别的程序的 Virtual Display Driver，uulan 不去动它");
+            bail!("这台电脑已经装了别的程序的 Virtual Display Driver，ScreenBridge 不会修改它");
         }
     }
-    if let Some(p) = read_vddpath().filter(|p| !same_dir(p, &dst)) {
-        bail!("Virtual Display Driver 的设置目录已经指向 {p}（别的程序装的），uulan 不去动它");
+    if let Some(p) = read_vddpath().filter(|p| !same_dir(p, &dst) && !same_dir(p, &legacy_dir())) {
+        bail!("Virtual Display Driver 的设置目录已经指向 {p}（别的程序装的），ScreenBridge 不会修改它");
     }
     set_vddpath(Some(&dst))?;
     write_settings(Spec { width: 1920, height: 1080, hz: 60, scale: 100 })?;
@@ -322,7 +341,7 @@ pub fn install(src: &Path) -> Result<()> {
                 list.0,
                 PCWSTR(wide(DEVICE).as_ptr()),
                 &GUID_DEVCLASS_DISPLAY,
-                PCWSTR(wide("uulan 虚拟显示器").as_ptr()),
+                PCWSTR(wide("ScreenBridge 虚拟显示器").as_ptr()),
                 HWND::default(),
                 DICD_GENERATE_ID,
                 Some(&mut d),
@@ -381,17 +400,20 @@ pub fn uninstall() {
         }
     }
     remember_inf(None);
-    if read_vddpath().is_some_and(|p| same_dir(&p, &dir())) {
+    if read_vddpath().is_some_and(|p| same_dir(&p, &dir()) || same_dir(&p, &legacy_dir())) {
         let _ = set_vddpath(None);
     }
 }
 
 // ---- sessions -----------------------------------------------------------------------
 
-/// UULAN_VIRTUAL_DISPLAY=always: sessions stream the virtual monitor even with real ones
-/// around (it extends the desktop). For testing it, and the multi-monitor work it's meant for.
+/// SCREENBRIDGE_VIRTUAL_DISPLAY=always: sessions stream the virtual monitor even with real ones
+/// around (it extends the desktop). The former UULAN_ variable remains as a backwards-compatible
+/// development override.
 pub fn forced() -> bool {
-    std::env::var("UULAN_VIRTUAL_DISPLAY").is_ok_and(|v| v == "always")
+    std::env::var("SCREENBRIDGE_VIRTUAL_DISPLAY")
+        .or_else(|_| std::env::var("UULAN_VIRTUAL_DISPLAY"))
+        .is_ok_and(|v| v == "always")
 }
 
 struct State {

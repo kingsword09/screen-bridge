@@ -26,7 +26,7 @@ use windows::Win32::UI::Shell::{
 };
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-const CLASS: PCWSTR = w!("uulan.browse");
+const CLASS: PCWSTR = w!("ScreenBridge.browse");
 /// A listing arrived (in `Browser::slot`).
 const WM_LISTED: u32 = WM_APP + 40;
 

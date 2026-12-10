@@ -1,8 +1,8 @@
 //! 桌面端检查更新：启动半分钟后在后台查一次，之后每 6 小时一次，不打扰人；有新版本就在主窗口顶部、
-//! 侧栏「关于」和托盘菜单里提示，支持应用内一键下载、SHA-256 校验并启动系统安装程序。判断在 uulan_core::update。
+//! 侧栏「关于」和托盘菜单里提示，支持应用内一键下载、SHA-256 校验并启动系统安装程序。判断在 screenbridge_core::update。
 //!
 //! 网络请求用系统自带的 curl：macOS 一直有 /usr/bin/curl，Windows 10 1803 起有 System32\curl.exe
-//! （uulan 本来就要 1803 以上），不为一个请求多带一套 HTTP 和 TLS 库。
+//! （ScreenBridge 本来就要 1803 以上），不为一个请求多带一套 HTTP 和 TLS 库。
 
 use crate::state::Msg;
 use futures::channel::mpsc::UnboundedSender;
@@ -10,7 +10,7 @@ use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
-use uulan_core::update::{self, Channel, Update, RELEASES_URL};
+use screenbridge_core::update::{self, Channel, Update, RELEASES_URL};
 
 /// 应用内安装更新的阶段。
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -31,7 +31,7 @@ impl InstallStage {
     }
 }
 
-/// 后台检查的间隔（uulan 常驻托盘，一开就是好几天）。
+/// 后台检查的间隔（ScreenBridge 常驻托盘，一开就是好几天）。
 pub const INTERVAL: Duration = Duration::from_secs(6 * 3600);
 /// 启动后先等一会儿：开机自启时网络常常还没连上，也不跟启动抢时间。
 const FIRST_DELAY: Duration = Duration::from_secs(30);
@@ -67,7 +67,7 @@ pub fn check_now(current: &str) -> Result<Option<Update>, String> {
             "--header",
             "Accept: application/vnd.github+json",
             "--user-agent",
-            "uulan-update-check",
+            "screenbridge-update-check",
             RELEASES_URL,
         ])
         .output()
@@ -116,7 +116,7 @@ fn temp_installer_path(name: &str) -> Result<(PathBuf, PathBuf), String> {
     if name.is_empty() || name.contains(['/', '\\']) {
         return Err("安装包文件名无效".into());
     }
-    let dir = std::env::temp_dir().join("uulan-update");
+    let dir = std::env::temp_dir().join("screenbridge-update");
     fs::create_dir_all(&dir).map_err(|e| format!("无法创建临时目录：{e}"))?;
     let dest = dir.join(name);
     let part = dir.join(format!("{name}.part"));
@@ -154,7 +154,7 @@ pub fn download_and_launch(u: &Update, mut on_stage: impl FnMut(InstallStage)) -
             "--max-time",
             "600",
             "--user-agent",
-            "uulan-updater",
+            "screenbridge-updater",
             "--output",
         ])
         .arg(&part)
@@ -181,7 +181,7 @@ pub fn download_and_launch(u: &Update, mut on_stage: impl FnMut(InstallStage)) -
             "--max-time",
             "30",
             "--user-agent",
-            "uulan-updater",
+            "screenbridge-updater",
             sums_url,
         ])
         .output()
@@ -264,11 +264,11 @@ fn launch_installer(_path: &Path) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use uulan_core::update::Asset;
+    use screenbridge_core::update::Asset;
 
     #[test]
     fn verify_file_accepts_matching_sha_and_rejects_mismatch() {
-        let dir = std::env::temp_dir().join(format!("uulan-verify-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("screenbridge-verify-test-{}", std::process::id()));
         let _ = fs::create_dir_all(&dir);
         let p = dir.join("test.pkg");
         fs::write(&p, b"abc").unwrap();
@@ -303,7 +303,7 @@ mod tests {
         assert!(can_auto_install(&u));
     }
 
-    /// Against the real GitHub (network): `cargo test -p uulan-ui live_update_check -- --ignored --nocapture`.
+    /// Against the real GitHub (network): `cargo test -p screenbridge-ui live_update_check -- --ignored --nocapture`.
     #[test]
     #[ignore]
     fn live_update_check() {

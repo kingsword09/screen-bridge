@@ -1,11 +1,11 @@
 [package]
-name = "uulan-core"
+name = "screenbridge-core"
 version = "0.5.0"
 edition = "2021"
 license = "MIT"
 repository = "https://github.com/kingsword09/screen-bridge"
 publish = false
-description = "uulan protocol, settings, discovery and viewer network session"
+description = "ScreenBridge protocol, settings, discovery and viewer network session"
 
 [dependencies]
 anyhow = "1"

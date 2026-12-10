@@ -46,7 +46,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{VIRTUAL_KEY, VK_CONTROL, VK_LC
 use windows::Win32::UI::Magnification::{MagInitialize, MagShowSystemCursor, MagUninitialize};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-const CLASS: PCWSTR = w!("uulan.privacy");
+const CLASS: PCWSTR = w!("ScreenBridge.privacy");
 const TIMER_TOPMOST: usize = 1;
 /// SetWindowDisplayAffinity: hidden from capture (the area shows what is underneath).
 const WDA_EXCLUDEFROMCAPTURE: WINDOW_DISPLAY_AFFINITY = WINDOW_DISPLAY_AFFINITY(0x11);
@@ -573,7 +573,7 @@ unsafe fn cover(wins: &mut Vec<HWND>) -> Result<()> {
         let h = CreateWindowExW(
             WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_LAYERED,
             CLASS,
-            w!("uulan"),
+            w!("ScreenBridge"),
             WS_POPUP,
             r.left,
             r.top,

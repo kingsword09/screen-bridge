@@ -99,10 +99,10 @@ fn system_light() -> bool {
 
 /// The title bar follows the app's appearance (设置 › 外观), by default the system's.
 pub(super) fn title_light() -> bool {
-    match uulan_core::config::Appearance::current() {
-        uulan_core::config::Appearance::Light => true,
-        uulan_core::config::Appearance::Dark => false,
-        uulan_core::config::Appearance::System => system_light(),
+    match screenbridge_core::config::Appearance::current() {
+        screenbridge_core::config::Appearance::Light => true,
+        screenbridge_core::config::Appearance::Dark => false,
+        screenbridge_core::config::Appearance::System => system_light(),
     }
 }
 

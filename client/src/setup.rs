@@ -1,10 +1,10 @@
-//! Helpers for the Windows setup program (installer/uulan.nsi), which runs elevated:
+//! Helpers for the Windows setup program (installer/screenbridge.nsi), which runs elevated:
 //!
-//!   uulan.exe --setup-stop                 stops the service and every other uulan.exe (all
+//!   screenbridge.exe --setup-stop          stops the service and every old/new app executable (all
 //!                                          sessions) so the files can be replaced. Exit code 2
 //!                                          when one of them was the app of a signed-in user:
 //!                                          the setup program starts it again afterwards.
-//!   uulan.exe --launch-unelevated [ARGS]   starts this exe as the signed-in user, not elevated
+//!   screenbridge.exe --launch-unelevated [ARGS] starts this exe as the signed-in user, not elevated
 //!                                          (the way Explorer would), with ARGS.
 
 use anyhow::{bail, Context, Result};
@@ -30,7 +30,7 @@ fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
-/// The other uulan.exe processes (any folder, any session).
+/// Other ScreenBridge and legacy uulan processes (any folder, any session).
 fn others() -> Vec<u32> {
     let me = unsafe { GetCurrentProcessId() };
     let mut out = Vec::new();
@@ -41,7 +41,9 @@ fn others() -> Vec<u32> {
         while ok {
             let n = e.szExeFile.iter().position(|&c| c == 0).unwrap_or(e.szExeFile.len());
             let name = String::from_utf16_lossy(&e.szExeFile[..n]);
-            if name.eq_ignore_ascii_case("uulan.exe") && e.th32ProcessID != me {
+            if (name.eq_ignore_ascii_case("screenbridge.exe") || name.eq_ignore_ascii_case("uulan.exe"))
+                && e.th32ProcessID != me
+            {
                 out.push(e.th32ProcessID);
             }
             ok = Process32NextW(snap, &mut e).is_ok();
@@ -152,7 +154,7 @@ pub fn launch_unelevated(args: &[String]) -> Result<()> {
             &mut pi,
         );
         let _ = CloseHandle(primary);
-        r.context("starting uulan as the signed-in user")?;
+        r.context("starting ScreenBridge as the signed-in user")?;
         let _ = CloseHandle(pi.hThread);
         let _ = CloseHandle(pi.hProcess);
     }

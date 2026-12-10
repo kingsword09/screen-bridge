@@ -1,5 +1,5 @@
 //! One viewer session on the Windows host: Hello/HelloAck, the capture -> encode pipeline,
-//! input, cursor, audio and clipboard. Mirrors Session in host/Sources/UulanMac/Control.swift.
+//! input, cursor, audio and clipboard. Mirrors Session in host/Sources/ScreenBridgeMac/Control.swift.
 
 use super::adapt::{self, RateControl};
 use super::capture::Capture;
@@ -12,7 +12,7 @@ use super::{log, Server};
 use crate::files::{Dir, EventFn, FileEvent, FileLink, Purpose, Shelf};
 use crate::net::{now_us, read_msg};
 use crate::proto::*;
-use uulan_core::secure::{self, PakePurpose, TcpSealer};
+use screenbridge_core::secure::{self, PakePurpose, TcpSealer};
 use anyhow::Result;
 use std::net::{IpAddr, Ipv4Addr, Shutdown, TcpStream};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed};

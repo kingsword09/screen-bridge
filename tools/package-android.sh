@@ -5,10 +5,11 @@
 #   tools/package-android.sh --skip-ffi  the APK only (tools/build-android-ffi.sh already ran)
 #
 # Every Android release must be signed with the same key, or installed copies can't update.
-# The key comes from UULAN_ANDROID_KEYSTORE* (CI, from the ANDROID_KEYSTORE* secrets), else
+# The key comes from SCREENBRIDGE_ANDROID_KEYSTORE* (legacy UULAN_ANDROID_KEYSTORE* is still
+# accepted; CI maps the ANDROID_KEYSTORE* secrets), else
 # mobile/android/keystore.properties, else ~/screenbridge-android-release.properties (see
 # mobile/android/app/build.gradle.kts). Fails without one, and when the APK's certificate isn't
-# uulan's release certificate (RELEASE_CERT_SHA256 below).
+# the established ScreenBridge release certificate (RELEASE_CERT_SHA256 below).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
