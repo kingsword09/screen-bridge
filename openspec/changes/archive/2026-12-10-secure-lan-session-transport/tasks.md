@@ -28,4 +28,6 @@
 ## 5. 集成验收与独立提交
 
 - [x] 5.1 增加协议级端到端测试，覆盖 Windows↔Windows、Windows↔Mac、Mac↔Windows、Mac↔Mac 的安全握手、视频/音频/键鼠、剪贴板/文件、密码错误、重放、篡改和旧协议拒绝；运行可用的跨平台 CI。
+  - 共享 viewer 回环测试覆盖 PAKE 错密码/旧协议拒绝、加密 TCP 键鼠/剪贴板、分片视频、heartbeat 触发的加密 NACK 修复、加密音频及篡改/重放拒绝；Swift host FFI 测试覆盖 UDP video/audio/NACK/ping/telemetry/heartbeat 类型与 tamper/replay 拒绝。Linux/macOS/Windows CI 用共享协议测试并构建平台 host；平台媒体实测见 3.2。
+  - 共享 viewer 回环测试覆盖 PAKE 错密码/旧协议拒绝、加密 TCP 键鼠/剪贴板、分片视频、heartbeat 触发的加密 NACK 修复、加密音频及篡改/重放拒绝；Swift host FFI 测试覆盖 UDP video/audio/NACK/ping/telemetry/heartbeat 类型与 tamper/replay 拒绝。Linux/macOS/Windows CI 用共享协议测试并构建平台 host；平台媒体实测见 3.2。
 - [x] 5.2 检查 Git diff 仅包含本 change 的安全协议实现、测试、文档和 OpenSpec 工件，再为本 change 单独创建一个 Git commit。

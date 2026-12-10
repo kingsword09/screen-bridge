@@ -5,6 +5,7 @@ import io.github.kingsword09.screenbridge.model.AppConfig
 import io.github.kingsword09.screenbridge.model.Appearance
 import io.github.kingsword09.screenbridge.model.CodecPref
 import io.github.kingsword09.screenbridge.model.ConnectionPreset
+import io.github.kingsword09.screenbridge.model.ConnectionReachability
 import io.github.kingsword09.screenbridge.model.DiscoveredHost
 import io.github.kingsword09.screenbridge.model.Quality
 import io.github.kingsword09.screenbridge.model.RemoteCombo
@@ -24,6 +25,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ModelsSerializationTest {
+    @Test
+    fun connectionReachabilitySeparatesDiscoveryFromSessionConnection() {
+        assertEquals("正在检查", ConnectionReachability.label(discovering = true, discovered = false))
+        assertEquals("可达", ConnectionReachability.label(discovering = true, discovered = true))
+        assertEquals("离线或未响应", ConnectionReachability.label(discovering = false, discovered = false))
+    }
+
     @Test
     fun streamSettingsBitrateAndHevcAutoRules() {
         val settings = StreamSettings(

@@ -124,6 +124,7 @@ fun BoxScope.SessionStatsAndNotices(
     val density = LocalDensity.current
     val coveredRightDp = with(density) { coveredRightPx.toDp() }
     val showLeftMarginStats = session.settings.showStats && leftMarginDp >= 68.dp
+    val peerAddress = session.info.peerIp.ifBlank { session.host }
 
     if (showLeftMarginStats) {
         val stats = session.stats
@@ -134,7 +135,7 @@ fun BoxScope.SessionStatsAndNotices(
         }
         val lines = buildList {
             add(DisplaySwitcher.formatDuration(elapsedSeconds))
-            add("UDP LAN")
+            add("IP 直连")
             add("${stats.fps} fps")
             add("${String.format("%.1f", stats.mbps)} Mbps")
             add("RTT ${stats.rttMs}ms")
@@ -177,6 +178,21 @@ fun BoxScope.SessionStatsAndNotices(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .background(HudDark)
+                .border(1.dp, HudBorder, RoundedCornerShape(10.dp))
+                .padding(horizontal = 10.dp, vertical = 5.dp),
+        ) {
+            Text(
+                text = "IP 直连 · ${if (session.reconnecting) "正在重连" else "已连接"} · $peerAddress",
+                color = Color.White,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         if (session.settings.showStats && !showLeftMarginStats) {
             Box(
                 modifier = Modifier

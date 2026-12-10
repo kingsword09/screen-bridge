@@ -430,6 +430,9 @@ public func ls_viewer_open(_ json: UnsafePointer<CChar>, _ cb: LSEventCallback, 
             c.onWindowState = { fs, game in
                 slot.emitEvent(["event": "window_state", "fullscreen": fs, "game": game])
             }
+            c.onReconnecting = {
+                slot.emitEvent(["event": "reconnecting"])
+            }
             c.onReconnected = { newInfo in
                 slot.emitEvent(infoEventPayload("reconnected", newInfo))
             }

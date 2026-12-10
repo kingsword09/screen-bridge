@@ -46,6 +46,15 @@ struct SessionControlsOverlay: View {
                 // Top stats pill (fallback) & zoom reset pill
                 VStack(spacing: 0) {
                     HStack(alignment: .top, spacing: 8) {
+                        Text("IP 直连 · \(viewModel.isReconnecting ? "正在重连" : "已连接") · \(viewModel.peerAddress)")
+                            .font(.system(size: 11.5, weight: .medium).monospacedDigit())
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 5)
+                            .background(Color.black.opacity(0.62), in: Capsule())
+                            .overlay(Capsule().stroke(Color.white.opacity(0.16), lineWidth: 0.5))
+                            .allowsHitTesting(false)
+
                         if viewModel.showStats && !showLeftMarginStats && !viewModel.statsText.isEmpty {
                             Text(viewModel.statsText)
                                 .font(.system(size: 11.5, weight: .medium).monospacedDigit())

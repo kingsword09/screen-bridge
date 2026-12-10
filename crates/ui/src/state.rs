@@ -22,6 +22,55 @@ pub enum Page {
     About,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum DiscoveryState {
+    Searching,
+    CompleteWithHosts,
+    CompleteEmpty,
+}
+
+pub(crate) fn discovery_state(scanning: bool, hosts: usize) -> DiscoveryState {
+    if scanning {
+        DiscoveryState::Searching
+    } else if hosts == 0 {
+        DiscoveryState::CompleteEmpty
+    } else {
+        DiscoveryState::CompleteWithHosts
+    }
+}
+
+pub(crate) fn session_state_label(connected: bool, reconnecting: bool) -> &'static str {
+    if reconnecting {
+        "正在重连"
+    } else if connected {
+        "已连接"
+    } else {
+        "正在连接"
+    }
+}
+
+pub(crate) fn host_state_label(enabled: bool, has_viewer: bool) -> &'static str {
+    if has_viewer {
+        "正在被控制"
+    } else if enabled {
+        "正在等待连接"
+    } else {
+        "未开启"
+    }
+}
+
+pub(crate) fn reachability_label(scanning: bool, discovered: bool) -> &'static str {
+    if discovered {
+        "可达"
+    } else if scanning {
+        "正在检查"
+    } else {
+        "离线或未响应"
+    }
+}
+
+pub(crate) const CONNECTION_PATH_LABEL: &str = "IP 直连";
+
 /// Something that happened off the main thread (or in the tray).
 pub enum Msg {
     Found(Vec<Found>),
@@ -818,5 +867,47 @@ impl AppState {
             None => "（无网络）".into(),
         };
         format!("ScreenBridge {}  地址 {}  密码 {}", self.platform.device_name, addr, self.cfg.host.password)
+    }
+}
+
+#[cfg(test)]
+mod connection_status_tests {
+    use super::{
+        discovery_state, host_state_label, reachability_label, session_state_label, DiscoveryState, CONNECTION_PATH_LABEL,
+    };
+
+    #[test]
+    fn discovery_distinguishes_searching_found_and_empty() {
+        assert_eq!(discovery_state(true, 0), DiscoveryState::Searching);
+        assert_eq!(discovery_state(true, 2), DiscoveryState::Searching);
+        assert_eq!(discovery_state(false, 1), DiscoveryState::CompleteWithHosts);
+        assert_eq!(discovery_state(false, 0), DiscoveryState::CompleteEmpty);
+    }
+
+    #[test]
+    fn session_is_connected_only_after_handshake_signal() {
+        assert_eq!(session_state_label(false, false), "正在连接");
+        assert_eq!(session_state_label(true, false), "已连接");
+        assert_eq!(session_state_label(true, true), "正在重连");
+    }
+
+    #[test]
+    fn host_state_distinguishes_disabled_waiting_and_controlled() {
+        assert_eq!(host_state_label(false, false), "未开启");
+        assert_eq!(host_state_label(true, false), "正在等待连接");
+        assert_eq!(host_state_label(true, true), "正在被控制");
+        assert_eq!(host_state_label(false, true), "正在被控制");
+    }
+
+    #[test]
+    fn supported_path_is_labeled_as_ip_direct() {
+        assert_eq!(CONNECTION_PATH_LABEL, "IP 直连");
+    }
+
+    #[test]
+    fn saved_host_reachability_waits_for_the_current_scan() {
+        assert_eq!(reachability_label(true, false), "正在检查");
+        assert_eq!(reachability_label(false, true), "可达");
+        assert_eq!(reachability_label(false, false), "离线或未响应");
     }
 }

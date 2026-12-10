@@ -39,6 +39,7 @@ final class SessionViewModel: ObservableObject {
     @Published private(set) var statsSnapshot = MobileStatsSnapshot()
     @Published private(set) var elapsedSeconds: Int = 0
     @Published private(set) var isReconnecting = false
+    var peerAddress: String { info.peerIP.isEmpty ? session.params.host : info.peerIP }
     @Published var coveredRightPoints: CGFloat = 0
     @Published var coveredBottomPoints: CGFloat = 0
     @Published private(set) var privacyState: UInt8 = P.privacyOff

@@ -576,6 +576,7 @@ fn privacy_cmd(mode: u8) -> &'static str {
 
 struct MacSession {
     id: u64,
+    ctl: SessionCtl,
     /// Back to this session's own event loop (file connection results and events).
     tx: mpsc::Sender<Value>,
     /// The host's privacy screen (re-applied after an in-place reconnect). The answers' notes and
@@ -625,11 +626,12 @@ fn params_key(p: &screenbridge_core::net::Params) -> (u16, u16, u16, u32, bool, 
 }
 
 impl MacSession {
-    fn new(id: u64, req: SessionRequest, tx: mpsc::Sender<Value>) -> Self {
+    fn new(id: u64, req: SessionRequest, tx: mpsc::Sender<Value>, ctl: SessionCtl) -> Self {
         let fullscreen = req.settings.fullscreen;
         let good = req.clone();
         Self {
             id,
+            ctl,
             tx,
             privacy: Default::default(),
             file_target: None,
@@ -687,6 +689,8 @@ impl MacSession {
             return;
         }
         self.reconnecting = true;
+        self.ctl.reconnecting.store(true, Relaxed);
+        self.ctl.notify();
         self.game_reconnect = for_game;
         if !for_game {
             self.toast("正在应用新设置…");
@@ -707,6 +711,7 @@ impl MacSession {
         reconnected: bool,
         show_switch_toast: bool,
     ) {
+        ctl.reconnecting.store(false, Relaxed);
         let host_name = v["host_name"].as_str().unwrap_or("").to_string();
         let host_os = v["host_os"].as_u64().unwrap_or(proto::OS_MAC as u64) as u8;
         let display_id = v["display_id"].as_u64().unwrap_or(0) as u32;
@@ -835,6 +840,8 @@ impl MacSession {
 
     fn on_reconnect_failed(&mut self, v: &Value, ctl: &SessionCtl, end: &mut SessionEnd) {
         self.reconnecting = false;
+        ctl.reconnecting.store(false, Relaxed);
+        ctl.notify();
         self.again = false;
         self.game_reconnect = false;
         let restored = v["restored"].as_bool().unwrap_or(false);
@@ -1192,7 +1199,7 @@ fn run_session(mut req: SessionRequest, ctl: SessionCtl) -> SessionEnd {
     let ctx = Box::into_raw(Box::new(tx)) as *mut c_void;
     let json = cstr(&params);
     let id = unsafe { ls_viewer_open(json.as_ptr(), viewer_event, ctx) };
-    let mut sess = MacSession::new(id, req, own_tx);
+    let mut sess = MacSession::new(id, req, own_tx, ctl.clone());
     *ctl.status.lock().unwrap() = format!("正在连接 {}…", sess.req.addr);
     let mut last_privacy_rev = ctl.privacy_image_rev.load(Relaxed);
     let mut close_sent = false;
@@ -1206,6 +1213,11 @@ fn run_session(mut req: SessionRequest, ctl: SessionCtl) -> SessionEnd {
         match rx.recv_timeout(Duration::from_millis(100)) {
             Ok(v) if v["event"] == "connected" => {
                 sess.on_connected(&v, &ctl, &mut end, false);
+            }
+            Ok(v) if v["event"] == "reconnecting" => {
+                sess.reconnecting = true;
+                ctl.reconnecting.store(true, Relaxed);
+                ctl.notify();
             }
             Ok(v) if v["event"] == "reconnected" => {
                 sess.on_connected(&v, &ctl, &mut end, true);

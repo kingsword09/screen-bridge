@@ -240,6 +240,7 @@ final class ViewerController: NSObject, NSWindowDelegate, NSMenuDelegate {
     var onCommand: ((UInt32) -> Void)?
     var onEdgePos: ((CGFloat) -> Void)?
     var onWindowState: ((Bool, Bool) -> Void)?
+    var onReconnecting: (() -> Void)?
     var onReconnected: ((ViewerInfo) -> Void)?
     var onReconnectFailed: ((String, Bool, ViewerInfo?) -> Void)?
     var onChromaChanged: ((Bool) -> Void)?
@@ -809,6 +810,7 @@ final class ViewerController: NSObject, NSWindowDelegate, NSMenuDelegate {
         let vp: (width: Int, height: Int)? = (px.width >= 64 && px.height >= 64)
             ? (width: Int(px.width.rounded()), height: Int(px.height.rounded()))
             : nil
+        onReconnecting?()
         view.toastView.show("连接中断，正在重连…（\(reason)）", duration: 6.0)
         reconnectCoordinator.reconnectAuto(
             tries: 3,
