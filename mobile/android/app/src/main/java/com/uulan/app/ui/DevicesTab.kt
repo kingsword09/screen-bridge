@@ -680,7 +680,7 @@ private fun ManualConnectDialog(
 
     WindowDialog(
         title = "手动连接设备",
-        summary = "输入局域网 IP 或 IP:端口（默认 ${SavedHost.DEFAULT_PORT}）",
+        summary = "IP 直连 · 输入目标 IP 或 IP:端口（默认 ${SavedHost.DEFAULT_PORT}）",
         show = true,
         onDismissRequest = onDismiss,
     ) {
