@@ -7,7 +7,7 @@ import PackageDescription
 // (client/, which links it from build.rs).
 let package = Package(
     name: "UulanHost",
-    platforms: [.macOS(.v14), .iOS(.v16)],
+    platforms: [.macOS(.v13), .iOS(.v16)],
     products: [
         .library(name: "UulanAppleCore", targets: ["UulanAppleCore"]),
         .library(name: "UulanMac", type: .static, targets: ["UulanMac"]),

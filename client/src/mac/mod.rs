@@ -10,6 +10,7 @@ use uulan_core::placement::{self, Monitor, Rect, WindowPlace};
 use uulan_core::proto;
 use uulan_core::session::{SessionCtl, SessionEnd, SessionRequest};
 use uulan_core::session_ui::{self, Cmd, Viewer};
+use uulan_core::secure::SecureTcpStream;
 use uulan_ui::{HostBackend, Permission, Platform};
 use serde_json::{json, Value};
 use std::ffi::{c_char, c_void, CStr, CString};
@@ -48,6 +49,7 @@ extern "C" {
     fn ls_viewer_offer_files(id: u64, clip_json: *const c_char);
     fn ls_viewer_withdraw_files(id: u64);
     fn ls_host_paste_files(paths_json: *const c_char);
+    fn uulan_host_secure_into_file_stream(handle: *mut c_void) -> *mut c_void;
 }
 
 /// Takes ownership of a string returned by the Swift side.
@@ -176,13 +178,7 @@ fn host_file_link(token: u32) -> Option<FileLink> {
     HOST_FILES.lock().unwrap().as_ref().filter(|(t, l)| *t == token && !l.is_closed()).map(|(_, l)| l.clone())
 }
 
-fn accept_host_file_conn(fd: i32, token: u32) -> bool {
-    use std::os::fd::FromRawFd;
-    if fd < 0 {
-        return false;
-    }
-    // Swift handed the socket over: it is ours to close from here on.
-    let stream = unsafe { std::net::TcpStream::from_raw_fd(fd) };
+fn accept_host_file_stream(stream: SecureTcpStream, token: u32) -> bool {
     // Test hook: UULAN_HOST_FILES_DIR=path receives there, without showing Finder.
     let test_dir = std::env::var_os("UULAN_HOST_FILES_DIR").map(PathBuf::from);
     let quiet = test_dir.is_some();
@@ -208,7 +204,7 @@ fn accept_host_file_conn(fd: i32, token: u32) -> bool {
         (Some(d), Purpose::Save) => d.clone(),
         _ => files::default_dest(p),
     });
-    match FileLink::accept(stream, dest, ev) {
+    match FileLink::accept_secure(stream, dest, ev) {
         Ok(link) => {
             link.set_shelf(HOST_SHELF.clone());
             link.set_browse(mac_browse());
@@ -235,8 +231,15 @@ fn end_host_file_session(token: u32) {
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn uulan_host_file_accept(fd: i32, token: u32) -> bool {
-    accept_host_file_conn(fd, token)
+pub unsafe extern "C" fn uulan_host_file_accept_secure(fd: i32, token: u32, secure: *mut c_void) -> bool {
+    use std::os::fd::FromRawFd;
+    if fd < 0 || secure.is_null() { return false; }
+    // The original fd is transferred by Swift; the opaque PAKE state holds its duplicated socket.
+    drop(std::net::TcpStream::from_raw_fd(fd));
+    let stream = uulan_host_secure_into_file_stream(secure);
+    if stream.is_null() { return false; }
+    let stream = *Box::from_raw(stream as *mut SecureTcpStream);
+    accept_host_file_stream(stream, token)
 }
 
 #[no_mangle]
@@ -316,8 +319,8 @@ extern "C" fn host_event(_ctx: *mut c_void, json: *const c_char) {
             }
         }
         Some("file_conn") => {
-            if let Some(fd) = v["fd"].as_i64().filter(|&fd| fd >= 0) {
-                accept_host_file_conn(fd as i32, token);
+            if let (Some(fd), Some(secure)) = (v["fd"].as_i64().filter(|&fd| fd >= 0), v["secure"].as_u64()) {
+                unsafe { uulan_host_file_accept_secure(fd as i32, token, secure as usize as *mut c_void) };
             }
         }
         Some("file_pull") => {
@@ -962,10 +965,10 @@ impl MacSession {
         if std::mem::replace(&mut self.files_connecting, true) {
             return;
         }
-        self.connect_file_link(addr, token);
+        self.connect_file_link(addr, token, self.req.password.clone());
     }
 
-    fn connect_file_link(&mut self, addr: SocketAddr, token: u32) {
+    fn connect_file_link(&mut self, addr: SocketAddr, token: u32, password: String) {
         let (tx, slot, gen) = (self.tx.clone(), self.files_slot.clone(), self.conn_gen);
         let queue = self.file_events.clone();
         let _ = std::thread::Builder::new().name("files-connect".into()).spawn(move || {
@@ -974,7 +977,7 @@ impl MacSession {
                 queue.lock().unwrap().push_back(e);
                 let _ = etx.lock().unwrap().send(json!({ "event": "file_events" }));
             });
-            let r = FileLink::connect(addr, token, Arc::new(files::default_dest), ev).map_err(|e| format!("{e:#}"));
+            let r = FileLink::connect_secure(addr, token, password.as_bytes(), Arc::new(files::default_dest), ev).map_err(|e| format!("{e:#}"));
             *slot.lock().unwrap() = Some((gen, r));
             let _ = tx.send(json!({ "event": "files_link" }));
         });
@@ -995,7 +998,7 @@ impl MacSession {
         if std::mem::replace(&mut self.files_connecting, true) {
             return;
         }
-        self.connect_file_link(addr, token);
+        self.connect_file_link(addr, token, self.req.password.clone());
     }
 
     fn on_files_link(&mut self) {

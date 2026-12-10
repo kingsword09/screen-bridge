@@ -11,7 +11,7 @@ struct AboutView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("ScreenBridge 移动端控制端")
                         .font(.title3.weight(.semibold))
-                    Text("低延迟局域网直连远程桌面，使用 VideoToolbox 硬件解码。当前未加密，仅在可信局域网使用，不要暴露到公网。")
+                    Text("低延迟局域网直连远程桌面，使用 VideoToolbox 硬件解码。控制与媒体使用 v3 会话加密。")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -61,8 +61,8 @@ struct AboutView: View {
             }
 
             Section("安全状态") {
-                Text("当前协议未加密，仅适合可信局域网。不要将 TCP/UDP 端口映射到公网。")
-                    .foregroundStyle(.red)
+                Text("两端都需更新到支持 v3 的版本；局域网发现仍会广播设备名并显示对端 IP。")
+                    .foregroundStyle(.secondary)
             }
 
             Section("网络端口说明") {

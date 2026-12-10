@@ -137,7 +137,7 @@ fn receive(client: &Client, o: &HeadlessOptions, ctl: Option<&SessionCtl>) -> Re
                     Some(m) => eprintln!("files: {m}"),
                     None => eprintln!("files: {e:?}"),
                 });
-                match crate::files::FileLink::connect(client.info.addr, client.info.token, std::sync::Arc::new(move |p| match p {
+                match crate::files::FileLink::connect_secure(client.info.addr, client.info.token, client.password.as_slice(), std::sync::Arc::new(move |p| match p {
                     crate::files::Purpose::Save => dest.clone(),
                     p => crate::files::default_dest(p),
                 }), ev) {

@@ -10,6 +10,7 @@
 #include <stdint.h>
 
 typedef struct UulanNet UulanNet;
+typedef struct UulanSecureHostConn UulanSecureHostConn;
 
 enum {
     UULAN_EV_CURSOR_SHAPE = 1,  // a=id b=hot_x c=hot_y d=w e=h, data = straight-alpha BGRA
@@ -113,10 +114,22 @@ bool uulan_files_download(uint64_t viewer, const char *paths_json);
 /// (*len bytes; free with uulan_free_bytes).
 uint8_t *uulan_host_offer_files(const char *paths_json, size_t *len);
 void uulan_free_bytes(uint8_t *p, size_t len);
+
+/// Host-side PAKE and protected transport helpers used by the Swift macOS server.
+UulanSecureHostConn *uulan_host_secure_begin(int32_t fd, const char *password, uint8_t *purpose, char **err);
+bool uulan_host_secure_read(UulanSecureHostConn *handle, uint8_t *kind, uint8_t **data, size_t *len);
+bool uulan_host_secure_write(UulanSecureHostConn *handle, uint8_t kind, const uint8_t *data, size_t len);
+bool uulan_host_secure_read_legacy(UulanSecureHostConn *handle, uint8_t *kind, uint8_t **data, size_t *len);
+bool uulan_host_secure_udp_open(UulanSecureHostConn *handle, const uint8_t *packet, size_t packet_len,
+                                uint8_t **data, size_t *len);
+bool uulan_host_secure_udp_seal(UulanSecureHostConn *handle, const uint8_t *packet, size_t packet_len,
+                                uint8_t **data, size_t *len);
+void uulan_host_secure_free(UulanSecureHostConn *handle);
+void *uulan_host_secure_into_file_stream(UulanSecureHostConn *handle);
 /// Clears the host's ClipShelf.
 void uulan_host_clear_files(void);
-/// Host: accepts an incoming file connection socket for `token` (takes ownership of `fd`).
-bool uulan_host_file_accept(int32_t fd, uint32_t token);
+/// Host: accepts an incoming, PAKE-authenticated file connection (takes ownership of fd and secure handle).
+bool uulan_host_file_accept_secure(int32_t fd, uint32_t token, UulanSecureHostConn *secure);
 /// Host: ends the file connection for `token` and clears the host's ClipShelf.
 void uulan_host_session_end(uint32_t token);
 /// Host, off the main thread: lists the files in viewer's `clip` over host's file connection.

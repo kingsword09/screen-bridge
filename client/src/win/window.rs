@@ -679,7 +679,7 @@ impl Ui {
 
     fn install(&self, client: Client, gen: u32) {
         // Frames go through the channel to the decoder thread (decoding must not run on udp-rx).
-        let Client { info, input, stats, audio, frames, frame_sink: _, events, closer } = client;
+        let Client { info, password: _, input, stats, audio, frames, frame_sink: _, events, closer } = client;
         {
             let shared = self.shared.clone();
             let hwnd = self.hwnd.0 as isize;
@@ -997,6 +997,7 @@ impl Ui {
         let Some((gen, addr, token)) = self.conn.borrow().as_ref().map(|c| (c.gen, c.info.addr, c.info.token)) else {
             return self.set_notice("未连接，无法传输文件");
         };
+        let password = self.req.borrow().password.clone();
         if let Some((g, link)) = self.files.borrow().as_ref() {
             if *g == gen && !link.is_closed() {
                 return self.run_file_job(link, job);
@@ -1017,7 +1018,7 @@ impl Ui {
                 crate::files::Purpose::Save => shell::downloads(None),
                 p => crate::files::default_dest(p),
             });
-            let r = FileLink::connect(addr, token, dest, ev).map_err(|e| format!("{e:#}"));
+            let r = FileLink::connect_secure(addr, token, password.as_bytes(), dest, ev).map_err(|e| format!("{e:#}"));
             *shared.files_link.lock().unwrap() = Some((gen, r));
             post(hwnd, WM_APP_FILES, 0);
         });

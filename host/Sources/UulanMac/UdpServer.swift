@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import CUulan
 import UulanAppleCore
 
 /// UDP side: video/audio out, mouse/NACK/ping/telemetry in.
@@ -14,6 +15,7 @@ final class UdpServer {
     private var clientAddr: sockaddr_in?
     private var token: UInt32 = 0
     private var allowedIP: UInt32 = 0
+    private var secureHandle: OpaquePointer?
     private var telemetryEnabled = false
     private var lastMouseSeq: UInt32 = 0
     /// When the current session's client last sent anything (pings come every 50-200 ms).
@@ -150,10 +152,11 @@ final class UdpServer {
         sendThread.start()
     }
 
-    func beginSession(token: UInt32, peerIP: UInt32, telemetryEnabled: Bool) {
+    func beginSession(token: UInt32, peerIP: UInt32, telemetryEnabled: Bool, secure: OpaquePointer) {
         lock.lock()
         self.token = token
         allowedIP = peerIP
+        secureHandle = secure
         self.telemetryEnabled = telemetryEnabled
         clientAddr = nil
         lastMouseSeq = 0
@@ -188,6 +191,7 @@ final class UdpServer {
             self.token = 0
             clientAddr = nil
             telemetryEnabled = false
+            secureHandle = nil
         }
         lock.unlock()
         if ended {
@@ -225,14 +229,25 @@ final class UdpServer {
 
     private func handle(_ buf: [UInt8], count: Int, from: sockaddr_in, recvUs: UInt64) {
         var r = Reader(Array(buf[0..<count]))
-        guard r.u16() == P.magic, let type = r.u8(), r.u8() != nil, let tok = r.u32() else { return }
+        guard r.u16() == P.magic, r.u8() != nil, r.u8() != nil, let tok = r.u32() else { return }
         lock.lock()
         let cur = token
         let telem = telemetryEnabled
         let ours = cur != 0 && tok == cur && from.sin_addr.s_addr == allowedIP
-        if ours { lastClientUs = recvUs }
+        guard ours, let secureHandle else { lock.unlock(); return }
+        var plainPtr: UnsafeMutablePointer<UInt8>?
+        var plainLen = 0
+        let opened = buf.withUnsafeBufferPointer { packet in
+            uulan_host_secure_udp_open(secureHandle, packet.baseAddress, count, &plainPtr, &plainLen)
+        }
+        guard opened, let plainPtr else { lock.unlock(); return }
+        let plain = Array(UnsafeBufferPointer(start: plainPtr, count: plainLen))
+        uulan_free_bytes(plainPtr, plainLen)
+        lastClientUs = recvUs
         lock.unlock()
-        guard ours else { return }
+
+        r = Reader(plain)
+        guard r.u16() == P.magic, let type = r.u8(), r.u8() != nil, let authenticatedToken = r.u32(), authenticatedToken == cur else { return }
 
         switch type {
         case P.udpHello:
@@ -658,8 +673,9 @@ final class UdpServer {
 
     /// Single non-blocking send used on `recvLoop` (Pong replies) — never sleeps or stalls recvLoop.
     private func sendOnceNonBlocking(_ pkt: [UInt8], to addr: sockaddr_in) {
+        guard let encrypted = seal(pkt) else { return }
         var a = addr
-        let r = pkt.withUnsafeBytes { bp in
+        let r = encrypted.withUnsafeBytes { bp in
             withUnsafePointer(to: &a) { ap in
                 ap.withMemoryRebound(to: sockaddr.self, capacity: 1) {
                     sendto(fd, bp.baseAddress, bp.count, MSG_DONTWAIT, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
@@ -675,13 +691,14 @@ final class UdpServer {
 
     /// Tightly capped send retry (max 3 short yields = <= 150 us) to avoid sendQueue stalls.
     private func sendRawBuffer(_ pkt: [UInt8], length: Int, to addr: sockaddr_in) {
+        guard let encrypted = seal(pkt, length: length) else { return }
         var a = addr
         var tries = 0
         while true {
-            let r = pkt.withUnsafeBytes { bp in
+            let r = encrypted.withUnsafeBytes { bp in
                 withUnsafePointer(to: &a) { ap in
                     ap.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                        sendto(fd, bp.baseAddress, length, 0, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+                    sendto(fd, bp.baseAddress, bp.count, 0, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
                     }
                 }
             }
@@ -696,6 +713,21 @@ final class UdpServer {
             statsLock.unlock()
             return
         }
+    }
+
+    private func seal(_ packet: [UInt8], length: Int? = nil) -> [UInt8]? {
+        let packetLength = length ?? packet.count
+        guard packetLength >= P.udpHeader, packetLength <= packet.count else { return nil }
+        lock.lock(); defer { lock.unlock() }
+        guard let secureHandle else { return nil }
+        var out: UnsafeMutablePointer<UInt8>?
+        var outLen = 0
+        let ok = packet.withUnsafeBufferPointer {
+            uulan_host_secure_udp_seal(secureHandle, $0.baseAddress, packetLength, &out, &outLen)
+        }
+        guard ok, let out else { return nil }
+        defer { uulan_free_bytes(out, outLen) }
+        return Array(UnsafeBufferPointer(start: out, count: outLen))
     }
 }
 

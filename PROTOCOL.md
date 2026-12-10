@@ -1,24 +1,32 @@
-# ScreenBridge 协议 v2
+# ScreenBridge 协议 v3
 
 局域网专用，不做打洞。所有整数都是**小端**。字符串 `str8` = `u8 长度 + UTF-8 字节`。
 
 - 被控端（macOS）监听 TCP `PORT`（默认 47800）、UDP `PORT+1`（媒体）和 UDP `PORT+2`（设备发现）。
 - TCP 走控制和"必须可靠"的数据（按键、鼠标按键、滚轮、光标形状、剪贴板）。
 - UDP 走视频、音频、鼠标移动、NACK、时钟同步。
-- v2 和 v1 不兼容：版本不一致时 HelloAck 返回 status=2。
+- v3 与 v2 明文协议不兼容；无法完成 PAKE 的旧版对端会被关闭，不尝试明文回退。
 
-## TCP 帧
+## 会话认证与加密
 
-```
-u32 len   // 后面 type + payload 的字节数（≤ 1 MiB）
-u8  type
-...payload
-```
+控制连接和每条独立文件连接都先执行 RFC 9382 SPAKE2-P256。清晰可见的 PAKE 消息仍使用 `u32 len + u8 type + payload` 外层：控制端发送 `0x70 PAKE_INIT`（用途字节 + 65 字节临时公钥），被控端返回 `0x71 PAKE_REPLY`（用途字节 + 临时公钥 + 32 字节确认 MAC），控制端用 `0x72 PAKE_FINISH` 返回自己的 32 字节确认 MAC。用途 `0` 表示控制连接，`1` 表示文件连接。双方确认成功后，被控端发送加密的 `0x73 SECURE_READY`；它之后才接受会话消息。错误密码、损坏握手、错误用途或旧客户端都会断开。
+
+PAKE 后由 HKDF-SHA256 派生每方向、每用途独立的 TCP/UDP 密钥。TCP 安全记录为 `u32 len + u64 sequence + ciphertext`，密文包含原消息 type 与 payload，使用 XChaCha20-Poly1305；接收方要求严格递增的序列号。独立文件通道在加密记录内承载现有字节流帧。
+
+UDP 安全包为 `8 字节路由头 + u64 sequence + ciphertext`。路由头和序列号保持可见但都由认证标签保护；负载使用 XChaCha20-Poly1305。每个方向使用独立密钥和 4096 包重放窗口，允许窗口内乱序并拒绝重复、过期或篡改包。
+
+自动生成的主机密码为操作系统 CSPRNG 产生的 16 字节随机值，以 32 位小写十六进制显示。被控端按来源对连续认证失败施加有界退避，最长 8 秒。发现广播没有加密，仍暴露设备名；控制端也会看到被控端 IP。
+
+## 控制 TCP 与文件 TCP
+
+上层消息表里的 type/payload 在 v3 中都位于加密记录内。旧式帧格式仍用于文件字节流的内部 framing，但它也被 type=0 的安全记录完全包裹；网络上不会出现明文 FILE_HELLO 或文件数据。
+
+## 逻辑消息
 
 | type | 方向 | 内容 |
 |---|---|---|
-| 0x01 Hello | C→H | u16 version(=2), u16 width, u16 height（0×0 = 原生分辨率）, u16 fps, u32 bitrate_kbps, u8 codec(0=H264,1=HEVC), u8 flags, u32 display_id（0 = 主显示器）, u16 pw_len, pw(utf8)，可选尾部：u16 viewport_w, u16 viewport_h（原地重连时窗口画面区的物理像素，被控端直接按这个大小开流；0×0 = 没有；旧端忽略），再可选 u16 screen_w, u16 screen_h, u16 screen_scale（控制端显示会话那块屏的物理像素和缩放百分比，100 = 1 倍；被控端自己没有可用显示器时按它建一块虚拟屏（Mac；Windows 要装系统服务）；旧端忽略） |
-| 0x02 HelloAck | H→C | u8 status(0 ok,1 密码错,2 版本不符,3 无法开始采集（或「允许被控」关着、Hello 格式不对）,4 Windows 被控端正在锁屏 / 登录界面 / UAC 授权窗口，且没装系统服务所以采集不到)；status≠0 时后面可跟 UTF-8 原因（写给控制端用户看的整句话，控制端原样显示；旧被控端不带，旧控制端忽略）。成功时接着：u32 token, u16 udp_port, u16 width, u16 height, u16 fps, u32 bitrate_kbps, u8 codec, u8 granted_flags, u32 display_id, 显示器列表, str8 host_name |
+| 0x01 Hello | C→H | 加密的 `u16 version(=3), u16 width, u16 height（0×0 = 原生分辨率）, u16 fps, u32 bitrate_kbps, u8 codec(0=H264,1=HEVC), u8 flags, u32 display_id（0 = 主显示器）, u16 pw_len(必须为 0)`，可选尾部：u16 viewport_w, u16 viewport_h（原地重连时窗口画面区的物理像素，被控端直接按这个大小开流；0×0 = 没有），再可选 u16 screen_w, u16 screen_h, u16 screen_scale（控制端显示会话那块屏的物理像素和缩放百分比，100 = 1 倍；被控端自己没有可用显示器时按它建一块虚拟屏） |
+| 0x02 HelloAck | H→C | u8 status(0 ok,1 保留,2 版本不符,3 无法开始采集（或「允许被控」关着、Hello 格式不对）,4 Windows 被控端正在锁屏 / 登录界面 / UAC 授权窗口，且没装系统服务所以采集不到)；status≠0 时后面可跟 UTF-8 原因。成功时接着：u32 token, u16 udp_port, u16 width, u16 height, u16 fps, u32 bitrate_kbps, u8 codec, u8 granted_flags, u32 display_id, 显示器列表, str8 host_name |
 | 0x03 Key | C→H | u16 scancode（PC Set-1，扩展键高字节 0xE0，如 0xE04B=←）, u8 flags(bit0=按下, bit1=自动重复) |
 | 0x04 MouseButton | C→H | u8 button(0左 1右 2中 3X1 4X2), u8 flags(bit0=按下, bit1=在当前位置按，忽略 x/y——游戏模式), u16 x, u16 y（0..65535 归一化） |
 | 0x05 Scroll | C→H | i16 dx, i16 dy（单位 1/120 格，dy>0 向上） |
@@ -41,11 +49,11 @@ Hello flags / granted_flags：bit0 光标画进视频（被控端授予时把鼠
 
 显示器列表：`u8 count`，每项 `u32 id, u16 width, u16 height（像素）, u8 is_main, str8 name`。
 
-被控端同一时间只服务一个控制端：新连接通过密码校验后，旧会话收到 Bye(1) 并被关闭；密码错误的连接不影响当前会话。
+被控端同一时间只服务一个控制端：新连接通过 PAKE 确认后，旧会话收到 Bye(1) 并被关闭；认证失败的连接不影响当前会话。
 
 ## 文件连接（TCP PORT，第二条连接）
 
-文件互传不走控制连接（大文件会堵住按键和鼠标），控制端按需再连一次同一个 TCP 端口，第一条消息是 `FILE_HELLO` 而不是 Hello。帧格式同上。
+文件互传不走控制连接（大文件会堵住按键和鼠标），控制端按需再连一次同一个 TCP 端口；这条连接独立执行用途为 `1` 的 PAKE，再在加密字节流中发送 `FILE_HELLO`。文件连接使用独立会话密钥和序列号。
 
 | type | 方向 | 内容 |
 |---|---|---|

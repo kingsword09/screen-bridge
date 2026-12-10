@@ -1,5 +1,5 @@
 //! Windows host: shares this PC's screen with a uulan viewer (Windows or Mac), speaking the
-//! same protocol v2 as the Mac host (see PROTOCOL.md).
+//! same protocol v3 as the Mac host (see PROTOCOL.md).
 //!
 //! Desktop Duplication -> D3D11 video processor (NV12) -> hardware MFT encoder -> paced UDP,
 //! with SendInput for keyboard/mouse, WASAPI loopback for sound and clipboard sync.
@@ -25,6 +25,7 @@ mod udp;
 pub mod vdisplay;
 
 use crate::proto::*;
+use uulan_core::secure::AuthThrottle;
 use anyhow::{Context, Result};
 use session::Session;
 use std::io::Write;
@@ -101,6 +102,7 @@ pub struct Server {
     /// What a refused viewer is told (reason.rs).
     off_reason: Mutex<&'static str>,
     current: Mutex<Option<Arc<Session>>>,
+    auth_throttle: AuthThrottle,
     on_status: Mutex<Option<Box<dyn Fn(Option<String>) + Send>>>,
 }
 
@@ -135,10 +137,6 @@ impl Server {
         if let Some(f) = self.on_status.lock().unwrap().as_ref() {
             f(s);
         }
-    }
-
-    pub fn password_matches(&self, pw: &[u8]) -> bool {
-        session::constant_time_eq(pw, self.password.lock().unwrap().as_bytes())
     }
 
     /// Takes effect for the next connection.
@@ -386,6 +384,7 @@ pub fn start(opts: HostOptions) -> Result<Arc<Server>> {
         enabled: enabled.clone(),
         off_reason: Mutex::new(reason::HOST_OFF),
         current: Mutex::new(None),
+        auth_throttle: AuthThrottle::default(),
         on_status: Mutex::new(None),
         opts,
     });
@@ -400,9 +399,10 @@ pub fn start(opts: HostOptions) -> Result<Arc<Server>> {
             if !s.enabled.load(Relaxed) {
                 // The viewer is told why instead of seeing the connection close.
                 let why = *s.off_reason.lock().unwrap();
+                let server = s.clone();
                 let _ = std::thread::Builder::new()
                     .name("host-refuse".into())
-                    .spawn(move || session::refuse_off(stream, why));
+                    .spawn(move || session::refuse_off(stream, server, why));
                 continue;
             }
             let s = s.clone();

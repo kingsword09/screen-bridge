@@ -716,7 +716,16 @@ impl AppState {
     fn host_start(&mut self, cx: &mut Context<Self>) {
         let Some(h) = self.host() else { return };
         if self.cfg.host.password.is_empty() {
-            self.cfg.host.password = new_password();
+            match new_password() {
+                Ok(password) => self.cfg.host.password = password,
+                Err(error) => {
+                    self.host_on = false;
+                    self.host_error = Some(error.into());
+                    self.set_message(true, error);
+                    cx.notify();
+                    return;
+                }
+            }
         }
         let tx = self.tx.clone();
         match h.start(
@@ -765,7 +774,14 @@ impl AppState {
     }
 
     pub fn host_new_password(&mut self, cx: &mut Context<Self>) {
-        self.host_set_password(&new_password(), cx);
+        match new_password() {
+            Ok(password) => self.host_set_password(&password, cx),
+            Err(error) => {
+                self.host_error = Some(error.into());
+                self.set_message(true, error);
+                cx.notify();
+            }
+        }
     }
 
     /// A password the person chose (checked with `config::check_password`). The Windows system

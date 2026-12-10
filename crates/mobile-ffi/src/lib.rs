@@ -19,18 +19,46 @@ mod jni_android;
 
 use serde_json::{json, Value};
 use std::ffi::{c_char, c_void, CStr, CString};
-use std::net::ToSocketAddrs;
+use std::collections::VecDeque;
+use std::net::{TcpStream, ToSocketAddrs};
 use std::path::PathBuf;
 use std::sync::atomic::Ordering::Relaxed;
 use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
+use zeroize::Zeroizing;
 use uulan_core::config::{self, Config, Settings};
 use uulan_core::discovery;
 use uulan_core::files::{self, ClipFiles, ClipShelf, Dir, EventFn, FileEvent, FileLink, Transfers};
 use uulan_core::net::{self, AudioQueue, Closer, Event, Frame, FrameSinkSlot, InputSender, Params, SessionInfo, Stats};
 use uulan_core::proto::DEFAULT_PORT;
 use uulan_core::session_ui;
+use uulan_core::secure::{self, AuthThrottle, PakePurpose, SecureTcpStream, TcpOpener, TcpSealer, UdpOpener, UdpSealer};
+
+#[cfg(unix)]
+pub struct SecureHostConn {
+    reader: Mutex<Option<TcpStream>>,
+    writer: Mutex<Option<TcpStream>>,
+    tcp_opener: Mutex<Option<TcpOpener>>,
+    tcp_sealer: Mutex<Option<TcpSealer>>,
+    udp_opener: Mutex<Option<UdpOpener>>,
+    udp_sealer: Mutex<Option<UdpSealer>>,
+    purpose: PakePurpose,
+    byte_buffer: Mutex<VecDeque<u8>>,
+}
+
+#[cfg(unix)]
+static HOST_AUTH_THROTTLE: std::sync::OnceLock<AuthThrottle> = std::sync::OnceLock::new();
+
+#[cfg(unix)]
+fn output_bytes(bytes: Vec<u8>, out: *mut *mut u8, len: *mut usize) {
+    if out.is_null() || len.is_null() { return; }
+    let boxed = bytes.into_boxed_slice();
+    unsafe {
+        *len = boxed.len();
+        *out = Box::into_raw(boxed) as *mut u8;
+    }
+}
 
 pub(crate) const EV_CURSOR_SHAPE: u32 = 1;
 pub(crate) const EV_CURSOR_SET: u32 = 2;
@@ -81,6 +109,7 @@ struct Window {
 
 pub struct NetSession {
     pub(crate) info: SessionInfo,
+    password: Zeroizing<Vec<u8>>,
     pub(crate) tcp_fd: i32,
     pub(crate) input: Arc<InputSender>,
     pub(crate) stats: Arc<Stats>,
@@ -154,8 +183,211 @@ pub unsafe extern "C" fn uulan_free_string(p: *mut c_char) {
 
 #[no_mangle]
 pub unsafe extern "C" fn uulan_free_bytes(p: *mut u8, len: usize) {
-    if !p.is_null() && len > 0 {
-        drop(Vec::from_raw_parts(p, len, len));
+    if !p.is_null() {
+        drop(Box::from_raw(std::ptr::slice_from_raw_parts_mut(p, len)));
+    }
+}
+
+/// Completes the shared PAKE handshake on a duplicated accepted TCP descriptor. `purpose` is
+/// returned as 0 for the control channel and 1 for the independent file channel.
+#[cfg(unix)]
+#[no_mangle]
+pub unsafe extern "C" fn uulan_host_secure_begin(
+    fd: i32,
+    password: *const c_char,
+    purpose: *mut u8,
+    err: *mut *mut c_char,
+) -> *mut SecureHostConn {
+    use std::os::fd::FromRawFd;
+    let duplicate = libc::dup(fd);
+    if duplicate < 0 {
+        if !err.is_null() { *err = c_string("无法复制会话 socket"); }
+        return std::ptr::null_mut();
+    }
+    let mut stream = TcpStream::from_raw_fd(duplicate);
+    let _ = stream.set_nodelay(true);
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(10)));
+    let peer = stream.peer_addr().ok().map(|a| a.ip());
+    if let Some(ip) = peer {
+        let throttle = HOST_AUTH_THROTTLE.get_or_init(AuthThrottle::default);
+        let delay = throttle.before_attempt(ip);
+        if !delay.is_zero() { std::thread::sleep(delay); }
+    }
+    let result = (|| -> anyhow::Result<_> {
+        let (kind, init) = secure::read_handshake_message(&mut stream)?;
+        if kind != secure::MSG_PAKE_INIT {
+            anyhow::bail!("secure PAKE init is missing");
+        }
+        let (tcp_opener, tcp_sealer, udp_opener, udp_sealer, purpose) =
+            secure::host_handshake(&mut stream, str_arg(password).as_bytes(), &init)?;
+        Ok((tcp_opener, tcp_sealer, udp_opener, udp_sealer, purpose))
+    })();
+    let (tcp_opener, tcp_sealer, udp_opener, udp_sealer, channel) = match result {
+        Ok(state) => {
+            if let Some(ip) = peer { HOST_AUTH_THROTTLE.get().unwrap().succeeded(ip); }
+            state
+        }
+        Err(error) => {
+            if let Some(ip) = peer { HOST_AUTH_THROTTLE.get_or_init(AuthThrottle::default).failed(ip); }
+            if !err.is_null() { *err = c_string(&format!("安全认证失败：{error}")); }
+            return std::ptr::null_mut();
+        }
+    };
+    let _ = stream.set_read_timeout(None);
+    let Ok(writer) = stream.try_clone() else {
+        if !err.is_null() { *err = c_string("无法复制会话 socket"); }
+        return std::ptr::null_mut();
+    };
+    if !purpose.is_null() { *purpose = channel as u8; }
+    Box::into_raw(Box::new(SecureHostConn {
+        reader: Mutex::new(Some(stream)),
+        writer: Mutex::new(Some(writer)),
+        tcp_opener: Mutex::new(Some(tcp_opener)),
+        tcp_sealer: Mutex::new(Some(tcp_sealer)),
+        udp_opener: Mutex::new(Some(udp_opener)),
+        udp_sealer: Mutex::new(Some(udp_sealer)),
+        purpose: channel,
+        byte_buffer: Mutex::new(VecDeque::new()),
+    }))
+}
+
+#[cfg(unix)]
+#[no_mangle]
+pub unsafe extern "C" fn uulan_host_secure_read(
+    handle: *mut SecureHostConn,
+    kind: *mut u8,
+    out: *mut *mut u8,
+    len: *mut usize,
+) -> bool {
+    if handle.is_null() || kind.is_null() || out.is_null() || len.is_null() { return false; }
+    let handle = &*handle;
+    let Ok(mut reader) = handle.reader.lock() else { return false };
+    let Ok(mut opener) = handle.tcp_opener.lock() else { return false };
+    let (Some(reader), Some(opener)) = (reader.as_mut(), opener.as_mut()) else { return false };
+    match opener.read_message(reader) {
+        Ok((ty, payload)) => {
+            *kind = ty;
+            output_bytes(payload, out, len);
+            true
+        }
+        Err(_) => false,
+    }
+}
+
+#[cfg(unix)]
+#[no_mangle]
+pub unsafe extern "C" fn uulan_host_secure_write(
+    handle: *mut SecureHostConn,
+    kind: u8,
+    data: *const u8,
+    len: usize,
+) -> bool {
+    if handle.is_null() || (data.is_null() && len != 0) { return false; }
+    let payload = if len == 0 { &[] } else { std::slice::from_raw_parts(data, len) };
+    let handle = &*handle;
+    let Ok(mut writer) = handle.writer.lock() else { return false };
+    let Ok(mut sealer) = handle.tcp_sealer.lock() else { return false };
+    let (Some(writer), Some(sealer)) = (writer.as_mut(), sealer.as_mut()) else { return false };
+    sealer.write_message(writer, kind, payload).is_ok()
+}
+
+/// Reads a byte-stream framed FILE_HELLO whose classic framing is carried inside type-0 secure
+/// records. This adapter keeps the existing file protocol byte-oriented after PAKE.
+#[cfg(unix)]
+#[no_mangle]
+pub unsafe extern "C" fn uulan_host_secure_read_legacy(
+    handle: *mut SecureHostConn,
+    kind: *mut u8,
+    out: *mut *mut u8,
+    len: *mut usize,
+) -> bool {
+    if handle.is_null() || kind.is_null() || out.is_null() || len.is_null() { return false; }
+    let handle = &*handle;
+    let mut bytes = match handle.byte_buffer.lock() { Ok(b) => b, Err(_) => return false };
+    let mut reader = match handle.reader.lock() { Ok(r) => r, Err(_) => return false };
+    let mut opener = match handle.tcp_opener.lock() { Ok(o) => o, Err(_) => return false };
+    let (Some(reader), Some(opener)) = (reader.as_mut(), opener.as_mut()) else { return false };
+    while bytes.len() < 4 {
+        let Ok((record_type, payload)) = opener.read_message(reader) else { return false };
+        if record_type != 0 { return false; }
+        bytes.extend(payload);
+    }
+    let declared = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) as usize;
+    if !(1..=1 << 20).contains(&declared) { return false; }
+    while bytes.len() < 4 + declared {
+        let Ok((record_type, payload)) = opener.read_message(reader) else { return false };
+        if record_type != 0 { return false; }
+        bytes.extend(payload);
+    }
+    bytes.drain(..4);
+    *kind = bytes.pop_front().unwrap();
+    let payload: Vec<u8> = bytes.drain(..declared - 1).collect();
+    output_bytes(payload, out, len);
+    true
+}
+
+#[cfg(unix)]
+#[no_mangle]
+pub unsafe extern "C" fn uulan_host_secure_udp_open(
+    handle: *mut SecureHostConn,
+    packet: *const u8,
+    packet_len: usize,
+    out: *mut *mut u8,
+    out_len: *mut usize,
+) -> bool {
+    if handle.is_null() || packet.is_null() || packet_len < 8 || out.is_null() || out_len.is_null() { return false; }
+    let packet = std::slice::from_raw_parts(packet, packet_len);
+    let mut opener = match (&*handle).udp_opener.lock() { Ok(o) => o, Err(_) => return false };
+    let Some(opener) = opener.as_mut() else { return false };
+    let Ok((header, body)) = opener.open(packet) else { return false };
+    let mut plain = Vec::with_capacity(header.len() + body.len());
+    plain.extend_from_slice(&header);
+    plain.extend_from_slice(&body);
+    output_bytes(plain, out, out_len);
+    true
+}
+
+#[cfg(unix)]
+#[no_mangle]
+pub unsafe extern "C" fn uulan_host_secure_udp_seal(
+    handle: *mut SecureHostConn,
+    packet: *const u8,
+    packet_len: usize,
+    out: *mut *mut u8,
+    out_len: *mut usize,
+) -> bool {
+    if handle.is_null() || packet.is_null() || packet_len < 8 || out.is_null() || out_len.is_null() { return false; }
+    let packet = std::slice::from_raw_parts(packet, packet_len);
+    let mut sealer = match (&*handle).udp_sealer.lock() { Ok(s) => s, Err(_) => return false };
+    let Some(sealer) = sealer.as_mut() else { return false };
+    let Ok(encrypted) = sealer.seal(&packet[..8], &packet[8..]) else { return false };
+    output_bytes(encrypted, out, out_len);
+    true
+}
+
+#[cfg(unix)]
+#[no_mangle]
+pub unsafe extern "C" fn uulan_host_secure_free(handle: *mut SecureHostConn) {
+    if !handle.is_null() { drop(Box::from_raw(handle)); }
+}
+
+/// Consumes a file-purpose handshake context and returns its authenticated byte-stream adapter.
+/// The caller takes ownership of the returned opaque pointer as `uulan_core::secure::SecureTcpStream`.
+#[cfg(unix)]
+#[no_mangle]
+pub unsafe extern "C" fn uulan_host_secure_into_file_stream(handle: *mut SecureHostConn) -> *mut c_void {
+    if handle.is_null() { return std::ptr::null_mut(); }
+    let SecureHostConn { reader, writer: _, tcp_opener, tcp_sealer, udp_opener: _, udp_sealer: _, purpose, byte_buffer } =
+        *Box::from_raw(handle);
+    if purpose != PakePurpose::File || !byte_buffer.lock().map(|b| b.is_empty()).unwrap_or(false) {
+        return std::ptr::null_mut();
+    }
+    let stream = reader.into_inner().ok().and_then(|mut r| r.take());
+    let opener = tcp_opener.into_inner().ok().and_then(|mut o| o.take());
+    let sealer = tcp_sealer.into_inner().ok().and_then(|mut s| s.take());
+    match (stream, sealer, opener) {
+        (Some(stream), Some(sealer), Some(opener)) => Box::into_raw(Box::new(SecureTcpStream::new(stream, sealer, opener))) as *mut c_void,
+        _ => std::ptr::null_mut(),
     }
 }
 
@@ -372,6 +604,7 @@ pub(crate) fn net_connect_impl(params_json: &str) -> Result<Box<NetSession>, Str
     let tcp_fd = -1;
     Ok(Box::new(NetSession {
         info: c.info,
+        password: c.password,
         tcp_fd,
         input: c.input,
         stats: c.stats,
@@ -875,6 +1108,7 @@ pub fn clip_from_json(v: &Value) -> Option<ClipFiles> {
 /// The viewers' file connections (viewer id -> link) and ClipShelves, for the pasteboard and
 /// the remote file browser to list and fetch with.
 static VIEWER_LINKS: Mutex<Vec<(u64, FileLink)>> = Mutex::new(Vec::new());
+static VIEWER_PASSWORDS: Mutex<Vec<(u64, Zeroizing<Vec<u8>>)>> = Mutex::new(Vec::new());
 static VIEWER_SHELVES: Mutex<Vec<(u64, Arc<ClipShelf>)>> = Mutex::new(Vec::new());
 static VIEWER_TRANSFERS: Mutex<Vec<(u64, Arc<Mutex<Transfers>>)>> = Mutex::new(Vec::new());
 static VIEWER_EVENT_SINKS: Mutex<Vec<(u64, Weak<Mutex<Option<mpsc::Sender<CombinedEvent>>>>)>> = Mutex::new(Vec::new());
@@ -882,6 +1116,16 @@ pub(crate) fn viewer_bind_net_impl(viewer: u64, sink: &EventSinkRef) {
     let mut v = VIEWER_EVENT_SINKS.lock().unwrap();
     v.retain(|(id, w)| *id != viewer && w.strong_count() > 0);
     v.push((viewer, Arc::downgrade(sink)));
+}
+
+pub fn viewer_bind_password_impl(viewer: u64, password: &str) {
+    viewer_bind_password_bytes_impl(viewer, password.as_bytes());
+}
+
+pub fn viewer_bind_password_bytes_impl(viewer: u64, password: &[u8]) {
+    let mut passwords = VIEWER_PASSWORDS.lock().unwrap();
+    passwords.retain(|(id, _)| *id != viewer);
+    passwords.push((viewer, Zeroizing::new(password.to_vec())));
 }
 
 fn emit_viewer_event(viewer: u64, msg: CombinedEvent) {
@@ -1036,7 +1280,14 @@ pub(crate) fn viewer_file_connect_impl(viewer: u64, host: &str, port: u16, token
             emit_viewer_event(viewer, CombinedEvent::FileNotice(msg));
         }
     });
-    match FileLink::connect(addr, token, Arc::new(files::default_dest), ev) {
+    let password = VIEWER_PASSWORDS
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|(id, _)| *id == viewer)
+        .map(|(_, password)| password.clone())
+        .ok_or_else(|| "文件安全连接缺少当前会话密码，请重新连接被控端".to_string())?;
+    match FileLink::connect_secure(addr, token, &password, Arc::new(files::default_dest), ev) {
         Ok(link) => {
             set_viewer_link(viewer, Some(link));
             Ok(())
@@ -1074,6 +1325,7 @@ pub(crate) fn viewer_file_close_impl(viewer: u64) {
     }
     clear_viewer_shelf(viewer);
     VIEWER_SHELVES.lock().unwrap().retain(|(id, _)| *id != viewer);
+    VIEWER_PASSWORDS.lock().unwrap().retain(|(id, _)| *id != viewer);
     VIEWER_TRANSFERS.lock().unwrap().retain(|(id, _)| *id != viewer);
     VIEWER_EVENT_SINKS.lock().unwrap().retain(|(id, _)| *id != viewer);
 }
@@ -1087,6 +1339,7 @@ pub unsafe extern "C" fn uulan_viewer_file_close(viewer: u64) {
 pub unsafe extern "C" fn uulan_viewer_bind_net(viewer: u64, h: *const NetSession) {
     if !h.is_null() {
         viewer_bind_net_impl(viewer, &(*h).event_tx);
+        viewer_bind_password_bytes_impl(viewer, &(*h).password);
     }
 }
 
@@ -1325,6 +1578,64 @@ mod tests {
         TEST_LOCK.get_or_init(|| Mutex::new(())).lock().unwrap_or_else(|e| e.into_inner())
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn swift_host_ffi_matches_rust_controller_pake_and_record_wire_format() {
+        use std::os::fd::AsRawFd;
+        use std::time::Duration;
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let password = CString::new("ffi host password").unwrap();
+        let (handle_tx, handle_rx) = mpsc::channel();
+        let host = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut purpose = 255;
+            let mut err = std::ptr::null_mut();
+            let handle = unsafe { uulan_host_secure_begin(stream.as_raw_fd(), password.as_ptr(), &mut purpose, &mut err) };
+            assert!(!handle.is_null(), "host PAKE failed: {}", if err.is_null() { String::new() } else { take_c_str(err) });
+            assert_eq!(purpose, PakePurpose::Control as u8);
+            let (mut kind, mut data, mut len) = (0u8, std::ptr::null_mut(), 0usize);
+            assert!(unsafe { uulan_host_secure_read(handle, &mut kind, &mut data, &mut len) });
+            assert_eq!(kind, uulan_core::proto::T_HELLO);
+            assert_eq!(unsafe { std::slice::from_raw_parts(data, len) }, b"encrypted Hello");
+            unsafe { uulan_free_bytes(data, len) };
+            handle_tx.send(handle as usize).unwrap();
+        });
+
+        let mut stream = TcpStream::connect(addr).unwrap();
+        stream.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+        let (mut sealer, mut opener, mut udp_tx, mut udp_rx) = secure::controller_handshake(&mut stream, b"ffi host password", PakePurpose::Control).unwrap();
+        sealer.write_message(&mut stream, uulan_core::proto::T_HELLO, b"encrypted Hello").unwrap();
+        let handle = handle_rx.recv_timeout(Duration::from_secs(3)).unwrap() as *mut SecureHostConn;
+
+        let mut route = [0u8; 8];
+        route[..2].copy_from_slice(&uulan_core::proto::MAGIC.to_le_bytes());
+        route[2] = uulan_core::proto::U_MOUSE_MOVE;
+        route[4..].copy_from_slice(&1234u32.to_le_bytes());
+        let input = udp_tx.seal(&route, b"mouse movement").unwrap();
+        let mut opened = std::ptr::null_mut();
+        let mut opened_len = 0usize;
+        assert!(unsafe { uulan_host_secure_udp_open(handle, input.as_ptr(), input.len(), &mut opened, &mut opened_len) });
+        assert_eq!(unsafe { std::slice::from_raw_parts(opened, opened_len) }, [route.as_slice(), b"mouse movement"].concat());
+        unsafe { uulan_free_bytes(opened, opened_len) };
+
+        route[2] = uulan_core::proto::U_PONG;
+        let response = [route.as_slice(), b"pong"].concat();
+        let mut encrypted = std::ptr::null_mut();
+        let mut encrypted_len = 0usize;
+        assert!(unsafe { uulan_host_secure_udp_seal(handle, response.as_ptr(), response.len(), &mut encrypted, &mut encrypted_len) });
+        let (response_header, response_body) = udp_rx.open(unsafe { std::slice::from_raw_parts(encrypted, encrypted_len) }).unwrap();
+        assert_eq!(response_header, route);
+        assert_eq!(response_body, b"pong");
+        unsafe { uulan_free_bytes(encrypted, encrypted_len) };
+
+        let response = b"encrypted HelloAck";
+        assert!(unsafe { uulan_host_secure_write(handle, uulan_core::proto::T_HELLO_ACK, response.as_ptr(), response.len()) });
+        assert_eq!(opener.read_message(&mut stream).unwrap(), (uulan_core::proto::T_HELLO_ACK, b"encrypted HelloAck".to_vec()));
+        unsafe { uulan_host_secure_free(handle) };
+        host.join().unwrap();
+    }
+
     #[test]
     fn mobile_init_config_and_metadata_round_trip() {
         let _guard = test_lock();
@@ -1430,6 +1741,12 @@ mod tests {
         let (host_done_tx, host_done_rx) = mpsc::channel();
         let host_t = std::thread::spawn(move || {
             let (mut s, _) = listener.accept().unwrap();
+            let (kind, init) = secure::read_handshake_message(&mut s).unwrap();
+            assert_eq!(kind, secure::MSG_PAKE_INIT);
+            let (opener, sealer, _, _, purpose) =
+                secure::host_handshake(&mut s, b"mobile file test password", &init).unwrap();
+            assert_eq!(purpose, PakePurpose::File);
+            let mut s = SecureTcpStream::new(s, sealer, opener);
             let (ty, body) = read_msg(&mut s).unwrap();
             assert_eq!(ty, FILE_HELLO);
             assert_eq!(FileLink::hello_token(&body), Some(token));
@@ -1439,7 +1756,7 @@ mod tests {
                 }
             });
             let dest = Arc::new(move |_p| host_root_clone.clone());
-            let link = FileLink::accept(s, dest, ev).unwrap();
+            let link = FileLink::accept_secure(s, dest, ev).unwrap();
             let shelf = Arc::new(ClipShelf::default());
             let clip = shelf.offer(vec![host_root.join("from_host.txt")]);
             link.set_shelf(shelf);
@@ -1450,6 +1767,7 @@ mod tests {
             (link, clip)
         });
 
+        viewer_bind_password_impl(viewer_id, "mobile file test password");
         let host_c = CString::new("127.0.0.1").unwrap();
         let mut err_ptr: *mut c_char = std::ptr::null_mut();
         assert!(unsafe { uulan_viewer_file_connect(viewer_id, host_c.as_ptr(), port, token, &mut err_ptr) });

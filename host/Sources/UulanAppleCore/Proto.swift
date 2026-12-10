@@ -2,7 +2,7 @@ import Foundation
 
 /// Wire constants. Keep in sync with client/src/proto.rs and PROTOCOL.md.
 public enum P {
-    public static let version: UInt16 = 2
+    public static let version: UInt16 = 3
     public static let magic: UInt16 = 0x4C53
     public static let maxPayload = 1376
     public static let udpHeader = 8

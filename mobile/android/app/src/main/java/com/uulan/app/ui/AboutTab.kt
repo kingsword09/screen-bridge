@@ -72,15 +72,15 @@ fun AboutTab(
                 Card(modifier = Modifier.fillMaxWidth()) {
                     BasicComponent(
                         title = "应用版本",
-                        summary = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · 协议 v2",
+                        summary = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · 协议 v3",
                     )
                     BasicComponent(
                         title = "定位与特性",
-                        summary = "局域网直连、硬件低延迟编解码与本地光标叠加；当前未加密，只能在可信局域网使用",
+                        summary = "局域网直连、硬件低延迟编解码与本地光标叠加；控制与媒体使用 v3 会话加密",
                     )
                     BasicComponent(
                         title = "安全状态",
-                        summary = "当前连接未加密，仅适合可信局域网；不要将端口映射到公网。",
+                        summary = "两端都需更新到支持 v3 的版本；局域网发现仍会广播设备名并显示对端 IP。",
                     )
                     BasicComponent(
                         title = "文件保存位置",

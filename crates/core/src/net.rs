@@ -1,6 +1,7 @@
 //! Cross-platform networking: TCP control, UDP video reassembly + NACK, clock sync, input sending.
 
 use crate::proto::*;
+use crate::secure::{self, PakePurpose, TcpOpener, UdpOpener, UdpSealer};
 use anyhow::{anyhow, bail, Context, Result};
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::io::{self, Read, Write};
@@ -9,6 +10,7 @@ use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, AtomicU64, Ordering::R
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
+use zeroize::Zeroizing;
 
 static START: OnceLock<Instant> = OnceLock::new();
 
@@ -37,7 +39,7 @@ pub struct Params {
     pub password: String,
     pub swap_ctrl_cmd: bool,
     /// The window's video area in physical pixels, when the window already exists (an in-place
-    /// reconnect): sent after the password so the host starts the stream at that size.
+    /// reconnect): sent after the zero-length legacy password field so the host starts streaming at that size.
     pub viewport: Option<(u16, u16)>,
     /// The screen the session is shown on: physical pixels and scale in percent (100 = 1x). A host
     /// with no display of its own (its monitor is off or unplugged) makes a virtual one this size.
@@ -522,7 +524,14 @@ fn crumb(msg: &str) {
     crate::crumb(msg);
 }
 
-pub fn write_msg(s: &mut TcpStream, ty: u8, payload: &[u8]) -> io::Result<()> {
+fn read_secure_io(stream: &mut TcpStream, opener: &mut TcpOpener) -> io::Result<(u8, Vec<u8>)> {
+    secure::read_secure_msg(stream, opener).map_err(|e| match e.downcast::<io::Error>() {
+        Ok(e) => e,
+        Err(e) => io::Error::new(io::ErrorKind::InvalidData, e.to_string()),
+    })
+}
+
+pub fn write_msg<W: Write>(s: &mut W, ty: u8, payload: &[u8]) -> io::Result<()> {
     let mut buf = Vec::with_capacity(payload.len() + 5);
     buf.extend_from_slice(&((payload.len() + 1) as u32).to_le_bytes());
     buf.push(ty);
@@ -539,7 +548,7 @@ fn fnv64(bytes: &[u8]) -> u64 {
     h
 }
 
-pub fn read_msg(s: &mut TcpStream) -> io::Result<(u8, Vec<u8>)> {
+pub fn read_msg<R: Read>(s: &mut R) -> io::Result<(u8, Vec<u8>)> {
     let mut len = [0u8; 4];
     s.read_exact(&mut len)?;
     let len = u32::from_le_bytes(len) as usize;
@@ -560,6 +569,7 @@ pub struct InputSender {
     /// socket themselves, so a slow or stuck TCP write can't freeze video reception.
     tcp: Mutex<Sender<Vec<u8>>>,
     udp: UdpSocket,
+    secure_udp: Option<Arc<Mutex<crate::secure::UdpSealer>>>,
     host_udp: SocketAddr,
     token: u32,
     seq: AtomicU32,
@@ -574,9 +584,19 @@ pub struct InputSender {
 }
 
 impl InputSender {
+    fn send_udp_packet(&self, packet: &[u8]) {
+        if let Some(sealer) = &self.secure_udp {
+            if packet.len() < 8 { return; }
+            if let Ok(encrypted) = sealer.lock().unwrap().seal(&packet[..8], &packet[8..]) {
+                let _ = self.udp.send_to(&encrypted, self.host_udp);
+            }
+        } else {
+            let _ = self.udp.send_to(packet, self.host_udp);
+        }
+    }
+
     fn tcp_send(&self, ty: u8, payload: &[u8]) {
         let mut buf = Vec::with_capacity(payload.len() + 5);
-        buf.extend_from_slice(&((payload.len() + 1) as u32).to_le_bytes());
         buf.push(ty);
         buf.extend_from_slice(payload);
         if let Ok(tx) = self.tcp.lock() {
@@ -588,7 +608,7 @@ impl InputSender {
         let seq = self.seq.fetch_add(1, Relaxed).wrapping_add(1);
         let mut w = Writer::with_capacity(16);
         w.udp_header(U_MOUSE_MOVE, 0, self.token).u32(seq).u16(x).u16(y);
-        let _ = self.udp.send_to(&w.0, self.host_udp);
+        self.send_udp_packet(&w.0);
     }
 
     pub fn mouse_button(&self, button: u8, down: bool, x: u16, y: u16) {
@@ -614,7 +634,7 @@ impl InputSender {
             let seq = self.seq.fetch_add(1, Relaxed).wrapping_add(1);
             let mut w = Writer::with_capacity(16);
             w.udp_header(U_MOUSE_REL, 0, self.token).u32(seq).i16(sx as i16).i16(sy as i16);
-            let _ = self.udp.send_to(&w.0, self.host_udp);
+            self.send_udp_packet(&w.0);
         }
     }
 
@@ -844,6 +864,8 @@ impl FrameSinkSlot {
 
 pub struct Client {
     pub info: SessionInfo,
+    /// Kept only for fresh, independently authenticated file-channel handshakes.
+    pub password: Zeroizing<Vec<u8>>,
     pub input: Arc<InputSender>,
     pub stats: Arc<Stats>,
     pub audio: Arc<AudioQueue>,
@@ -892,10 +914,9 @@ const HELLO_ACK_TIMEOUT: &str = "等了 15 秒被控端还没有回应：对方�
 /// Closed without a HelloAck: hosts before the refusal reasons, or not ScreenBridge at all.
 const HELLO_ACK_CLOSED: &str = "被控端没有回应就断开了连接：对方的 ScreenBridge 可能太旧，请两边都更新到最新版后再试";
 
-/// The Hello message. After the password, optional and in this order (older hosts stop reading
-/// early): the window's video area (0×0 = none), then the screen it is shown on.
+/// The v3 Hello carries no password; authentication completed in the preceding PAKE exchange.
+/// Optional metadata follows in order: the window's video area (0×0 = none), then its screen.
 fn hello(p: &Params) -> Vec<u8> {
-    let pw = p.password.as_bytes();
     let flags = if p.cursor_in_video { F_CURSOR_IN_VIDEO } else { 0 }
         | if p.audio { F_AUDIO } else { 0 }
         | if p.clipboard { F_CLIPBOARD | F_FILE_CLIP | F_FILE_CLIP_BIDIR } else { 0 }
@@ -911,8 +932,8 @@ fn hello(p: &Params) -> Vec<u8> {
         .u8(p.hevc as u8)
         .u8(flags)
         .u32(p.display_id)
-        .u16(pw.len() as u16)
-        .bytes(pw);
+        // v3 authenticates with the preceding SPAKE2 exchange, never with a password field.
+        .u16(0);
     let viewport = p.viewport.filter(|v| v.0 > 0 && v.1 > 0);
     let screen = p.screen.filter(|s| s.0 > 0 && s.1 > 0);
     if viewport.is_some() || screen.is_some() {
@@ -935,10 +956,15 @@ pub fn connect(host: &str, port: u16, p: &Params) -> Result<Client> {
     let mut tcp = TcpStream::connect_timeout(&addr, Duration::from_secs(5))
         .map_err(|e| anyhow!(crate::session::connect_failed(addr, &e)))?;
     tcp.set_nodelay(true)?;
+    tcp.set_read_timeout(Some(Duration::from_secs(10)))?;
+    let (mut tcp_sealer, mut tcp_opener, udp_tx, udp_rx) =
+        secure::controller_handshake(&mut tcp, p.password.as_bytes(), PakePurpose::Control)
+            .map_err(|e| anyhow!("安全握手失败：密码不对，或两端协议版本不兼容；请确认密码并把两端更新到最新版（{e}）"))?;
+    tcp.set_read_timeout(None)?;
+    let secure_udp_tx = Arc::new(Mutex::new(udp_tx));
+    tcp_sealer.write_message(&mut tcp, T_HELLO, &hello(p))?;
 
-    write_msg(&mut tcp, T_HELLO, &hello(p))?;
-
-    let (body, early_events) = read_hello_ack(&mut tcp)?;
+    let (body, early_events) = read_hello_ack(&mut tcp, &mut tcp_opener)?;
     let mut r = Reader::new(&body);
     let status = r.u8().ok_or_else(|| anyhow!(SHORT_HELLO_ACK))?;
     if status != 0 {
@@ -1010,17 +1036,21 @@ pub fn connect(host: &str, port: u16, p: &Params) -> Result<Client> {
     let (tcp_tx, tcp_rx) = channel::<Vec<u8>>();
     {
         let mut w = tcp.try_clone()?;
+        let mut sealer = tcp_sealer;
         std::thread::Builder::new().name("tcp-tx".into()).spawn(move || {
-            while let Ok(msg) = tcp_rx.recv() {
+            while let Ok(mut msg) = tcp_rx.recv() {
+                if msg.is_empty() { continue; }
+                let ty = msg[0];
                 let t0 = Instant::now();
-                if w.write_all(&msg).is_err() {
+                if sealer.write_message(&mut w, ty, &msg[1..]).is_err() {
                     // Wake tcp-rx immediately instead of leaving it blocked on silent link loss.
                     let _ = w.shutdown(std::net::Shutdown::Both);
                     break;
                 }
+                msg.fill(0);
                 let ms = t0.elapsed().as_millis();
                 if ms >= 50 {
-                    crumb(&format!("tcp write of {} bytes took {ms} ms", msg.len()));
+                    crumb(&format!("tcp secure write took {ms} ms"));
                 }
             }
         })?;
@@ -1034,6 +1064,7 @@ pub fn connect(host: &str, port: u16, p: &Params) -> Result<Client> {
     let input = Arc::new(InputSender {
         tcp: Mutex::new(tcp_tx),
         udp: input_udp,
+        secure_udp: Some(secure_udp_tx.clone()),
         host_udp,
         token: info.token,
         seq: AtomicU32::new(0),
@@ -1052,6 +1083,7 @@ pub fn connect(host: &str, port: u16, p: &Params) -> Result<Client> {
 
     {
         let mut tcp = tcp;
+        let mut opener = tcp_opener;
         let stop = stop.clone();
         let stats = stats.clone();
         std::thread::Builder::new().name("tcp-rx".into()).spawn(move || {
@@ -1062,7 +1094,7 @@ pub fn connect(host: &str, port: u16, p: &Params) -> Result<Client> {
                 if stop.load(Relaxed) {
                     return; // closed on purpose: no Disconnected event
                 }
-                match read_msg(&mut tcp) {
+                match read_secure_io(&mut tcp, &mut opener) {
                     Ok((ty, body)) => {
                         if ty == T_STREAM_SIZE && body.len() >= 8 {
                             let mut r = Reader::new(&body);
@@ -1099,14 +1131,25 @@ pub fn connect(host: &str, port: u16, p: &Params) -> Result<Client> {
         })?;
     }
 
-    let (rx, frame_rx) = UdpRx::new(udp, host_udp, info.token, info.telemetry, input.clone(), audio.clone(), stop);
+    let (rx, frame_rx) = UdpRx::new(udp, host_udp, info.token, info.telemetry, input.clone(), audio.clone(), stop,
+        Some((udp_rx, secure_udp_tx)));
     let frame_sink = rx.sink_slot.clone();
     std::thread::Builder::new().name("udp-rx".into()).spawn(move || rx.run())?;
 
-    Ok(Client { info, input, stats, audio, frames: frame_rx, frame_sink, events: ev_rx, closer })
+    Ok(Client {
+        info,
+        password: Zeroizing::new(p.password.as_bytes().to_vec()),
+        input,
+        stats,
+        audio,
+        frames: frame_rx,
+        frame_sink,
+        events: ev_rx,
+        closer,
+    })
 }
 
-fn read_hello_ack(tcp: &mut TcpStream) -> Result<(Vec<u8>, Vec<Event>)> {
+fn read_hello_ack(tcp: &mut TcpStream, opener: &mut TcpOpener) -> Result<(Vec<u8>, Vec<Event>)> {
     // Older Mac hosts (<= v0.4.0) started CursorMonitor before sending T_HELLO_ACK, so
     // T_CURSOR_SHAPE (0x07) / T_CURSOR_SET (0x08) could arrive ahead of T_HELLO_ACK.
     // Buffer a small number of those early cursor messages within the same 15 s deadline.
@@ -1119,7 +1162,7 @@ fn read_hello_ack(tcp: &mut TcpStream) -> Result<(Vec<u8>, Vec<Event>)> {
             break Err(anyhow!(HELLO_ACK_TIMEOUT));
         };
         tcp.set_read_timeout(Some(rem))?;
-        let (ty, body) = match read_msg(tcp) {
+        let (ty, body) = match read_secure_io(tcp, opener) {
             Ok(m) => m,
             Err(e) => {
                 break Err(match e.kind() {
@@ -1281,6 +1324,7 @@ impl Asm {
 struct UdpRx {
     sock: UdpSocket,
     host: SocketAddr,
+    secure_udp: Option<(UdpOpener, Arc<Mutex<UdpSealer>>)>,
     token: u32,
     telemetry_enabled: bool,
     telem_seq: u32,
@@ -1340,11 +1384,13 @@ impl UdpRx {
         input: Arc<InputSender>,
         audio: Arc<AudioQueue>,
         stop: Arc<AtomicBool>,
+        secure_udp: Option<(UdpOpener, Arc<Mutex<UdpSealer>>)>,
     ) -> (Self, Receiver<Frame>) {
         let (tx, frames) = channel();
         let rx = UdpRx {
             sock,
             host,
+            secure_udp,
             token,
             telemetry_enabled,
             telem_seq: 0,
@@ -1540,10 +1586,29 @@ impl UdpRx {
     }
 
     fn send(&self, pkt: &[u8]) {
-        let _ = self.sock.send_to(pkt, self.host);
+        if let Some((_, sealer)) = &self.secure_udp {
+            if pkt.len() < 8 { return; }
+            if let Ok(encrypted) = sealer.lock().unwrap().seal(&pkt[..8], &pkt[8..]) {
+                let _ = self.sock.send_to(&encrypted, self.host);
+            }
+        } else {
+            let _ = self.sock.send_to(pkt, self.host);
+        }
     }
 
     fn handle(&mut self, p: &[u8]) {
+        if let Some((opener, _)) = self.secure_udp.as_mut() {
+            let Ok((header, body)) = opener.open(p) else { return };
+            let mut plaintext = Vec::with_capacity(header.len() + body.len());
+            plaintext.extend_from_slice(&header);
+            plaintext.extend_from_slice(&body);
+            self.handle_authenticated(&plaintext);
+            return;
+        }
+        self.handle_authenticated(p);
+    }
+
+    fn handle_authenticated(&mut self, p: &[u8]) {
         let mut r = Reader::new(p);
         let (Some(magic), Some(ty), Some(flags), Some(tok)) = (r.u16(), r.u8(), r.u8(), r.u32()) else { return };
         if magic != MAGIC || tok != self.token {
@@ -1933,6 +1998,7 @@ mod tests {
         let input = Arc::new(InputSender {
             tcp: Mutex::new(channel().0),
             udp: UdpSocket::bind("127.0.0.1:0").unwrap(),
+            secure_udp: None,
             host_udp: host.local_addr().unwrap(),
             token: TOKEN,
             seq: AtomicU32::new(0),
@@ -1943,7 +2009,7 @@ mod tests {
             sent_privacy_image: Mutex::new(None),
         });
         let sock = UdpSocket::bind("127.0.0.1:0").unwrap();
-        let (rx, frames) = UdpRx::new(sock, host.local_addr().unwrap(), TOKEN, false, input, Arc::default(), Arc::default());
+        let (rx, frames) = UdpRx::new(sock, host.local_addr().unwrap(), TOKEN, false, input, Arc::default(), Arc::default(), None);
         (rx, host, frames)
     }
 
@@ -2151,7 +2217,7 @@ mod tests {
             let h = hello(p);
             h[base..].chunks(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect::<Vec<u16>>()
         };
-        assert!(tail(&p).is_empty(), "nothing after the password without a window or screen");
+        assert!(tail(&p).is_empty(), "nothing after the v3 zero-length password field without metadata");
         p.viewport = Some((1280, 720));
         assert_eq!(tail(&p), [1280, 720]);
         // The screen comes after the viewport; without a window, a 0×0 viewport keeps its place.
@@ -2164,10 +2230,14 @@ mod tests {
     }
 
     fn hello_ack_payload() -> Vec<u8> {
+        hello_ack_payload_on(47801)
+    }
+
+    fn hello_ack_payload_on(udp_port: u16) -> Vec<u8> {
         let mut w = Writer::default();
         w.u8(0) // status ok
             .u32(42) // token
-            .u16(47801) // udp_port
+            .u16(udp_port) // udp_port
             .u16(2228) // width
             .u16(1440) // height
             .u16(120) // fps
@@ -2183,21 +2253,46 @@ mod tests {
         w.0
     }
 
+    fn accept_secure_test_hello(
+        stream: &mut TcpStream,
+        password: &[u8],
+    ) -> (
+        TcpOpener,
+        crate::secure::TcpSealer,
+        UdpOpener,
+        UdpSealer,
+        Vec<u8>,
+    ) {
+        let (kind, init) = secure::read_handshake_message(stream).unwrap();
+        assert_eq!(kind, secure::MSG_PAKE_INIT);
+        assert!(!init.windows(password.len()).any(|w| w == password));
+        let (mut opener, sealer, udp_opener, udp_sealer, purpose) =
+            secure::host_handshake(stream, password, &init).unwrap();
+        assert_eq!(purpose, PakePurpose::Control);
+        let (kind, hello) = opener.read_message(stream).unwrap();
+        assert_eq!(kind, T_HELLO);
+        let mut r = Reader::new(&hello);
+        assert_eq!(r.u16(), Some(VERSION));
+        let _ = (r.u16(), r.u16(), r.u16(), r.u32(), r.u8(), r.u8(), r.u32());
+        assert_eq!(r.u16(), Some(0), "v3 Hello must not contain a password field");
+        assert!(!hello.windows(password.len()).any(|w| w == password));
+        (opener, sealer, udp_opener, udp_sealer, hello)
+    }
+
     #[test]
     fn connect_tolerates_early_cursor_shape_before_hello_ack() {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         let srv = std::thread::spawn(move || {
             let (mut s, _) = listener.accept().unwrap();
-            let (ty, _) = read_msg(&mut s).unwrap();
-            assert_eq!(ty, T_HELLO);
+            let (mut opener, mut sealer, _, _, _) = accept_secure_test_hello(&mut s, b"secret");
             // Simulate an older Mac host sending CursorShape (0x07) ahead of HelloAck (0x02).
             let mut cur = Writer::default();
             cur.u32(0x12345678).u16(1).u16(2).u16(2).u16(2).bytes(&[0u8; 16]);
-            write_msg(&mut s, T_CURSOR_SHAPE, &cur.0).unwrap();
-            write_msg(&mut s, T_HELLO_ACK, &hello_ack_payload()).unwrap();
+            sealer.write_message(&mut s, T_CURSOR_SHAPE, &cur.0).unwrap();
+            sealer.write_message(&mut s, T_HELLO_ACK, &hello_ack_payload()).unwrap();
             // Keep socket alive until client drops it.
-            let _ = read_msg(&mut s);
+            let _ = opener.read_message(&mut s);
         });
 
         let client = connect("127.0.0.1", port, &test_params()).expect("connect should succeed");
@@ -2222,8 +2317,8 @@ mod tests {
         let port = listener.local_addr().unwrap().port();
         let srv = std::thread::spawn(move || {
             let (mut s, _) = listener.accept().unwrap();
-            let _ = read_msg(&mut s).unwrap();
-            write_msg(&mut s, 0x55, &[1, 2, 3]).unwrap();
+            let (_opener, mut sealer, _, _, _) = accept_secure_test_hello(&mut s, b"secret");
+            sealer.write_message(&mut s, 0x55, &[1, 2, 3]).unwrap();
         });
 
         let err = connect("127.0.0.1", port, &test_params()).err().expect("should fail");
@@ -2237,10 +2332,101 @@ mod tests {
         let port = listener.local_addr().unwrap().port();
         let srv = std::thread::spawn(move || {
             let (mut s, _) = listener.accept().unwrap();
-            let _ = read_msg(&mut s).unwrap();
+            let _ = accept_secure_test_hello(&mut s, b"secret");
         });
         let err = connect("127.0.0.1", port, &test_params()).err().expect("should fail");
         assert_eq!(err.to_string(), HELLO_ACK_CLOSED);
+        srv.join().unwrap();
+    }
+
+    #[test]
+    fn connect_keeps_followup_tcp_and_udp_traffic_authenticated() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let host_udp = UdpSocket::bind("127.0.0.1:0").unwrap();
+        host_udp
+            .set_read_timeout(Some(Duration::from_secs(3)))
+            .unwrap();
+        let udp_port = host_udp.local_addr().unwrap().port();
+        let srv = std::thread::spawn(move || {
+            let (mut tcp, _) = listener.accept().unwrap();
+            let (mut tcp_open, mut tcp_seal, mut udp_open, mut udp_seal, _) =
+                accept_secure_test_hello(&mut tcp, b"secret");
+            tcp_seal
+                .write_message(&mut tcp, T_HELLO_ACK, &hello_ack_payload_on(udp_port))
+                .unwrap();
+
+            let (kind, body) = tcp_open.read_message(&mut tcp).unwrap();
+            assert_eq!(kind, T_MOUSE_BUTTON);
+            assert_eq!(body, [0, 1, 10, 0, 20, 0]);
+
+            // The input UDP socket and receive UDP socket are separate. Accept authenticated
+            // input from either, and remember the receive socket's endpoint for the media reply.
+            let deadline = Instant::now() + Duration::from_secs(3);
+            let mut buf = [0u8; 2048];
+            let mut got_mouse_move = false;
+            let mut receive_endpoint = None;
+            while Instant::now() < deadline {
+                let (n, from) = host_udp.recv_from(&mut buf).unwrap();
+                let Ok((header, plain)) = udp_open.open(&buf[..n]) else { continue };
+                match header[2] {
+                    U_MOUSE_MOVE => {
+                        let mut r = Reader::new(&plain);
+                        assert!(r.u32().is_some());
+                        assert_eq!((r.u16(), r.u16()), (Some(30), Some(40)));
+                        got_mouse_move = true;
+                    }
+                    U_PING => receive_endpoint = Some(from),
+                    _ => {}
+                }
+                if got_mouse_move && receive_endpoint.is_some() {
+                    break;
+                }
+            }
+            assert!(got_mouse_move, "mouse movement should arrive as authenticated UDP");
+            let receive_endpoint = receive_endpoint.expect("client receive UDP endpoint");
+
+            let mut frame = Writer::with_capacity(24 + 100);
+            frame
+                .udp_header(U_VIDEO, 1, 42)
+                .u32(1)
+                .u16(0)
+                .u16(1)
+                .u64(now_us());
+            frame.0.extend_from_slice(&[0x55; 100]);
+            let encrypted = udp_seal
+                .seal(&frame.0[..8], &frame.0[8..])
+                .unwrap();
+            host_udp.send_to(&encrypted, receive_endpoint).unwrap();
+        });
+
+        let client = connect("127.0.0.1", port, &test_params()).expect("secure connect should succeed");
+        client.input.mouse_button(0, true, 10, 20);
+        client.input.mouse_move(30, 40);
+        let frame = client
+            .frames
+            .recv_timeout(Duration::from_secs(3))
+            .expect("authenticated UDP video should reach the frame queue");
+        assert_eq!(frame.id, 1);
+        assert_eq!(frame.data, vec![0x55; 100]);
+        drop(client);
+        srv.join().unwrap();
+    }
+
+    #[test]
+    fn connect_rejects_a_legacy_plaintext_host_without_fallback() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let srv = std::thread::spawn(move || {
+            let (mut s, _) = listener.accept().unwrap();
+            let (kind, prelude) = read_msg(&mut s).unwrap();
+            assert_eq!(kind, secure::MSG_PAKE_INIT);
+            assert_eq!(prelude.len(), 1 + 65);
+            assert!(!prelude.windows(6).any(|w| w == b"secret"));
+        });
+
+        let err = connect("127.0.0.1", port, &test_params()).err().expect("legacy host must be refused");
+        assert!(err.to_string().contains("协议版本不兼容"), "got: {err}");
         srv.join().unwrap();
     }
 }

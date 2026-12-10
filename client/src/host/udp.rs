@@ -4,6 +4,7 @@
 
 use crate::net::now_us;
 use crate::proto::*;
+use uulan_core::secure::{UdpOpener, UdpSealer};
 use super::adapt::Report;
 use anyhow::{Context, Result};
 use std::collections::{HashMap, VecDeque};
@@ -32,6 +33,8 @@ struct Peer {
     allowed: Option<Ipv4Addr>,
     addr: Option<SocketAddr>,
     telemetry: bool,
+    secure_rx: Option<UdpOpener>,
+    secure_tx: Option<UdpSealer>,
     last_mouse_seq: u32,
     handlers: Option<Arc<Handlers>>,
 }
@@ -119,10 +122,27 @@ impl Udp {
             .unwrap();
     }
 
-    pub fn begin_session(&self, token: u32, ip: Ipv4Addr, telemetry: bool, h: Handlers) {
+    pub fn begin_session(
+        &self,
+        token: u32,
+        ip: Ipv4Addr,
+        telemetry: bool,
+        secure_rx: UdpOpener,
+        secure_tx: UdpSealer,
+        h: Handlers,
+    ) {
         {
             let mut p = self.peer.write().unwrap();
-            *p = Peer { token, allowed: Some(ip), addr: None, telemetry, last_mouse_seq: 0, handlers: Some(Arc::new(h)) };
+            *p = Peer {
+                token,
+                allowed: Some(ip),
+                addr: None,
+                telemetry,
+                secure_rx: Some(secure_rx),
+                secure_tx: Some(secure_tx),
+                last_mouse_seq: 0,
+                handlers: Some(Arc::new(h)),
+            };
         }
         self.reset_queues();
     }
@@ -212,16 +232,25 @@ impl Udp {
     }
 
     fn handle(&self, p: &[u8], from: SocketAddr, recv_us: u64) {
+        if p.len() < 8 { return; }
         let mut r = Reader::new(p);
         let (Some(MAGIC), Some(ty), Some(_), Some(tok)) = (r.u16(), r.u8(), r.u8(), r.u32()) else { return };
         let SocketAddr::V4(from4) = from else { return };
-        let (cur, telem, handlers) = {
-            let pr = self.peer.read().unwrap();
+        let (cur, telem, handlers, plain) = {
+            let mut pr = self.peer.write().unwrap();
             if pr.token == 0 || tok != pr.token || pr.allowed != Some(*from4.ip()) {
                 return;
             }
-            (pr.token, pr.telemetry, pr.handlers.clone())
+            let Some(opener) = pr.secure_rx.as_mut() else { return };
+            let Ok((header, body)) = opener.open(p) else { return };
+            let mut plain = Vec::with_capacity(header.len() + body.len());
+            plain.extend_from_slice(&header);
+            plain.extend_from_slice(&body);
+            (pr.token, pr.telemetry, pr.handlers.clone(), plain)
         };
+        let mut r = Reader::new(&plain);
+        let (Some(MAGIC), Some(ty), Some(_), Some(tok)) = (r.u16(), r.u8(), r.u8(), r.u32()) else { return };
+        if MAGIC != crate::proto::MAGIC || tok != cur { return; }
         match ty {
             U_HELLO => {
                 let is_new = {
@@ -279,10 +308,10 @@ impl Udp {
                     w.u64(recv_us);
                 }
                 w.u64(now_us());
-                let _ = self.sock.send_to(&w.0, from);
+                self.send_raw(&w.0, from);
             }
             U_TELEMETRY if telem => {
-                if let Some(rep) = Report::parse(&p[8..]) {
+                if let Some(rep) = Report::parse(&plain[8..]) {
                     let mut t = self.telemetry.lock().unwrap();
                     if t.len() >= 32 {
                         t.pop_front();
@@ -306,8 +335,17 @@ impl Udp {
     }
 
     fn send_raw(&self, pkt: &[u8], to: SocketAddr) {
+        if pkt.len() < 8 { return; }
+        let encrypted = {
+            let mut peer = self.peer.write().unwrap();
+            let Some(sealer) = peer.secure_tx.as_mut() else { return };
+            match sealer.seal(&pkt[..8], &pkt[8..]) {
+                Ok(packet) => packet,
+                Err(_) => return,
+            }
+        };
         for attempt in 0..4 {
-            match self.sock.send_to(pkt, to) {
+            match self.sock.send_to(&encrypted, to) {
                 Ok(_) => return,
                 Err(e) if attempt < 3 && e.kind() == std::io::ErrorKind::WouldBlock => {
                     std::thread::sleep(Duration::from_micros(50))
@@ -603,5 +641,82 @@ impl Sender {
         let mut w = Writer::with_capacity(12);
         w.udp_header(U_HEARTBEAT, 0, cur).u32(self.last_frame_id);
         self.udp.send_raw(&w.0, to);
+    }
+}
+
+#[cfg(test)]
+mod security_tests {
+    use super::*;
+    use uulan_core::secure::{
+        controller_finish, controller_start, host_finish, host_start, PakePurpose,
+    };
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    fn secure_keys() -> (UdpOpener, UdpSealer, UdpSealer, UdpOpener) {
+        let password = b"windows UDP host test password";
+        let (controller, controller_share) = controller_start(password, PakePurpose::Control).unwrap();
+        let (host, host_share, host_confirmation) =
+            host_start(password, &controller_share, PakePurpose::Control).unwrap();
+        let (controller_keys, controller_confirmation) =
+            controller_finish(controller, &host_share, &host_confirmation, PakePurpose::Control).unwrap();
+        let host_keys = host_finish(host, &controller_confirmation, PakePurpose::Control).unwrap();
+        (
+            host_keys.udp_opener_controller_to_host(),
+            host_keys.udp_sealer_host_to_controller(),
+            controller_keys.udp_sealer_controller_to_host(),
+            controller_keys.udp_opener_host_to_controller(),
+        )
+    }
+
+    #[test]
+    fn ping_reply_and_input_use_authenticated_udp_records() {
+        let udp = Udp::bind(0).unwrap();
+        let client = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        client.set_read_timeout(Some(Duration::from_millis(100))).unwrap();
+        let client_addr = client.local_addr().unwrap();
+        let (host_rx, host_tx, mut controller_tx, mut controller_rx) = secure_keys();
+        let moved_to = Arc::new(Mutex::new(None));
+        let moved_to_cb = moved_to.clone();
+        let count = Arc::new(AtomicU64::new(0));
+        let count_cb = count.clone();
+        udp.begin_session(
+            0x1234_5678,
+            Ipv4Addr::LOCALHOST,
+            false,
+            host_rx,
+            host_tx,
+            Handlers {
+                mouse_move: Box::new(move |x, y| *moved_to_cb.lock().unwrap() = Some((x, y))),
+                mouse_rel: Box::new(move |_, _| { count_cb.fetch_add(1, Ordering::Relaxed); }),
+                ready: Box::new(|| {}),
+            },
+        );
+
+        let mut ping = Writer::with_capacity(16);
+        ping.udp_header(U_PING, 0, 0x1234_5678).u64(77);
+        let wire = controller_tx.seal(&ping.0[..8], &ping.0[8..]).unwrap();
+        udp.handle(&wire, client_addr, now_us());
+        let mut buf = [0u8; 2048];
+        let (n, _) = client.recv_from(&mut buf).unwrap();
+        assert_eq!(n, 8 + 8 + 16 + 16, "UDP response should contain routing header, sequence, ciphertext and tag");
+        let (header, body) = controller_rx.open(&buf[..n]).unwrap();
+        assert_eq!(u16::from_le_bytes(header[..2].try_into().unwrap()), MAGIC);
+        assert_eq!(header[2], U_PONG);
+        let mut pong = Reader::new(&body);
+        assert_eq!(pong.u64(), Some(77));
+        assert!(pong.u64().is_some());
+
+        let mut movement = Writer::with_capacity(16);
+        movement.udp_header(U_MOUSE_MOVE, 0, 0x1234_5678).u32(1).u16(321).u16(654);
+        let wire = controller_tx.seal(&movement.0[..8], &movement.0[8..]).unwrap();
+        udp.handle(&wire, client_addr, now_us());
+        assert_eq!(*moved_to.lock().unwrap(), Some((321, 654)));
+
+        let mut relative = Writer::with_capacity(16);
+        relative.udp_header(U_MOUSE_REL, 0, 0x1234_5678).u32(1).i16(5).i16(-7);
+        let mut wire = controller_tx.seal(&relative.0[..8], &relative.0[8..]).unwrap();
+        *wire.last_mut().unwrap() ^= 0x01;
+        udp.handle(&wire, client_addr, now_us());
+        assert_eq!(count.load(Ordering::Relaxed), 0, "tampered input must not be dispatched");
     }
 }

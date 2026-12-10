@@ -6,7 +6,7 @@
 #   scripts/preinstall    quits every running uulan, notes the installed copy's signature
 #   scripts/postinstall   clears Screen Recording / Accessibility when the new build is signed
 #                         differently (they no longer apply but still show as on), starts uulan
-#   distribution.xml      Apple silicon, macOS 14+, /Applications; resources/: its pages
+#   distribution.xml      Apple silicon, macOS 13+, /Applications; resources/: its pages
 #
 # $UULAN_PKG_SIGN_ID: a "Developer ID Installer" identity to sign the package with. Without one
 # it is unsigned, and a downloaded copy has to be allowed once in System Settings › Privacy &

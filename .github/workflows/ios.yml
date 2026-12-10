@@ -42,13 +42,14 @@ env:
 jobs:
   ios:
     name: iOS app (unsigned IPA)
-    runs-on: xcode-27
+    runs-on: macos-26
     permissions:
       contents: write
     steps:
       # The whole history with tags: the release notes list the commits since the previous tag.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
+          ref: ${{ github.ref }}
           fetch-depth: 0
 
       - name: Tag matches the app version
@@ -60,18 +61,18 @@ jobs:
             exit 1
           fi
 
-      # The same Xcode as the desktop build (build.yml).
-      - name: Xcode 27.2
+      # The same stable Xcode as the desktop build (build.yml).
+      - name: Xcode 26.6
         run: |
-          sudo xcode-select -s /Applications/Xcode_27.2.app
+          sudo xcode-select -s /Applications/Xcode_26.6.app
           xcodebuild -version
 
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-ios,aarch64-apple-ios-sim
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@v2.9.3
         with:
-          key: ios-xcode27.2
+          key: ios-xcode26.6
 
       - name: XcodeGen
         run: command -v xcodegen >/dev/null || brew install xcodegen
@@ -84,7 +85,7 @@ jobs:
       - name: Unsigned IPA
         run: tools/package-ios-ipa.sh
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: screenbridge-ios
           path: dist/screenbridge-ios-*-unsigned.ipa

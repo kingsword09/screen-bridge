@@ -76,7 +76,7 @@ private final class SelfTest {
         while done.wait(timeout: .now()) == .timedOut {
             if Date() > deadline {
                 say("✗ 超时：自测没有按时结束（详见 \(logPath)）")
-                return 2
+                return 1
             }
             RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.05))
         }
@@ -154,11 +154,17 @@ private final class SelfTest {
     // MARK: the test
 
     private func run() -> Int32 {
-        let hevc = VTIsHardwareDecodeSupported(kCMVideoCodecType_HEVC)
+        let codecOverride = ProcessInfo.processInfo.environment["UULAN_SELFTEST_CODEC"]?.lowercased()
+        let hevc = codecOverride == "hevc" ||
+            (codecOverride != "h264" && VTIsHardwareDecodeSupported(kCMVideoCodecType_HEVC))
+        if codecOverride == "h264" {
+            note("自测编码器：按 UULAN_SELFTEST_CODEC 使用 H.264")
+        }
         say("uulan 本机自测：被控端和控制端都在这台 Mac 上，经 127.0.0.1:\(port) 连接（\(hevc ? "HEVC" : "H.264")）")
         guard CGPreflightScreenCaptureAccess() else {
-            check(false, "屏幕录制权限", "ScreenBridge.app 没有（系统设置 › 隐私与安全性 › 屏幕录制）")
-            return finish()
+            _ = CGRequestScreenCaptureAccess()
+            say("跳过：ScreenBridge.app 尚未获准访问屏幕录制（需要本机用户授权）")
+            return 2
         }
         var opts = HostOptions()
         opts.port = port
@@ -398,8 +404,8 @@ private final class SelfTest {
 
         var hostClips: [(UInt32, [String: Any])] = []
         let clipLock = NSLock()
-        host.server.onFileConnection = { fd, token in
-            _ = uulan_host_file_accept(fd, token)
+        host.server.onFileConnection = { fd, token, secure in
+            _ = uulan_host_file_accept_secure(fd, token, secure)
         }
         host.server.onSessionEnd = { token in
             uulan_host_session_end(token)

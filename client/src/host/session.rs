@@ -10,8 +10,9 @@ use super::input::Injector;
 use super::udp::{Handlers, Udp};
 use super::{log, Server};
 use crate::files::{Dir, EventFn, FileEvent, FileLink, Purpose, Shelf};
-use crate::net::{now_us, read_msg, write_msg};
+use crate::net::{now_us, read_msg};
 use crate::proto::*;
+use uulan_core::secure::{self, PakePurpose, TcpSealer};
 use anyhow::Result;
 use std::net::{IpAddr, Ipv4Addr, Shutdown, TcpStream};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed};
@@ -56,7 +57,7 @@ impl Drop for PipelineGate {
 pub struct Ctl {
     pub stop: AtomicBool,
     hello_sent: AtomicBool,
-    tcp: Mutex<TcpStream>,
+    tcp: Mutex<SecureWriter>,
     keyframe: AtomicBool,
     last_keyframe_us: AtomicU64,
     pub hidden: AtomicBool,
@@ -80,7 +81,8 @@ pub struct Ctl {
 impl Ctl {
     pub fn send(&self, ty: u8, payload: &[u8]) -> bool {
         let mut s = self.tcp.lock().unwrap();
-        write_msg(&mut s, ty, payload).is_ok()
+        let SecureWriter { tcp, sealer } = &mut *s;
+        sealer.write_message(tcp, ty, payload).is_ok()
     }
 
     /// A keyframe for the viewer; at most one forced keyframe per 400 ms (they are large).
@@ -103,8 +105,13 @@ impl Ctl {
             b.extend_from_slice(for_viewer.as_bytes());
             self.send(T_HOST_ERROR, &b);
         }
-        let _ = self.tcp.lock().unwrap().shutdown(Shutdown::Both);
+        let _ = self.tcp.lock().unwrap().tcp.shutdown(Shutdown::Both);
     }
+}
+
+struct SecureWriter {
+    tcp: TcpStream,
+    sealer: TcpSealer,
 }
 
 pub struct Session {
@@ -194,7 +201,7 @@ impl Session {
         if bye != 0 && started {
             self.ctl.send(T_BYE, &[bye]);
         }
-        let _ = self.ctl.tcp.lock().unwrap().shutdown(Shutdown::Both);
+        let _ = self.ctl.tcp.lock().unwrap().tcp.shutdown(Shutdown::Both);
         if started {
             log(format!("session ended ({reason})"));
         }
@@ -202,23 +209,47 @@ impl Session {
 }
 
 /// A refused HelloAck: the status, then why in words (older viewers read only the status).
-fn ack_error(tcp: &mut TcpStream, status: u8, why: &str) {
+fn ack_error(tcp: &mut TcpStream, sealer: &mut TcpSealer, status: u8, why: &str) {
     let mut b = vec![status];
     b.extend_from_slice(why.as_bytes());
-    let _ = write_msg(tcp, T_HELLO_ACK, &b);
+    let _ = sealer.write_message(tcp, T_HELLO_ACK, &b);
 }
 
-/// A connection while the host takes none (允许被控 is off, or the app isn't running): read the
-/// viewer's Hello, then say why.
-pub fn refuse_off(mut stream: TcpStream, why: &str) {
+/// A connection while the host takes none (允许被控 is off): complete v3 authentication and send
+/// the refusal inside an encrypted HelloAck.
+pub fn refuse_off(mut stream: TcpStream, server: Arc<Server>, why: &str) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
-    if let Ok((T_HELLO, _)) = read_msg(&mut stream) {
-        ack_error(&mut stream, 3, why);
+    let source = stream.peer_addr().ok().map(|addr| addr.ip());
+    let Ok((kind, init)) = secure::read_handshake_message(&mut stream) else { return };
+    if kind != secure::MSG_PAKE_INIT { return; }
+    if let Some(ip) = source {
+        let delay = server.auth_throttle.before_attempt(ip);
+        if !delay.is_zero() {
+            std::thread::sleep(delay);
+        }
     }
-}
-
-pub(super) fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
-    a.len() == b.len() && a.iter().zip(b).fold(0u8, |d, (x, y)| d | (x ^ y)) == 0
+    let password = server.password.lock().unwrap().clone();
+    let (mut opener, mut sealer, _, _, purpose) = match secure::host_handshake(&mut stream, password.as_bytes(), &init) {
+        Ok(state) => {
+            if let Some(ip) = source {
+                server.auth_throttle.succeeded(ip);
+            }
+            state
+        }
+        Err(error) => {
+            if let Some(ip) = source {
+                server.auth_throttle.failed(ip);
+            }
+            log(format!("secure authentication failed while host is off: {error}"));
+            return;
+        }
+    };
+    if purpose != PakePurpose::Control { return; }
+    if let Ok((T_HELLO, _)) = secure::read_secure_msg(&mut stream, &mut opener) {
+        let mut body = vec![3];
+        body.extend_from_slice(why.as_bytes());
+        let _ = sealer.write_message(&mut stream, T_HELLO_ACK, &body);
+    }
 }
 
 /// Stream size for a requested size: fits the display's aspect ratio, never upscales; 0x0 = native.
@@ -263,7 +294,7 @@ fn effective_kbps(kbps: u32, base: (u32, u32), cur: (u32, u32)) -> u32 {
     ((kbps as f64 * ratio.sqrt().clamp(0.5, 1.0)) as u32).max(2_000)
 }
 
-pub fn run(server: Arc<Server>, stream: TcpStream) {
+pub fn run(server: Arc<Server>, mut stream: TcpStream) {
     let peer = match stream.peer_addr() {
         Ok(a) => a,
         Err(_) => return,
@@ -276,30 +307,54 @@ pub fn run(server: Arc<Server>, stream: TcpStream) {
         Err(_) => return,
     };
     let _ = rd.set_read_timeout(Some(Duration::from_secs(10)));
-    let Ok((ty, body)) = read_msg(&mut rd) else { return };
-    let _ = rd.set_read_timeout(None);
-    if ty == FILE_HELLO {
-        return files_connect(&server, stream, ip, &body);
+    let Ok((ty, init)) = secure::read_handshake_message(&mut rd) else { return };
+    if ty != secure::MSG_PAKE_INIT { return; }
+    let auth_delay = server.auth_throttle.before_attempt(peer.ip());
+    if !auth_delay.is_zero() {
+        std::thread::sleep(auth_delay);
     }
-    if ty != T_HELLO {
+    let password = server.password.lock().unwrap().clone();
+    let (mut controller_opener, mut host_sealer, udp_controller_opener, udp_host_sealer, purpose) =
+        match secure::host_handshake(&mut rd, password.as_bytes(), &init) {
+            Ok(state) => {
+                server.auth_throttle.succeeded(peer.ip());
+                state
+            }
+            Err(error) => {
+                server.auth_throttle.failed(peer.ip());
+                log(format!("secure authentication failed from {ip}: {error}"));
+                return;
+            }
+        };
+    let _ = rd.set_read_timeout(None);
+    if purpose == PakePurpose::File {
+        let secure_stream = secure::SecureTcpStream::new(stream, host_sealer, controller_opener);
+        let mut secure_stream = secure_stream;
+        let Ok((file_type, body)) = read_msg(&mut secure_stream) else { return };
+        if file_type != FILE_HELLO { return; }
+        return files_connect_secure(&server, secure_stream, ip, &body);
+    }
+    if purpose != PakePurpose::Control {
         return;
     }
+    let Ok((ty, body)) = secure::read_secure_msg(&mut rd, &mut controller_opener) else { return };
+    if ty != T_HELLO { return; }
     let mut r = Reader::new(&body);
-    let Some(version) = r.u16() else { return ack_error(&mut rd, 3, super::reason::BAD_HELLO) };
+    let Some(version) = r.u16() else { return ack_error(&mut stream, &mut host_sealer, 3, super::reason::BAD_HELLO) };
     if version != VERSION {
         log(format!("client protocol v{version}, host v{VERSION}: rejected"));
-        return ack_error(&mut rd, 2, &super::reason::version_mismatch(version));
+        return ack_error(&mut stream, &mut host_sealer, 2, &super::reason::version_mismatch(version));
     }
     let (Some(req_w), Some(req_h), Some(req_fps), Some(req_kbps), Some(codec), Some(flags), Some(display_id), Some(pw_len)) =
         (r.u16(), r.u16(), r.u16(), r.u32(), r.u8(), r.u8(), r.u32(), r.u16())
     else {
         log("malformed Hello: rejected");
-        return ack_error(&mut rd, 3, super::reason::BAD_HELLO);
+        return ack_error(&mut stream, &mut host_sealer, 3, super::reason::BAD_HELLO);
     };
-    let Some(pw) = r.bytes(pw_len as usize) else {
+    if pw_len != 0 {
         log("malformed Hello: rejected");
-        return ack_error(&mut rd, 3, super::reason::BAD_HELLO);
-    };
+        return ack_error(&mut stream, &mut host_sealer, 3, super::reason::BAD_HELLO);
+    }
     // Optional trailer (newer viewers, on an in-place reconnect): the window's video area, so the
     // stream starts at the window's size instead of being re-created at it right after.
     let hello_viewport = match (r.u16(), r.u16()) {
@@ -311,10 +366,6 @@ pub fn run(server: Arc<Server>, stream: TcpStream) {
         (Some(w), Some(h), Some(s)) if w > 0 && h > 0 => Some((w, h, s)),
         _ => None,
     };
-    if !server.password_matches(pw) {
-        log(format!("wrong password from {ip}"));
-        return ack_error(&mut rd, 1, "");
-    }
     let fps = (req_fps as u32).clamp(10, server.opts.max_fps);
     let want_spec = super::vdisplay::Spec::new(hello_screen, (req_w as u32, req_h as u32), fps);
     // If the outgoing session has 熄屏 on, or holds a virtual monitor with a different size, end
@@ -369,7 +420,7 @@ pub fn run(server: Arc<Server>, stream: TcpStream) {
     .or_else(|| displays::choose(&all, display_id));
     let Some(display) = chosen else {
         log("no display to capture");
-        return ack_error(&mut rd, 3, super::reason::NO_DISPLAY);
+        return ack_error(&mut stream, &mut host_sealer, 3, super::reason::NO_DISPLAY);
     };
 
     let token = {
@@ -381,7 +432,7 @@ pub fn run(server: Arc<Server>, stream: TcpStream) {
     let ctl = Arc::new(Ctl {
         stop: AtomicBool::new(false),
         hello_sent: AtomicBool::new(false),
-        tcp: Mutex::new(stream),
+        tcp: Mutex::new(SecureWriter { tcp: stream, sealer: host_sealer }),
         keyframe: AtomicBool::new(false),
         last_keyframe_us: AtomicU64::new(0),
         hidden: AtomicBool::new(false),
@@ -440,6 +491,8 @@ pub fn run(server: Arc<Server>, stream: TcpStream) {
             token,
             ip,
             telemetry,
+            udp_controller_opener,
+            udp_host_sealer,
             Handlers {
                 mouse_move: Box::new(move |x, y| i1.mouse_move(x, y)),
                 mouse_rel: Box::new(move |dx, dy| i2.mouse_rel(dx, dy)),
@@ -463,9 +516,11 @@ pub fn run(server: Arc<Server>, stream: TcpStream) {
             log(format!("failed to start: {e:#}"));
             // 4: the viewer says how to fix it (install the system service).
             if e.is::<super::capture::SecureDesktop>() {
-                ack_error(&mut rd, 4, "");
+                ctl.send(T_HELLO_ACK, &[4]);
             } else {
-                ack_error(&mut rd, 3, &super::reason::for_viewer(&e, "开始推流时"));
+                let mut body = vec![3];
+                body.extend_from_slice(super::reason::for_viewer(&e, "开始推流时").as_bytes());
+                ctl.send(T_HELLO_ACK, &body);
             }
             session.stop("start failed", 0);
             server.finished(&session);
@@ -547,7 +602,7 @@ pub fn run(server: Arc<Server>, stream: TcpStream) {
         *session.clipboard.lock().unwrap() = Some(cb);
     }
 
-    while let Ok((ty, body)) = read_msg(&mut rd) {
+    while let Ok((ty, body)) = secure::read_secure_msg(&mut rd, &mut controller_opener) {
         dispatch(&session, &inj, ty, &body);
     }
     let reason = ctl.fail.lock().unwrap().take().unwrap_or_else(|| "connection closed".into());
@@ -556,13 +611,13 @@ pub fn run(server: Arc<Server>, stream: TcpStream) {
 }
 
 /// The viewer's file connection (FILE_HELLO with the current session's token, from its address).
-fn files_connect(server: &Server, stream: TcpStream, ip: Ipv4Addr, body: &[u8]) {
+fn files_connect_secure(server: &Server, stream: secure::SecureTcpStream, ip: Ipv4Addr, body: &[u8]) {
     let token = FileLink::hello_token(body);
     let cur = server.current.lock().unwrap().clone();
     let Some(s) = cur.filter(|s| Some(s.token) == token && s.ip == ip && s.started.load(Relaxed) && !s.stopped.load(Relaxed))
     else {
         log(format!("file connection from {ip} refused: no such session"));
-        return FileLink::reject(stream);
+        return FileLink::reject_secure(stream);
     };
     let weak = Arc::downgrade(&s);
     let ev: EventFn = Arc::new(move |e: FileEvent| {
@@ -591,7 +646,7 @@ fn files_connect(server: &Server, stream: TcpStream, ip: Ipv4Addr, body: &[u8]) 
         Purpose::Save => super::user_downloads(),
         _ => super::user_stage(),
     });
-    match FileLink::accept(stream, dest, ev) {
+    match FileLink::accept_secure(stream, dest, ev) {
         Ok(link) => {
             log(format!("file connection from {ip}"));
             link.set_shelf(s.shelf.clone());

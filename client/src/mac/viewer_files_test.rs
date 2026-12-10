@@ -4,10 +4,9 @@
 use serde_json::Value;
 use std::ffi::{c_char, CStr, CString};
 use std::net::TcpListener;
-use std::os::fd::IntoRawFd;
+use std::os::fd::{AsRawFd, IntoRawFd};
 use std::path::PathBuf;
 use uulan_core::files::FileLink;
-use uulan_core::net::read_msg;
 use uulan_core::proto::{CLIP_FILES, FILE_HELLO};
 use uulan_mobile::*;
 
@@ -39,14 +38,26 @@ fn bidir_mac_ffi_clip_round_trip() {
     let port = listener.local_addr().unwrap().port();
 
     let accept_t = std::thread::spawn(move || {
-        let (mut s, _) = listener.accept().unwrap();
-        let (ty, body) = read_msg(&mut s).unwrap();
+        let (s, _) = listener.accept().unwrap();
+        let password = CString::new("mac ffi file test password").unwrap();
+        let mut purpose = 255;
+        let mut error = std::ptr::null_mut();
+        let secure = unsafe { uulan_host_secure_begin(s.as_raw_fd(), password.as_ptr(), &mut purpose, &mut error) };
+        assert!(!secure.is_null(), "host PAKE failed");
+        assert_eq!(purpose, 1);
+        let mut ty = 0;
+        let mut payload = std::ptr::null_mut();
+        let mut payload_len = 0;
+        assert!(unsafe { uulan_host_secure_read_legacy(secure, &mut ty, &mut payload, &mut payload_len) });
         assert_eq!(ty, FILE_HELLO);
-        assert_eq!(FileLink::hello_token(&body), Some(token));
-        let ok = unsafe { crate::mac::uulan_host_file_accept(s.into_raw_fd(), token) };
+        let body = unsafe { std::slice::from_raw_parts(payload, payload_len) };
+        assert_eq!(FileLink::hello_token(body), Some(token));
+        unsafe { uulan_free_bytes(payload, payload_len) };
+        let ok = unsafe { crate::mac::uulan_host_file_accept_secure(s.into_raw_fd(), token, secure.cast()) };
         assert!(ok);
     });
 
+    viewer_bind_password_impl(viewer_id, "mac ffi file test password");
     let host_c = CString::new("127.0.0.1").unwrap();
     let mut err_ptr: *mut c_char = std::ptr::null_mut();
     let connected = unsafe { uulan_viewer_file_connect(viewer_id, host_c.as_ptr(), port, token, &mut err_ptr) };

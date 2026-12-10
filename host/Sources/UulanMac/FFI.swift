@@ -194,7 +194,7 @@ private var macHost: MacHost?
 
 /// Starts the host (main thread). Returns NULL on success, else the error (free with ls_free).
 /// Events: {"event":"host_status","peer":"…"|null}; for file transfer (handled in Rust):
-/// {"event":"file_conn","fd":N,"token":T} (the callback owns fd and answers FILE_HELLO),
+/// {"event":"file_conn","fd":N,"token":T,"secure":N} (the callback owns fd and PAKE state),
 /// {"event":"file_pull","token":T,"paths":[…]}, {"event":"session_end","token":T}.
 /// Calling it again only replaces the password and callback and turns it on.
 @_cdecl("ls_host_start")
@@ -223,8 +223,9 @@ public func ls_host_start(_ port: UInt16, _ password: UnsafePointer<CChar>, _ cb
         }
         emit(cb, ctx, ["event": "host_status", "peer": peer])
     }
-    host.server.onFileConnection = { fd, token in
-        emit(cb, ctx, ["event": "file_conn", "fd": Int(fd), "token": Int(token)])
+    host.server.onFileConnection = { fd, token, secure in
+        emit(cb, ctx, ["event": "file_conn", "fd": Int(fd), "token": Int(token),
+                       "secure": UInt64(UInt(bitPattern: secure))])
     }
     host.server.onFilePull = { token, paths in
         emit(cb, ctx, ["event": "file_pull", "token": Int(token), "paths": paths])

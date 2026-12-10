@@ -479,12 +479,17 @@ pub fn check_password(typed: &str) -> Result<&str, &'static str> {
     }
 }
 
-/// A random 6-digit password for a new host.
-pub fn new_password() -> String {
-    use std::hash::{BuildHasher, Hasher};
-    let mut h = std::collections::hash_map::RandomState::new().build_hasher();
-    h.write_u128(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0));
-    format!("{:06}", h.finish() % 1_000_000)
+/// A 128-bit host password from the operating system CSPRNG, rendered as 32 lowercase hex digits.
+pub fn new_password() -> Result<String, &'static str> {
+    let mut random = [0u8; 16];
+    getrandom::fill(&mut random).map_err(|_| "本机安全随机数不可用，无法生成主机密码")?;
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(32);
+    for byte in random {
+        out.push(HEX[(byte >> 4) as usize] as char);
+        out.push(HEX[(byte & 0x0f) as usize] as char);
+    }
+    Ok(out)
 }
 
 impl Config {
@@ -537,7 +542,10 @@ mod tests {
         assert!(check_password(&"x".repeat(32)).is_ok());
         assert_eq!(check_password(&"x".repeat(33)), Err("密码最多 32 个字符"));
         assert!(check_password("ab\tcd").is_err());
-        assert!(check_password(&new_password()).is_ok());
+        let password = new_password().unwrap();
+        assert_eq!(password.len(), 32);
+        assert!(password.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)));
+        assert!(check_password(&password).is_ok());
     }
 
     #[test]

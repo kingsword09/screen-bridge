@@ -329,14 +329,20 @@ mod tests {
 
     /// A host on 127.0.0.1 that answers Hello with `ack`; what does connect() say?
     fn refused_by(ack: Vec<u8>) -> String {
-        use crate::net::{connect, read_msg, write_msg, Params};
+        use crate::net::{connect, Params};
         let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = l.local_addr().unwrap().port();
         let host = std::thread::spawn(move || {
             let (mut s, _) = l.accept().unwrap();
-            let (ty, _) = read_msg(&mut s).unwrap();
+            let (ty, init) = crate::secure::read_handshake_message(&mut s).unwrap();
+            assert_eq!(ty, crate::secure::MSG_PAKE_INIT);
+            let (mut opener, mut sealer, _, _, _) =
+                crate::secure::host_handshake(&mut s, b"123456", &init).unwrap();
+            let (ty, _) = opener.read_message(&mut s).unwrap();
             assert_eq!(ty, crate::proto::T_HELLO);
-            write_msg(&mut s, crate::proto::T_HELLO_ACK, &ack).unwrap();
+            sealer
+                .write_message(&mut s, crate::proto::T_HELLO_ACK, &ack)
+                .unwrap();
         });
         let p = Params {
             width: 1920,

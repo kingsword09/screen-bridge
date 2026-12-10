@@ -26,6 +26,7 @@
 
 use crate::net::{read_msg, write_msg};
 use crate::proto::*;
+use crate::secure::{self, PakePurpose, SecureTcpStream};
 use serde_json::{json, Value};
 use std::collections::{HashMap, VecDeque};
 use std::fs::{self, File};
@@ -414,7 +415,7 @@ pub enum PasteStart {
 }
 
 struct Inner {
-    w: Mutex<TcpStream>,
+    w: Mutex<Box<dyn Write + Send>>,
     /// The same socket, to shut it down without waiting for a write in progress.
     sock: TcpStream,
     out: Mutex<Outbox>,
@@ -448,7 +449,7 @@ struct Inner {
 impl Inner {
     fn send(&self, ty: u8, payload: &[u8]) -> bool {
         let mut s = self.w.lock().unwrap();
-        write_msg(&mut s, ty, payload).is_ok()
+        write_msg(&mut *s, ty, payload).is_ok()
     }
 
     /// Sends from a thread that must not wait for the socket (the receive loop, a UI thread):
@@ -598,6 +599,7 @@ pub struct FileLink(Arc<Inner>);
 
 impl FileLink {
     /// Viewer side: opens the file connection for the session with `token`.
+    #[cfg(test)]
     pub fn connect(addr: SocketAddr, token: u32, dest: DestFn, ev: EventFn) -> anyhow::Result<FileLink> {
         use anyhow::{bail, Context};
         let mut s = TcpStream::connect_timeout(&addr, Duration::from_secs(3)).context("无法连接被控端")?;
@@ -614,6 +616,33 @@ impl FileLink {
         Ok(Self::start(s, dest, ev)?)
     }
 
+    /// Viewer side: opens the file connection with its own file-purpose PAKE and encrypted stream.
+    pub fn connect_secure(
+        addr: SocketAddr,
+        token: u32,
+        password: &[u8],
+        dest: DestFn,
+        ev: EventFn,
+    ) -> anyhow::Result<FileLink> {
+        use anyhow::{bail, Context};
+        let mut socket = TcpStream::connect_timeout(&addr, Duration::from_secs(3)).context("无法连接被控端")?;
+        socket.set_nodelay(true)?;
+        socket.set_read_timeout(Some(Duration::from_secs(10)))?;
+        let (sealer, opener, _, _) = secure::controller_handshake(&mut socket, password, PakePurpose::File)
+            .context("文件安全握手失败：请确认密码，并更新两端 ScreenBridge")?;
+        let mut stream = SecureTcpStream::new(socket, sealer, opener);
+        let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
+        write_msg(&mut stream, FILE_HELLO, &token.to_le_bytes())?;
+        match read_msg(&mut stream) {
+            Ok((FILE_HELLO, b)) if b.first() == Some(&0) => {}
+            Ok((FILE_HELLO, b)) if b.first() == Some(&2) => bail!("这个被控端（命令行版）不支持文件传输"),
+            Ok((FILE_HELLO, _)) => bail!("被控端拒绝了文件连接（会话已结束？）"),
+            _ => bail!("文件安全连接失败：被控端版本不兼容，请更新它"),
+        }
+        let _ = stream.set_read_timeout(None);
+        Ok(Self::start_secure(stream, dest, ev)?)
+    }
+
     /// Host side: reads the FILE_HELLO body (the first message, already read by the caller's
     /// accept loop), returns the token it carries.
     pub fn hello_token(body: &[u8]) -> Option<u32> {
@@ -621,24 +650,56 @@ impl FileLink {
     }
 
     /// Host side, once the token checked out: replies to FILE_HELLO and starts the link.
+    #[cfg(test)]
     pub fn accept(mut s: TcpStream, dest: DestFn, ev: EventFn) -> anyhow::Result<FileLink> {
         let _ = s.set_nodelay(true);
         write_msg(&mut s, FILE_HELLO, &[0])?;
         Ok(Self::start(s, dest, ev)?)
     }
 
+    /// Host side after PAKE has authenticated the independent file connection.
+    pub fn accept_secure(mut s: SecureTcpStream, dest: DestFn, ev: EventFn) -> anyhow::Result<FileLink> {
+        write_msg(&mut s, FILE_HELLO, &[0])?;
+        Ok(Self::start_secure(s, dest, ev)?)
+    }
+
     /// Host side: the token did not match the current session.
+    #[cfg(test)]
     pub fn reject(mut s: TcpStream) {
         let _ = write_msg(&mut s, FILE_HELLO, &[1]);
         let _ = s.shutdown(Shutdown::Both);
     }
 
+    /// Host side: token mismatch on an authenticated secure file channel.
+    pub fn reject_secure(mut s: SecureTcpStream) {
+        let _ = write_msg(&mut s, FILE_HELLO, &[1]);
+        let _ = s.shutdown(Shutdown::Both);
+    }
+
+    #[cfg(test)]
     fn start(s: TcpStream, dest: DestFn, ev: EventFn) -> io::Result<FileLink> {
+        let sock = s.try_clone()?;
+        let rd = s.try_clone()?;
+        Self::start_parts(Box::new(s), Box::new(rd), sock, dest, ev)
+    }
+
+    fn start_secure(s: SecureTcpStream, dest: DestFn, ev: EventFn) -> io::Result<FileLink> {
+        let sock = s.raw_clone()?;
+        let rd = s.try_clone()?;
+        Self::start_parts(Box::new(s), Box::new(rd), sock, dest, ev)
+    }
+
+    fn start_parts(
+        writer: Box<dyn Write + Send>,
+        reader: Box<dyn Read + Send>,
+        sock: TcpStream,
+        dest: DestFn,
+        ev: EventFn,
+    ) -> io::Result<FileLink> {
         // Both ends send (files go both ways), so both cap what is on its way.
-        let _ = socket2::SockRef::from(&s).set_send_buffer_size(FILE_SNDBUF);
-        let (rd, sock) = (s.try_clone()?, s.try_clone()?);
+        let _ = socket2::SockRef::from(&sock).set_send_buffer_size(FILE_SNDBUF);
         let inner = Arc::new(Inner {
-            w: Mutex::new(s),
+            w: Mutex::new(writer),
             sock,
             out: Mutex::new(Outbox { jobs: VecDeque::new(), next_id: 0, open: true }),
             out_cv: Condvar::new(),
@@ -658,7 +719,7 @@ impl FileLink {
             ev: ev.clone(),
         });
         let (i, e) = (inner.clone(), ev.clone());
-        std::thread::Builder::new().name("files-rx".into()).spawn(move || recv_loop(&i, rd, dest, e))?;
+        std::thread::Builder::new().name("files-rx".into()).spawn(move || recv_loop(&i, reader, dest, e))?;
         let i = inner.clone();
         std::thread::Builder::new().name("files-tx".into()).spawn(move || send_loop(&i, ev))?;
         Ok(FileLink(inner))
@@ -1331,7 +1392,7 @@ fn fetched(link: &Inner, purpose: Purpose, r: Result<Vec<PathBuf>, String>) {
     }
 }
 
-fn recv_loop(link: &Arc<Inner>, mut rd: TcpStream, dest: DestFn, ev: EventFn) {
+fn recv_loop(link: &Arc<Inner>, mut rd: Box<dyn Read + Send>, dest: DestFn, ev: EventFn) {
     let mut inc: Option<Incoming> = None;
     let mut stream: Option<StreamIn> = None;
     let why = loop {
@@ -1607,9 +1668,11 @@ fn recv_loop(link: &Arc<Inner>, mut rd: TcpStream, dest: DestFn, ev: EventFn) {
         s.pipe.finish(Err("连接已断开".into()));
     }
     link.shut();
+    // Preserve the previous TcpStream-reader behavior: once EOF/error ends the receive side,
+    // shut down the shared socket too so a blocked TX worker is released promptly.
+    let _ = link.sock.shutdown(Shutdown::Both);
     link.fail_wants();
     link.receiving.store(0, Relaxed);
-    let _ = rd.shutdown(Shutdown::Both);
     // Staged files go with the link (the session): they were only there to be pasted.
     for d in link.staged.lock().unwrap().drain(..) {
         let _ = fs::remove_dir_all(d);
@@ -2655,6 +2718,79 @@ mod tests {
         let (vtx, vrx) = channel();
         let viewer = FileLink::connect(addr, 42, viewer_dest, sink(vtx)).unwrap();
         (viewer, vrx, host.join().unwrap(), hrx)
+    }
+
+    fn secure_pair(host_dest: DestFn, viewer_dest: DestFn) -> (FileLink, Events, FileLink, Events) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let (htx, hrx) = channel();
+        let host = std::thread::spawn(move || {
+            let (mut raw, _) = listener.accept().unwrap();
+            let (kind, init) = secure::read_handshake_message(&mut raw).unwrap();
+            assert_eq!(kind, secure::MSG_PAKE_INIT);
+            let (opener, sealer, _, _, purpose) =
+                secure::host_handshake(&mut raw, b"test file password", &init).unwrap();
+            assert_eq!(purpose, PakePurpose::File);
+            let mut stream = SecureTcpStream::new(raw, sealer, opener);
+            let (ty, body) = read_msg(&mut stream).unwrap();
+            assert_eq!(ty, FILE_HELLO);
+            assert_eq!(FileLink::hello_token(&body), Some(42));
+            FileLink::accept_secure(stream, host_dest, sink(htx)).unwrap()
+        });
+        let (vtx, vrx) = channel();
+        let viewer = FileLink::connect_secure(addr, 42, b"test file password", viewer_dest, sink(vtx)).unwrap();
+        (viewer, vrx, host.join().unwrap(), hrx)
+    }
+
+    #[test]
+    fn secure_file_connection_encrypts_and_transfers_file_bytes() {
+        let (src, to_host, to_viewer) = (tmpdir("secure-file-src"), tmpdir("secure-file-host"), tmpdir("secure-file-viewer"));
+        let contents = b"file bytes stay inside authenticated TCP records";
+        let source = src.join("private.txt");
+        fs::write(&source, contents).unwrap();
+        let (viewer, _vrx, _host, hrx) = secure_pair(to(&to_host), to(&to_viewer));
+        assert!(viewer.send(vec![source]));
+        assert!(matches!(end_of(&hrx, Dir::Recv), FileEvent::Done { .. }));
+        assert_eq!(fs::read(to_host.join("private.txt")).unwrap(), contents);
+        drop(viewer);
+        for dir in [src, to_host, to_viewer] {
+            let _ = fs::remove_dir_all(dir);
+        }
+    }
+
+    #[test]
+    fn secure_file_connection_rejects_a_wrong_session_token_inside_the_encrypted_stream() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let host = std::thread::spawn(move || {
+            let (mut raw, _) = listener.accept().unwrap();
+            let (kind, init) = secure::read_handshake_message(&mut raw).unwrap();
+            assert_eq!(kind, secure::MSG_PAKE_INIT);
+            let (opener, sealer, _, _, purpose) =
+                secure::host_handshake(&mut raw, b"test file password", &init).unwrap();
+            assert_eq!(purpose, PakePurpose::File);
+            let mut stream = SecureTcpStream::new(raw, sealer, opener);
+            let (kind, body) = read_msg(&mut stream).unwrap();
+            assert_eq!(kind, FILE_HELLO);
+            let live_token = 7;
+            if FileLink::hello_token(&body) != Some(live_token) {
+                FileLink::reject_secure(stream);
+            } else {
+                panic!("unexpectedly accepted a mismatched session token");
+            }
+        });
+
+        let error = FileLink::connect_secure(
+            addr,
+            42,
+            b"test file password",
+            Arc::new(default_dest),
+            sink(channel().0),
+        )
+        .err()
+        .expect("a mismatched session token must not start file transfer");
+        assert!(error.to_string().contains("拒绝了文件连接"), "{error:#}");
+        host.join().unwrap();
     }
 
     /// Saved batches into `d`, staged ones into `d/.stage`.

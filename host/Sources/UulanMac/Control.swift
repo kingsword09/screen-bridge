@@ -41,7 +41,7 @@ final class ControlServer {
     /// File transfer lives in Rust (crates/core/src/files.rs); without these (the command-line
     /// host) file connections are answered "not available". Any thread.
     /// A checked file connection: the handler owns `fd` from then on and answers FILE_HELLO.
-    var onFileConnection: ((_ fd: Int32, _ token: UInt32) -> Void)?
+    var onFileConnection: ((_ fd: Int32, _ token: UInt32, _ secure: OpaquePointer) -> Void)?
     /// The viewer asked for the files copied on this Mac (`paths` may be empty).
     var onFilePull: ((_ token: UInt32, _ paths: [String]) -> Void)?
     /// The viewer announced copied files (CLIP_FILES); optional hook for tests (when set,
@@ -126,7 +126,6 @@ final class ControlServer {
                 }
                 if cfd < 0 { continue }
                 guard let self = self else { close(cfd); return }
-                guard self.enabled else { close(cfd); continue }
                 self.handle(fd: cfd, peer: peer)
             }
         }
@@ -140,19 +139,44 @@ final class ControlServer {
         setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
         log("TCP connection from \(ipString(peer.sin_addr.s_addr))")
         let t = Thread { [self] in
-            // The first message says what the connection is: a session (Hello) or the file
-            // connection of the current one (FILE_HELLO).
-            var tv = timeval(tv_sec: 10, tv_usec: 0)
-            setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
-            let first = readMessage(fd)
-            tv = timeval(tv_sec: 0, tv_usec: 0)
-            setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
-            guard let (type, payload) = first else { close(fd); return }
-            if type == P.fileHello {
-                fileConnection(fd: fd, peerIP: peer.sin_addr.s_addr, payload: payload)
+            var purpose: UInt8 = 0
+            var err: UnsafeMutablePointer<CChar>?
+            let password = self.password
+            let secure = password.withCString { uulan_host_secure_begin(fd, $0, &purpose, &err) }
+            guard let secure else {
+                if let err { log(String(cString: err)); uulan_free_string(err) }
+                close(fd)
                 return
             }
-            let s = Session(fd: fd, peerIP: peer.sin_addr.s_addr, opts: opts, udp: udp,
+            var type: UInt8 = 0
+            var data: UnsafeMutablePointer<UInt8>?
+            var len = 0
+            let readOk = purpose == 1
+                ? uulan_host_secure_read_legacy(secure, &type, &data, &len)
+                : uulan_host_secure_read(secure, &type, &data, &len)
+            guard readOk else {
+                uulan_host_secure_free(secure)
+                close(fd)
+                return
+            }
+            let payload = data.map { Array(UnsafeBufferPointer(start: $0, count: len)) } ?? []
+            uulan_free_bytes(data, len)
+            if purpose == 1 {
+                guard type == P.fileHello else { uulan_host_secure_free(secure); close(fd); return }
+                fileConnection(fd: fd, peerIP: peer.sin_addr.s_addr, payload: payload, secure: secure)
+                return
+            }
+            guard purpose == 0, type == P.hello else { uulan_host_secure_free(secure); close(fd); return }
+            guard self.enabled else {
+                let reason = Array("对方 Mac 上的 ScreenBridge 关掉了「允许被控」：在那台 Mac 的「本机」页打开它".utf8)
+                var body: [UInt8] = [3]
+                body.append(contentsOf: reason)
+                body.withUnsafeBufferPointer { _ = uulan_host_secure_write(secure, P.helloAck, $0.baseAddress, $0.count) }
+                uulan_host_secure_free(secure)
+                close(fd)
+                return
+            }
+            let s = Session(fd: fd, secure: secure, peerIP: peer.sin_addr.s_addr, opts: opts, udp: udp,
                             telemetryLogger: telemetryLogger, server: self)
             s.run(first: (type, payload))
         }
@@ -161,35 +185,39 @@ final class ControlServer {
         t.start()
     }
 
-    private func fileConnection(fd: Int32, peerIP: UInt32, payload: [UInt8]) {
+    private func fileConnection(fd: Int32, peerIP: UInt32, payload: [UInt8], secure: OpaquePointer) {
         var r = Reader(payload)
         let token = r.u32()
         lock.lock()
         let s = current
         lock.unlock()
-        let reply = { (status: UInt8) in
-            var w = Writer(capacity: 6)
-            w.u32(2); w.u8(P.fileHello); w.u8(status)
-            _ = w.bytes.withUnsafeBytes { Darwin.send(fd, $0.baseAddress!, w.bytes.count, 0) }
+        let reject = { (status: UInt8) in
+            let body = [status]
+            body.withUnsafeBufferPointer {
+                _ = uulan_host_secure_write(secure, P.fileHello, $0.baseAddress, $0.count)
+            }
+            uulan_host_secure_free(secure)
             Darwin.shutdown(fd, SHUT_RDWR)
             Darwin.close(fd)
         }
         guard let s, let token, s.token == token, s.peerIP == peerIP, s.isLive else {
             log("file connection from \(ipString(peerIP)) refused: no such session")
-            reply(1); return
+            reject(1); return
         }
-        guard let handler = onFileConnection else { reply(2); return }
+        guard let handler = onFileConnection else { reject(2); return }
         log("file connection from \(ipString(peerIP))")
-        handler(fd, token)
+        handler(fd, token, secure)
     }
 
     /// Called by a session once its password checked out: it becomes the active one.
-    fileprivate func activate(_ s: Session) {
+    fileprivate func activate(_ s: Session) -> Bool {
         lock.lock()
+        guard _enabled else { lock.unlock(); return false }
         let old = current
         current = s
         lock.unlock()
         if old !== s { old?.stop(reason: "replaced by new connection", bye: P.byeReplaced) }
+        return true
     }
 
     fileprivate func sessionEnded(_ s: Session) {
@@ -218,6 +246,7 @@ final class ControlServer {
 
 final class Session {
     private let fd: Int32
+    private let secure: OpaquePointer
     fileprivate let peerIP: UInt32
     private let opts: HostOptions
     private let udp: UdpServer
@@ -337,9 +366,10 @@ final class Session {
     private var lastTelemetryReceivedUs: UInt64 = 0
     private var pendingTelemetryDeltas: [ClientTelemetryDelta] = []
 
-    init(fd: Int32, peerIP: UInt32, opts: HostOptions, udp: UdpServer,
+    init(fd: Int32, secure: OpaquePointer, peerIP: UInt32, opts: HostOptions, udp: UdpServer,
          telemetryLogger: TelemetryLogger, server: ControlServer) {
         self.fd = fd
+        self.secure = secure
         self.peerIP = peerIP
         self.opts = opts
         self.udp = udp
@@ -349,6 +379,9 @@ final class Session {
 
     deinit {
         closeFd()
+        // The control reader can be blocked in the Rust FFI while stop() shuts the socket down.
+        // Keep the opaque state alive until this Session and its run loop are both released.
+        uulan_host_secure_free(secure)
     }
 
     func run(first: (UInt8, [UInt8])) {
@@ -365,10 +398,11 @@ final class Session {
         }
         guard let reqW = r.u16(), let reqH = r.u16(), let reqFps = r.u16(), let reqKbps = r.u32(),
               let codec = r.u8(), let flags = r.u8(), let displayId = r.u32(),
-              let pwLen = r.u16(), let pwBytes = r.bytes(Int(pwLen)) else {
+              let pwLen = r.u16() else {
             log("malformed Hello: rejected")
             sendAck(status: 3, reason: ViewerReason.badHello); return
         }
+        guard pwLen == 0 else { sendAck(status: 3, reason: ViewerReason.badHello); return }
         // Trailers (older viewers stop before either): the window's viewport (u16 w, h; 0x0 = none;
         // not used here), then the viewer's screen (u16 w, h, scale in percent).
         _ = r.u16(); _ = r.u16()
@@ -376,13 +410,13 @@ final class Session {
         if let sw = r.u16(), let sh = r.u16(), let sc = r.u16(), sw > 0, sh > 0 {
             viewerScreen = (Int(sw), Int(sh), Int(sc))
         }
-        guard let server = server, constantTimeEqual(pwBytes, Array(server.password.utf8)) else {
-            log("wrong password from \(ipString(peerIP))")
-            sendAck(status: 1); return
-        }
+        guard let server = server else { return }
         var sndTv = timeval(tv_sec: 2, tv_usec: 0)
         setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &sndTv, socklen_t(MemoryLayout<timeval>.size))
-        server.activate(self)
+        guard server.activate(self) else {
+            sendAck(status: 3, reason: "对方 Mac 上的 ScreenBridge 关掉了「允许被控」：在那台 Mac 的「本机」页打开它")
+            return
+        }
 
         let hevc = codec == 1
         let negotiatedFps = max(10, min(opts.maxFps, Int(reqFps)))
@@ -559,7 +593,7 @@ final class Session {
         self.pace = PaceController()
 
         udp.setPaceMbps(pace.mbps)
-        udp.beginSession(token: token, peerIP: peerIP, telemetryEnabled: telemetryEnabled)
+        udp.beginSession(token: token, peerIP: peerIP, telemetryEnabled: telemetryEnabled, secure: secure)
         let udp = self.udp
         let sessionToken = self.token
         let output: VideoEncoder.Output = { data, key, cap, encDone, fid in
@@ -1588,13 +1622,15 @@ final class Session {
             log("privacy screen off (session ended)")
         }
         if wasStarted { server?.sessionEnded(self) }
+        // activate() installs this Session before screen startup; failed startup sessions must be
+        // removed too or the server retains their socket/PAKE state indefinitely.
+        server?.publish(self, nil)
         if wasStarted {
             telemetryLogger.logEvent([
                 "event": "session_end",
                 "reason": reason,
             ])
             telemetryLogger.flushSync()
-            server?.publish(self, nil)
             log("session ended (\(reason))")
         }
     }
@@ -1613,22 +1649,21 @@ final class Session {
         fdLock.unlock()
     }
 
-    private func readMessage() -> (UInt8, [UInt8])? { UulanMac.readMessage(fd) }
+    private func readMessage() -> (UInt8, [UInt8])? {
+        var kind: UInt8 = 0
+        var data: UnsafeMutablePointer<UInt8>?
+        var len = 0
+        guard uulan_host_secure_read(secure, &kind, &data, &len) else { return nil }
+        defer { uulan_free_bytes(data, len) }
+        return (kind, data.map { Array(UnsafeBufferPointer(start: $0, count: len)) } ?? [])
+    }
 
     func send(_ type: UInt8, _ payload: [UInt8]) {
-        var w = Writer(capacity: payload.count + 5)
-        w.u32(UInt32(payload.count + 1))
-        w.u8(type)
-        w.raw(payload)
         writeLock.lock()
         defer { writeLock.unlock() }
         guard !sendClosed else { return }
-        var sent = 0
-        let total = w.bytes.count
-        while sent < total {
-            let r = w.bytes.withUnsafeBytes { Darwin.send(fd, $0.baseAddress! + sent, total - sent, 0) }
-            if r <= 0 { return }
-            sent += r
+        payload.withUnsafeBufferPointer { buf in
+            _ = uulan_host_secure_write(secure, type, buf.baseAddress, buf.count)
         }
     }
 
