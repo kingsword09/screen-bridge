@@ -1,0 +1,31 @@
+[package]
+name = "screenbridge-signaling"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+description = "Self-hosted ephemeral rendezvous signaling for ScreenBridge"
+
+[[bin]]
+name = "screenbridge-signal"
+path = "src/main.rs"
+
+[dependencies]
+axum = { version = "0.8", features = ["ws"] }
+base64 = "0.22"
+futures-util = "0.3"
+getrandom = { version = "0.4", features = ["sys_rng"] }
+hmac = "0.12"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha1 = "0.10"
+screenbridge-core = { path = "../core" }
+thiserror = "2"
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+zeroize = "1.9"
+tower = { version = "0.5", features = ["util"] }
+
+[dev-dependencies]
+tokio-tungstenite = "0.28"

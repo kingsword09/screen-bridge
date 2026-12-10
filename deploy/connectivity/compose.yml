@@ -1,0 +1,63 @@
+services:
+  signaling:
+    build:
+      context: ../..
+      dockerfile: deploy/connectivity/Dockerfile
+    restart: unless-stopped
+    environment:
+      SCREENBRIDGE_SIGNAL_BIND: 0.0.0.0:8787
+      SCREENBRIDGE_TURN_URLS: ${SCREENBRIDGE_TURN_URLS:?set self-hosted STUN/TURN URLs}
+      SCREENBRIDGE_TURN_SHARED_SECRET: ${TURN_SHARED_SECRET:?set a random TURN shared secret}
+    expose:
+      - "8787"
+    networks:
+      - screenbridge
+
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    environment:
+      SCREENBRIDGE_SIGNAL_DOMAIN: ${SCREENBRIDGE_SIGNAL_DOMAIN:?set the public signaling DNS name}
+    ports:
+      - "80:80/tcp"
+      - "443:443/tcp"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile.example:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - signaling
+    networks:
+      - screenbridge
+
+  coturn:
+    image: coturn/coturn:4.6.3
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - -n
+      - --log-file=stdout
+      - --realm=${TURN_REALM:?set the TURN DNS name}
+      - --use-auth-secret
+      - --static-auth-secret=${TURN_SHARED_SECRET:?set a random TURN shared secret}
+      - --external-ip=${TURN_EXTERNAL_IP:?set this server's public IPv4 address}
+      - --listening-port=3478
+      - --tls-listening-port=5349
+      - --min-port=49160
+      - --max-port=49200
+      - --cert=/etc/coturn/fullchain.pem
+      - --pkey=/etc/coturn/privkey.pem
+      - --no-cli
+      - --no-multicast-peers
+      - --no-loopback-peers
+      - --fingerprint
+    volumes:
+      - ./certs:/etc/coturn:ro
+
+networks:
+  screenbridge:
+
+volumes:
+  caddy_data:
+  caddy_config:

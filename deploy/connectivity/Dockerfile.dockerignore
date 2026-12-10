@@ -1,0 +1,10 @@
+.git
+.github
+target
+dist
+mobile/**/build
+mobile/**/.gradle
+**/.DS_Store
+**/*.xcframework
+**/*.a
+**/*.so
