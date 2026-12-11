@@ -6,8 +6,8 @@
 
 | 协议 | 依赖/许可证 | 当前本地验证 | 允许进入产品的安全基线 | 尚缺证据 |
 |---|---|---|---|---|
-| Windows RDP | IronRDP 0.17.0 及子 crate，MIT OR Apache-2.0；workspace 需要 Rust 1.94 级别的 IronRDP 版本 | `screenbridge-rdp-connector` 已能编译；5 个安全/input 集成测试加 1 个凭据移交单测覆盖 CredSSP/NLA、legacy security 拒绝、证书 pin 决策和 Set-1 鼠标/键盘映射 | 只允许 CredSSP/NLA；关闭 Standard RDP 与 TLS-only；rustls strict 平台根证书校验，用户确认只作用于当前 endpoint 的证书指纹；凭据移入 IronRDP connector 后清空配置副本，不能进入 ScreenBridge PAKE 或日志 | 受控 Windows Pro/Server endpoint 的首帧、输入、错误密码、证书拒绝和断线实测；当前环境没有 RDP host |
-| Apple Screen Sharing / RFB | `vnc-rs` 0.6.1 为 MIT OR Apache-2.0；LibVNCClient 为 GPL-2.0-or-later，默认不纳入发行 | 本机可确认 macOS 的 `com.apple.ScreenSharing` app 注册 `vnc://`；Apple 官方文档说明内置服务与 VNC compatibility-password 的安全差异；本机 5900 未监听，未做真实握手 | 只有能证明认证后 framebuffer/input 也受保护的 Apple 安全模式才可内嵌；Apple ARD type 30 的凭据认证不能单独视为全会话加密；否则明确启动系统 Screen Sharing app 或拒绝弱 VNC | 受控 macOS Screen Sharing endpoint 的安全类型探测、抓包和真实账号/锁屏互通 |
+| Windows RDP | IronRDP 0.12/0.13 low-level 子 crate，MIT OR Apache-2.0；workspace 要求 Rust 1.94 | `screenbridge-rdp-connector` 可编译；5 个安全/input 集成测试和 1 个凭据移交单测覆盖 CredSSP/NLA、legacy 拒绝、证书策略及 Set-1 输入映射 | 首期选 IronRDP 内嵌候选；只允许 CredSSP/NLA、TLS strict 平台根证书或 endpoint-scoped pin；关闭 Standard RDP/TLS-only；凭据只交给 connector 并清空配置副本。通过真实 endpoint 验收前不启用产品入口 | 用户确认有 Windows Pro/Server 电脑，但它在远程网络；尚无 endpoint 地址/路由，首帧、输入、错误密码、证书拒绝、断线未实测 |
+| Apple Screen Sharing / RFB | `vnc-rs` 0.6.1 为 MIT OR Apache-2.0；LibVNCClient 为 GPL-2.0-or-later，默认不纳入发行 | 受控 `192.168.1.102:5900` 返回 Apple `RFB 003.889`，安全类型 30/33/35/36，不含 VNCAuth type 2。用户随后通过 macOS `com.apple.ScreenSharing` 的 `vnc://` 入口成功连接；尚未确认实际协商类型，也未读取会话载荷。 | 当前选择 macOS 原生 Screen Sharing app 作为唯一 Apple 连接路径，并明确标注由系统托管、ScreenBridge 未验证会话加密。嵌入式 RFB 默认关闭；只有证明认证后 framebuffer/input 全程加密的类型才允许启用。 | 仍需验证 type 33/35/36 的全会话保护、原生 viewer 实际协商类型及锁屏/断线行为；VNC compatibility-password 配置和错误凭据也未覆盖 |
 
 ## RDP PoC 构建信息
 
@@ -37,11 +37,12 @@
 
   可选设置 `SCREENBRIDGE_RDP_POC_FRAME_OUT=/private/tmp/rdp-frame.ppm` 将首帧保存为 PPM，方便确认不是只有握手成功。
 
-- 当前可用 target 证据：本机没有受控 Windows Pro/Server RDP endpoint；Windows GNU 交叉构建也缺 `x86_64-w64-mingw32-gcc`。macOS target Rust check 可执行，但不能替代 Windows RDP endpoint 互通。
-- 本机 Apple endpoint：macOS 13.7.8 Intel，系统 `com.apple.ScreenSharing` 注册 `vnc://`，TCP 5900 未监听。没有更改系统共享/防火墙设置。
+- 当前可用 target 证据：用户确认有一台远程 Windows 电脑，但它不在控制端局域网；尚无 endpoint 地址/网络路由信息，未运行 RDP PoC。Windows GNU 交叉构建也缺 `x86_64-w64-mingw32-gcc`。macOS target Rust check 可执行，但不能替代 Windows RDP endpoint 互通。
+- Apple endpoint：局域网 `kingswords-MacBook-Air.local` (`192.168.1.102`) 的 TCP 5900 已开启。先做了无凭据 RFB security-list probe；用户之后通过 macOS 13.7.8 Intel 控制端的系统 `com.apple.ScreenSharing` `vnc://` handler 登录并确认连接。`lsof` 只证明 TCP 会话已建立；本机系统日志没有报告协商的 RFB 类型，当前用户没有 packet-capture 权限，因此没有检查认证后 framebuffer/input 载荷，也未记录凭据或桌面内容。
 
 ## 选择结论
 
-1. RDP 继续以 IronRDP low-level connector/session 为首选，但不会直接使用其默认高层 TLS 入口，因为该入口默认接受无效证书。
-2. Apple 先做安全类型探测。若 Apple 内置服务只提供认证后未加密的 RFB 流，ScreenBridge 不能把 `vnc-rs` type 30 作为安全内嵌连接；macOS 可提供系统 `vnc://` launcher，并在 UI 中标明由系统 Screen Sharing 托管。
-3. 只有在真实 endpoint、证书/安全类型、首帧、输入、断线和错误凭据矩阵都通过后，才进入统一桌面 viewer adapter。移动端兼容协议不在首期范围。
+1. RDP 选择 IronRDP low-level connector/session 作为内嵌实现候选；不采用其默认高层 TLS 入口，因为该入口默认接受无效证书。真实 Windows endpoint 验收前，不向用户开放连接入口。
+2. Apple 当前只选择 macOS 原生 `vnc://` launcher，并标注系统托管且 ScreenBridge 未验证安全模式。嵌入式 `vnc-rs` type 30 不可用；其他 Apple 类型通过全会话加密验证前也不可用。
+3. RDP 和 Apple 首期都要求 endpoint 可由当前网络直接到达（包括用户配置的 VPN/路由）；没有参与会合的目标端 gateway 时，ScreenBridge ICE/TURN 显示 unsupported，不自动切协议或改路由。
+4. 统一桌面 viewer adapter 的 connector 启用仍受任务 1.1/1.2 的真实 endpoint、首帧、输入、断线和错误凭据验收门控。移动端兼容协议不在首期范围。

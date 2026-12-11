@@ -9,7 +9,7 @@ See proposal.md - Why. 当前 viewer 以 `SessionRequest` 和 ScreenBridge v3 `C
 | 方案 | 可复用点 | 重要限制 |
 |---|---|---|
 | RDP | IronRDP meta crate 0.17.0 为 MIT OR Apache-2.0，列出 TLS/NLA/CredSSP 与 native client；其配套高层 crate 版本仍映射到 `ironrdp-connector` 0.10 / `ironrdp-tls` 0.2。当前 PoC 使用独立发布的 low-level `ironrdp-connector`/`ironrdp-session` 0.12/0.13 系列（MIT OR Apache-2.0），其中 `ironrdp-tls` 0.3 增加 strict platform-root validation 和 endpoint certificate callback。 | ActiveX 是 Windows COM 控件，不能作为 macOS 的统一实现。IronRDP `ironrdp-client` 0.1.0 高层 `RdpClient` 直接调用 `ironrdp-tls` 0.2 的默认升级路径，而该版本没有可配置证书验证并接受无效证书；不得直接使用该路径。RDP 目标必须已启用服务并接受入站连接；Home 等不能作为 RDP host 的 edition 会失败。使用 RDP Gateway 与 ScreenBridge 自有 TURN 是不同路径能力。 |
-| Apple Screen Sharing / RFB | 本机 macOS 的 `com.apple.ScreenSharing` app 注册 `vnc://` URL scheme，可由用户自己的连接入口调用。`vnc-rs` 0.6.1 是 MIT OR Apache-2.0、纯 Rust RFB 客户端，并实现 Apple ARD security type 30；其仓库的验证说明报告曾与内置 macOS 服务互通。 | Apple 官方指南警告非 Apple VNC 的控制数据可能未加密，VNC 密码以不安全方式保存；`vnc-rs` 自己说明 type 30 认证后的 RFB 流不加密。Apple 高性能屏幕共享要求两端为 Apple Silicon Mac、macOS Sonoma 或更新版本、UDP 5900–5902，Windows viewer 不满足条件。 |
+| Apple Screen Sharing / RFB | macOS 的 `com.apple.ScreenSharing` app 注册 `vnc://` URL scheme，可由 ScreenBridge 的连接入口调用。`vnc-rs` 0.6.1 是 MIT OR Apache-2.0、纯 Rust RFB 客户端，只实现 Apple ARD security type 30；其仓库验证记录报告曾与内置 macOS 服务互通。已对局域网 `192.168.1.102:5900` 做无凭据 probe，收到 `RFB 003.889`，服务通告 30/33/36/35，不含 VNCAuth type 2。 | Apple 官方指南警告非 Apple VNC 控制数据可能未加密且 VNC password 存储不安全；`vnc-rs` 说明 type 30 认证后的 RFB 流不加密。type 33/35/36 的完整会话保护及系统 viewer behavior 尚未验证。Apple 高性能屏幕共享要求两端 Apple Silicon Mac、macOS Sonoma 或更新版本、UDP 5900–5902，Windows viewer 不满足条件。 |
 | 其他 VNC 引擎 | LibVNCClient 文档列出 Apple ARD、TLS、VeNCrypt 等安全类型。 | LibVNCServer/Client 为 GPL-2.0-or-later；ScreenBridge 当前 MIT 代码不能直接链接该库而不处理整体分发许可。 |
 
 调研来源：
@@ -52,7 +52,7 @@ FreeRDP 是备选：Apache-2.0、平台覆盖成熟，但作为 C/CMake 子构�
 
 ### Apple 连接按加密能力选择内嵌或系统 connector
 
-ScreenBridge 自己提供 Apple Screen Sharing 连接入口。先测试 Apple 内置服务当前通告的 RFB/ARD 安全类型和每种模式的完整会话保护：type 30 只能视为身份认证，不能据凭据块加密推断后续 framebuffer/input 已加密。若可嵌入的 Apple 类型未能保护整个会话，则不得把 `vnc-rs` type 30 作为公网或无提示的安全连接；ScreenBridge 可通过 macOS `vnc://` handler 启动 Apple 的系统 Screen Sharing app，并将其标记为外部窗口/系统托管会话，或将嵌入式 Apple connector 标为不可用。真正的内嵌 path 只有在安全类型、证书/主机身份处理和实机互通都通过后才启用。
+ScreenBridge 自己提供 Apple Screen Sharing 连接入口。先测试 Apple 内置服务已观测到的 30/33/35/36 RFB 安全类型和每种模式的完整会话保护：type 30 只能视为身份认证，不能据凭据块加密推断后续 framebuffer/input 已加密。若可嵌入的 Apple 类型未能保护整个会话，则不得把 `vnc-rs` type 30 作为公网或无提示的安全连接；ScreenBridge 可通过 macOS `vnc://` handler 启动 Apple 的系统 Screen Sharing app，并将其标记为外部窗口/系统托管会话，或将嵌入式 Apple connector 标为不可用。真正的内嵌 path 只有在安全类型、证书/主机身份处理和实机互通都通过后才启用。
 
 LibVNCClient 不作为默认依赖，因为其 GPL-2.0-or-later 许可与当前发行策略不兼容。Apple 的 High Performance screen sharing 是 Apple Silicon Mac 到 Mac 的专属能力，不能作为 Windows viewer 的替代 RFB connector。
 

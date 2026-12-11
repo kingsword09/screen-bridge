@@ -32,3 +32,4 @@
 ## Workflow follow-up
 
 - 根据评估结果另行提出 Android 被控实现、iOS 仅共享实现或明确不支持的后续 change；本 change 不把实验结果直接发布为完整移动被控能力。
+- 真机/模拟器和 Xcode 接手环境要求及当前证据见 [跨设备验收交接](../../../docs/handoff-device-validation.md)。

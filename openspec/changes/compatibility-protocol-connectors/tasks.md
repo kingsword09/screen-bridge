@@ -5,8 +5,9 @@
 - [ ] 1.1 在受控 Windows Pro/Server endpoint 上以 IronRDP 0.12/0.13 low-level connector/session PoC 完成 CredSSP/NLA、TLS 和证书验证 callback、桌面图像输出及键鼠输入；确认禁用 TLS-only/legacy 安全协商；覆盖错误凭据、未信任证书和断线，并记录 MSRV、feature/license 清单与构建依赖。
   - 已加入 `crates/rdp-connector` 和 `rdp-poc`：low-level connector/session、rustls strict certificate callback、CredSSP-only 协商、Set-1 输入映射、首帧输出及按需 PPM frame 导出；5 个安全/input 集成测试与 1 个凭据移交单测通过。MSRV 1.94；Windows、macOS target 依赖图 license checker 均通过；macOS target check 通过。真实 Windows Pro/Server endpoint 尚未提供，因此首帧、真实输入、错误密码和断线仍未验收；Windows 本地交叉检查另受缺少 MinGW GCC 限制，任务不勾选。
 - [ ] 1.2 在受控 macOS Screen Sharing endpoint 上探测实际通告的 RFB/Apple 安全类型，分别验证 Apple ARD、Apple 原生 `vnc://` 客户端和 VNC compatibility-password 配置；抓包确认认证后 framebuffer/keyboard 是否加密，禁止记录真实凭据，产出安全类型/系统版本/客户端矩阵。
-  - 已确认本机 macOS 13.7.8 为 Intel，系统 `com.apple.ScreenSharing` 注册 `vnc://`；本机 TCP 5900 当前无 listener，未改变系统共享设置。Apple 官方文档说明非 Apple VNC 会话的控制数据可能未加密；`vnc-rs` 的 type 30 是加密凭据认证，但认证后 RFB 流未加密。真实安全类型/抓包/互通仍待受控 Mac endpoint，任务不勾选。
-- [ ] 1.3 依据两个 PoC 写出 connector 选择记录：RDP 内嵌方案、Apple 内嵌或系统 app 路径、每种模式允许的加密等级与网络可达要求；`cargo test -p screenbridge-core`、license 检查脚本和设计矩阵均通过后才继续实现。
+  - 已对受控局域网 Mac `192.168.1.102` 做无凭据探测：服务回应 `RFB 003.889`，通告安全类型 30/33/36/35，无 VNCAuth type 2；未在探测中发送安全类型选择或凭据。用户随后用授权账号通过原生 `vnc://` Screen Sharing 连接成功，本机 socket 确认 TCP 会话已建立。当前仍未知该会话选择了哪种安全类型；没有权限读取 packet capture，因此尚未确认认证后的 framebuffer/input 是否加密。Apple 官方文档与 `vnc-rs` 证据确认 type 30 后 RFB framebuffer/input 不加密。VNC compatibility-password、错误凭据和安全载荷验证仍待完成，任务不勾选。
+- [x] 1.3 依据两个 PoC 写出 connector 选择记录：RDP 内嵌方案、Apple 内嵌或系统 app 路径、每种模式允许的加密等级与网络可达要求；`cargo test -p screenbridge-core`、license 检查脚本和设计矩阵均通过后才继续实现。
+  - 选择矩阵见 [`docs/compatibility-protocol-selection.md`](../../../docs/compatibility-protocol-selection.md)：RDP 选 IronRDP low-level 候选并仅允许 CredSSP/NLA+严格 TLS/证书策略；Apple 暂只用系统 `vnc://` viewer，所有未验证内嵌模式关闭；两者只接受当前网络可达的 endpoint，ScreenBridge ICE/TURN unsupported。`cargo test -p screenbridge-core` 99 项通过；Windows GNU 与 macOS license graph 各 321 个包通过；OpenSpec strict 通过。真实 endpoint 验收仍由 1.1/1.2 跟踪，在通过前不会启用兼容 connector 产品入口。
 
 ## 2. 共享协议选择与连接状态
 
@@ -31,3 +32,7 @@
 - [ ] 5.1 为各 connector 声明可用路径；对当前没有兼容目标端 signaling/gateway 的 RDP 和 Apple 会话，选择自托管 ICE/TURN 时显示 unsupported，不误报互联网直连/中继；测试不发生 ScreenBridge 协议回退。
 - [ ] 5.2 完成协议选择、凭据隔离、会话能力和错误场景的 Windows/macOS 集成测试；重跑 ScreenBridge LAN v3、ICE direct、TURN relay、iOS/Android 控制端 CI 并验证默认 ScreenBridge 连接未回归。
 - [ ] 5.3 更新 README 和连接指南，列出 Windows/macOS host prerequisites、认证数据流、Apple/VNC 安全模式、直接可达性和本 change 实际支持矩阵；运行 OpenSpec strict 和 `git diff --check`，提交单独 change。
+
+## Handoff
+
+- 受控 RDP/Apple endpoint、设备矩阵和接手步骤见 [跨设备验收交接](../../../docs/handoff-device-validation.md)。真实 endpoint 验收是 connector 启用门槛，不能以构建或端口探测替代。
