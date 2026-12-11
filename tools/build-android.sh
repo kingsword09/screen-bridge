@@ -32,11 +32,11 @@ AGENT_APK="$ANDROID_DIR/app/build/outputs/apk/agent/debug/app-agent-debug.apk"
 BUILD_TOOLS="$ANDROID_HOME/build-tools"
 AAPT2="$(find "$BUILD_TOOLS" -type f -name aapt2 | sort -V | tail -1)"
 [[ -x "$AAPT2" ]] || { echo "Android build-tools aapt2 not found" >&2; exit 1; }
-if "$AAPT2" dump permissions "$CONTROLLER_APK" | rg -q 'FOREGROUND_SERVICE_MEDIA_PROJECTION'; then
+if "$AAPT2" dump permissions "$CONTROLLER_APK" | grep -q 'FOREGROUND_SERVICE_MEDIA_PROJECTION'; then
     echo "error: controller APK unexpectedly declares MediaProjection foreground-service permission" >&2
     exit 1
 fi
-"$AAPT2" dump permissions "$AGENT_APK" | rg -q 'FOREGROUND_SERVICE_MEDIA_PROJECTION' || {
+"$AAPT2" dump permissions "$AGENT_APK" | grep -q 'FOREGROUND_SERVICE_MEDIA_PROJECTION' || {
     echo "error: agent APK is missing MediaProjection foreground-service permission" >&2
     exit 1
 }
