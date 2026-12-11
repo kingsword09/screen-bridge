@@ -314,8 +314,8 @@ private final class SelfTest {
             } catch {
                 check(false, "第二个控制端连接", "\(error)")
             }
-            let pb = Probe(hevc: hevc)
             if let sb = b {
+                let pb = Probe(hevc: sb.info.hevc, chroma444: sb.info.chroma444)
                 pb.attach(sb)
                 sb.start()
                 let replaced = wait(3) { !pa.read { $0.closed }.isEmpty }
@@ -340,7 +340,7 @@ private final class SelfTest {
             check(false, "第三个控制端连接", "\(error)")
         }
         if let sc = c {
-            let pc = Probe(hevc: hevc)
+            let pc = Probe(hevc: sc.info.hevc, chroma444: sc.info.chroma444)
             pc.attach(sc)
             sc.start()
             wait(5) { pc.read { $0.firstFrameUs != 0 } && self.hostHasSession == true }
@@ -385,7 +385,20 @@ private final class SelfTest {
         }
         guard let se = e else { return }
         let i = se.info
-        check(i.hevc && i.chroma444, "HEVC 4:4:4 协商", "hevc=\(i.hevc) chroma444=\(i.chroma444)")
+        guard i.hevc else {
+            check(!i.chroma444, "HEVC 编码失败回退", "被控端协商 H.264，未把 HEVC 0 fps 会话伪报为可用")
+            let fallbackProbe = Probe(hevc: false)
+            fallbackProbe.attach(se)
+            se.start()
+            let fallbackFrame = wait(5) { fallbackProbe.read { $0.firstFrameUs != 0 } }
+            let fallbackDecoded = wait(3) { fallbackProbe.decoder.snapshot().decoded > 0 }
+            check(fallbackFrame && fallbackDecoded && fallbackProbe.decoder.snapshot().errors == 0,
+                  "HEVC 回退后的 H.264 画面", fallbackFrame ? "收到并解码 H.264 帧" : "未收到可解码帧")
+            se.close()
+            _ = wait(3) { self.hostHasSession == false }
+            return
+        }
+        check(i.chroma444, "HEVC 4:4:4 协商", "hevc=\(i.hevc) chroma444=\(i.chroma444)")
 
         let pe = Probe(hevc: true, chroma444: true)
         pe.attach(se)
@@ -448,7 +461,7 @@ private final class SelfTest {
             return
         }
         guard let sd = d else { return }
-        let pd = Probe(hevc: hevc)
+        let pd = Probe(hevc: sd.info.hevc, chroma444: sd.info.chroma444)
         pd.attach(sd)
         sd.start()
         defer {

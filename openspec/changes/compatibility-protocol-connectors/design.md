@@ -8,14 +8,14 @@ See proposal.md - Why. 当前 viewer 以 `SessionRequest` 和 ScreenBridge v3 `C
 
 | 方案 | 可复用点 | 重要限制 |
 |---|---|---|
-| RDP | Microsoft 有 Windows Remote Desktop ActiveX 控件；IronRDP 0.17.0 是 Rust MIT OR Apache-2.0 实现，文档列出 TLS 1.2/1.3、NLA/CredSSP 和 NTLM/Kerberos，并有 Windows/macOS native client 构建目标。FreeRDP 也为 Apache-2.0，支持 Windows/macOS 构建。 | ActiveX 是 Windows COM 控件，不能作为 macOS 的统一实现。IronRDP `ironrdp-client` 0.1.0 的高层 `RdpClient` 直接调用默认 `ironrdp_tls::upgrade`，而 `ironrdp-tls` 默认 `DangerouslyAcceptInvalidCertificate`；不得直接使用该高层默认路径。RDP 目标必须已启用服务并接受入站连接；Home 等不能作为 RDP host 的 edition 会失败。使用 RDP Gateway 与 ScreenBridge 自有 TURN 是不同路径能力。 |
+| RDP | IronRDP meta crate 0.17.0 为 MIT OR Apache-2.0，列出 TLS/NLA/CredSSP 与 native client；其配套高层 crate 版本仍映射到 `ironrdp-connector` 0.10 / `ironrdp-tls` 0.2。当前 PoC 使用独立发布的 low-level `ironrdp-connector`/`ironrdp-session` 0.12/0.13 系列（MIT OR Apache-2.0），其中 `ironrdp-tls` 0.3 增加 strict platform-root validation 和 endpoint certificate callback。 | ActiveX 是 Windows COM 控件，不能作为 macOS 的统一实现。IronRDP `ironrdp-client` 0.1.0 高层 `RdpClient` 直接调用 `ironrdp-tls` 0.2 的默认升级路径，而该版本没有可配置证书验证并接受无效证书；不得直接使用该路径。RDP 目标必须已启用服务并接受入站连接；Home 等不能作为 RDP host 的 edition 会失败。使用 RDP Gateway 与 ScreenBridge 自有 TURN 是不同路径能力。 |
 | Apple Screen Sharing / RFB | 本机 macOS 的 `com.apple.ScreenSharing` app 注册 `vnc://` URL scheme，可由用户自己的连接入口调用。`vnc-rs` 0.6.1 是 MIT OR Apache-2.0、纯 Rust RFB 客户端，并实现 Apple ARD security type 30；其仓库的验证说明报告曾与内置 macOS 服务互通。 | Apple 官方指南警告非 Apple VNC 的控制数据可能未加密，VNC 密码以不安全方式保存；`vnc-rs` 自己说明 type 30 认证后的 RFB 流不加密。Apple 高性能屏幕共享要求两端为 Apple Silicon Mac、macOS Sonoma 或更新版本、UDP 5900–5902，Windows viewer 不满足条件。 |
 | 其他 VNC 引擎 | LibVNCClient 文档列出 Apple ARD、TLS、VeNCrypt 等安全类型。 | LibVNCServer/Client 为 GPL-2.0-or-later；ScreenBridge 当前 MIT 代码不能直接链接该库而不处理整体分发许可。 |
 
 调研来源：
 
 - Microsoft Learn: [Remote Desktop ActiveX control](https://learn.microsoft.com/en-us/windows/win32/termserv/remote-desktop-activex-control)；[Remote Desktop Protocol](https://learn.microsoft.com/en-us/windows/win32/termserv/remote-desktop-protocol)
-- IronRDP: [README and feature matrix](https://github.com/Devolutions/IronRDP)；[crates.io 0.17.0 metadata](https://crates.io/crates/ironrdp/0.17.0)；[TLS certificate-validation API](https://docs.rs/ironrdp-tls/0.3.0/ironrdp_tls/)
+- IronRDP: [README and feature matrix](https://github.com/Devolutions/IronRDP)；[`ironrdp` meta crate 0.17.0](https://crates.io/crates/ironrdp/0.17.0)；[`ironrdp-connector` 0.12.0](https://crates.io/crates/ironrdp-connector/0.12.0)；[`ironrdp-tls` certificate-validation API 0.3.0](https://docs.rs/ironrdp-tls/0.3.0/ironrdp_tls/)
 - FreeRDP: [README](https://github.com/FreeRDP/FreeRDP)；[LICENSE](https://github.com/FreeRDP/FreeRDP/blob/master/LICENSE)
 - Apple Remote Desktop User Guide: [Encrypt network data](https://support.apple.com/guide/remote-desktop/encrypt-network-data-apdfe8e386b/mac)；[Set up a VNC computer](https://support.apple.com/guide/remote-desktop/set-up-a-computer-running-vnc-software-apdbed09830/mac)；[High Performance screen sharing](https://support.apple.com/guide/remote-desktop/use-high-performance-screen-sharing-apdf8e09f5a9/mac)
 - RFB candidates: [vnc-rs](https://github.com/HsuJv/vnc-rs) and [LibVNCServer](https://github.com/LibVNC/libvncserver)
@@ -46,7 +46,7 @@ See proposal.md - Why. 当前 viewer 以 `SessionRequest` 和 ScreenBridge v3 `C
 
 ### RDP 首选可嵌入的 Rust 实现，并设置安全握手基线
 
-先以 IronRDP state machines 为主候选做 Windows/macOS 桌面 spike：它与项目 Rust workspace 和 MIT/Apache-2.0 边界相容，支持 NLA/CredSSP、TLS 1.2/1.3 和 native client 构建。`ironrdp-client::RdpClient` 的当前默认 TLS 入口会接受无效证书，因此首版不能直接调用该高层路径；改用 IronRDP public low-level connector/session API，并明确通过 rustls strict certificate validation 或用户对特定 endpoint 的单次确认 callback。协议配置要求 CredSSP/NLA，并关闭 legacy TLS-only negotiation；先只接入 desktop decode/input path，音频、clipboard、drive redirection 和 RDP Gateway 不随首个 viewer 自动开放。
+先以 IronRDP 0.12/0.13 low-level connector/session modules 做 Windows/macOS 桌面 spike：与项目 workspace 的 `p256 0.14.0` 可共存，且 `ironrdp-tls` 0.3 可用 rustls strict certificate validation 或用户对特定 endpoint 的单次确认 callback。IronRDP 0.17 meta crate 配套的 `ironrdp-client` 0.1 高层 TLS 入口使用 `ironrdp-tls` 0.2，该版本不暴露证书确认策略并接受无效证书，因此不直接采用这条高层入口。协议配置要求 CredSSP/NLA，并关闭 legacy TLS-only negotiation；先只接入 desktop decode/input path，音频、clipboard、drive redirection 和 RDP Gateway 不随首个 viewer 自动开放。
 
 FreeRDP 是备选：Apache-2.0、平台覆盖成熟，但作为 C/CMake 子构建会增加 Windows/macOS SDK、静态库和 SBOM/许可证维护。Windows ActiveX 控件保留为 Windows-only fallback 研究项，不能作为 macOS 主方案。RDP spike 必须拒绝未加密和 TLS-only legacy negotiation；服务器证书校验/信任确认需要单独 UI，不能关闭校验来绕过自签名证书问题。
 
