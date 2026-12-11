@@ -84,6 +84,7 @@ fn receive(client: &Client, o: &HeadlessOptions, ctl: Option<&SessionCtl>) -> Re
                 Event::Chroma(is_444) => {
                     eprintln!("host chroma subsampling: {}", if is_444 { "4:4:4" } else { "4:2:0" })
                 }
+                Event::HostNotice(text) => eprintln!("host notice: {text}"),
             }
         }
         if ended.is_some() {

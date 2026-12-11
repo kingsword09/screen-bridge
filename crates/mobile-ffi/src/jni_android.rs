@@ -23,6 +23,8 @@ use crate::{
     mobile_build_params_impl, mobile_config_load_impl, mobile_config_save_impl, mobile_discover_impl,
     mobile_init_impl, net_clipboard_files_impl, net_close_impl, net_connect_impl, net_info_impl, net_start_impl,
     net_stats_impl, viewer_bind_net_impl, viewer_file_close_impl, viewer_file_connect_impl, viewer_offer_files_impl,
+    log, mobile_host_has_viewer_impl, mobile_host_now_us_impl, mobile_host_push_frame_impl,
+    mobile_host_start_impl, mobile_host_stop_impl, mobile_host_take_keyframe_request_impl,
     NetSession,
 };
 use screenbridge_core::files::ClipFiles;
@@ -883,4 +885,82 @@ pub extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridge
 ) -> jni::sys::jstring {
     let out = files_transfer_status_impl(viewer as u64);
     new_jstring(&mut env, &out)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_hostStart(
+    mut env: JNIEnv,
+    _class: JClass,
+    password: JString,
+    port: jint,
+    width: jint,
+    height: jint,
+    fps: jint,
+    bitrate: jint,
+) -> jlong {
+    let password = jstr_to_string(&mut env, &password);
+    match mobile_host_start_impl(
+        &password,
+        port.clamp(1, u16::MAX as i32) as u16,
+        width.clamp(320, u16::MAX as i32) as u16,
+        height.clamp(240, u16::MAX as i32) as u16,
+        fps.clamp(1, 60) as u16,
+        bitrate.max(1_000) as u32,
+    ) {
+        Ok(handle) => handle as jlong,
+        Err(error) => {
+            log(&format!("mobile host start failed: {error}"));
+            0
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_hostStop(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+) {
+    if handle > 0 { mobile_host_stop_impl(handle as u64); }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_hostPushFrame(
+    env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+    data: JByteArray,
+    keyframe: jboolean,
+    capture_us: jlong,
+) -> jboolean {
+    if handle <= 0 { return 0; }
+    env.convert_byte_array(&data)
+        .map(|bytes| mobile_host_push_frame_impl(handle as u64, &bytes, keyframe != 0, capture_us.max(0) as u64) as jboolean)
+        .unwrap_or(0)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_hostTakeKeyframeRequest(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+) -> jboolean {
+    if handle > 0 { mobile_host_take_keyframe_request_impl(handle as u64) as jboolean } else { 0 }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_hostNowUs(
+    _env: JNIEnv,
+    _class: JClass,
+) -> jlong {
+    mobile_host_now_us_impl() as jlong
+}
+
+#[no_mangle]
+pub extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_hostHasViewer(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+) -> jboolean {
+    if handle > 0 { mobile_host_has_viewer_impl(handle as u64) as jboolean } else { 0 }
 }

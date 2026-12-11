@@ -64,6 +64,8 @@ pub const PRIVACY_IMAGE_CHUNK: usize = 256 * 1024;
 /// Host -> client: chroma subsampling changed mid-session (u8 0 = 4:2:0, 1 = 4:4:4), e.g. when the
 /// host falls back from 4:4:4 to 4:2:0. Older viewers ignore it.
 pub const T_CHROMA: u8 = 0x26;
+/// Host -> client: a non-fatal UTF-8 capability/session notice.
+pub const T_HOST_NOTICE: u8 = 0x27;
 pub const BYE_REPLACED: u8 = 1;
 pub const BYE_CLOSED_ON_HOST: u8 = 2;
 
@@ -189,6 +191,8 @@ pub const DEFAULT_PORT: u16 = 47800;
 /// replies (absent = macOS, from hosts that predate it).
 pub const OS_MAC: u8 = 0;
 pub const OS_WINDOWS: u8 = 1;
+/// Android/mobile host.
+pub const OS_ANDROID: u8 = 2;
 
 #[derive(Default)]
 pub struct Writer(pub Vec<u8>);

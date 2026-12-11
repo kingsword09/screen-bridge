@@ -16,6 +16,8 @@
 
 #[cfg(target_os = "android")]
 mod jni_android;
+#[cfg(any(target_os = "android", test))]
+mod mobile_host;
 
 use screenbridge_core::config::{self, Config, Settings};
 use screenbridge_core::discovery;
@@ -44,6 +46,28 @@ use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 use tokio::runtime::Runtime;
 use zeroize::Zeroizing;
+
+#[cfg(target_os = "android")]
+pub(crate) fn mobile_host_start_impl(password: &str, port: u16, width: u16, height: u16, fps: u16, bitrate: u32) -> Result<u64, String> {
+    mobile_host::start(password, port, width, height, fps, bitrate)
+}
+
+#[cfg(target_os = "android")]
+pub(crate) fn mobile_host_stop_impl(handle: u64) { mobile_host::stop(handle); }
+
+#[cfg(target_os = "android")]
+pub(crate) fn mobile_host_push_frame_impl(handle: u64, data: &[u8], keyframe: bool, capture_us: u64) -> bool {
+    mobile_host::push_frame(handle, data, keyframe, capture_us)
+}
+
+#[cfg(target_os = "android")]
+pub(crate) fn mobile_host_take_keyframe_request_impl(handle: u64) -> bool { mobile_host::take_keyframe_request(handle) }
+
+#[cfg(target_os = "android")]
+pub(crate) fn mobile_host_has_viewer_impl(handle: u64) -> bool { mobile_host::has_viewer(handle) }
+
+#[cfg(target_os = "android")]
+pub(crate) fn mobile_host_now_us_impl() -> u64 { net::now_us() }
 
 #[cfg(unix)]
 pub struct SecureHostConn {
@@ -1038,6 +1062,7 @@ where
                             Event::SecureDesktop(false)
                             | Event::InputBlocked(None)
                             | Event::StreamTargets { .. } => {}
+                            Event::HostNotice(text) => on_event(EV_NOTICE, 0, 0, 0, 0, 0, text.as_bytes()),
                         },
                         CombinedEvent::FileTransfer(json) => {
                             on_event(EV_TRANSFER, 0, 0, 0, 0, 0, json.as_bytes())

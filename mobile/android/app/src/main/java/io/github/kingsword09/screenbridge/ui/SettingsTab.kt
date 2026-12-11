@@ -19,8 +19,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -30,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.kingsword09.screenbridge.core.MainUiState
 import io.github.kingsword09.screenbridge.core.SessionEngine
+import io.github.kingsword09.screenbridge.BuildConfig
 import io.github.kingsword09.screenbridge.model.Appearance
 import io.github.kingsword09.screenbridge.model.CodecPref
 import io.github.kingsword09.screenbridge.model.FPS_CHOICES
@@ -63,11 +68,25 @@ fun SettingsTab(
     val mobile = uiState.mobilePrefs
     val appearance = uiState.config.ui.appearance
     val context = LocalContext.current
+    val agentEdition = BuildConfig.FLAVOR == "agent"
+    var agentPassword by rememberSaveable { mutableStateOf("") }
+    var agentViewerConnected by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(agentEdition) {
+        if (agentEdition && agentPassword.isEmpty()) agentPassword = engine.newMobileAgentPassword()
+    }
+    LaunchedEffect(agentEdition) {
+        while (agentEdition) {
+            agentViewerConnected = MobileHostService.hasViewer()
+            kotlinx.coroutines.delay(750)
+        }
+    }
     val projectionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
     ) { result ->
         if (result.resultCode == android.app.Activity.RESULT_OK && result.data != null) {
-            MobileHostService.start(context, result.resultCode, result.data!!)
+            MobileHostService.start(context, result.resultCode, result.data!!, agentPassword)
+        } else {
+            MobileHostService.reportPermissionDenied()
         }
     }
     val privacyImagePicker = rememberLauncherForActivityResult(
@@ -97,9 +116,10 @@ fun SettingsTab(
     ) {
         item(key = "mobile_host") {
             SettingsCenteredGroup {
-                SmallTitle(text = "允许被控（实验）")
+                SmallTitle(text = if (agentEdition) "Android Agent（屏幕共享实验）" else "移动被控能力")
                 Card(modifier = Modifier.fillMaxWidth()) {
                     val captureState by MobileHostService.state.collectAsState()
+                    val captureError by MobileHostService.error.collectAsState()
                     val host = uiState.mobileHostCapabilities
                     if (host == null) {
                         Text("正在检查系统能力…", modifier = Modifier.padding(16.dp))
@@ -119,9 +139,9 @@ fun SettingsTab(
                                 fontSize = 13.sp,
                                 color = if (available) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             )
-                            if (capability.id == "screen_capture" && needsPermission) {
+                            if (agentEdition && capability.id == "screen_capture" && needsPermission && captureState == io.github.kingsword09.screenbridge.model.MobileHostState.Stopped) {
                                 top.yukonga.miuix.kmp.basic.TextButton(
-                                    text = "授权屏幕录制",
+                                    text = "启动 Agent 并授权屏幕录制",
                                     onClick = {
                                         val manager = context.getSystemService(MediaProjectionManager::class.java)
                                         projectionLauncher.launch(manager.createScreenCaptureIntent())
@@ -130,15 +150,57 @@ fun SettingsTab(
                                 )
                             }
                         }
+                        if (agentEdition) {
+                            Text(
+                                text = "控制密码（用于桌面端 IP 直连）",
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                                fontSize = 12.sp,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                            Text(
+                                text = agentPassword,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                                fontSize = 16.sp,
+                                color = MiuixTheme.colorScheme.onSurface,
+                            )
+                            top.yukonga.miuix.kmp.basic.TextButton(
+                                text = "复制控制密码",
+                                onClick = {
+                                    context.getSystemService(android.content.ClipboardManager::class.java)
+                                        ?.setPrimaryClip(android.content.ClipData.newPlainText("ScreenBridge Agent password", agentPassword))
+                                },
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                            )
+                            Text(
+                                text = "局域网 IP：${MobileHostService.localIpv4Addresses().joinToString().ifBlank { "未获取" }}:47800",
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                                fontSize = 12.sp,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                            Text(
+                                text = "当前只共享画面，不支持远程输入、音频和文件传输。",
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                                fontSize = 12.sp,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                        }
                         Text(
-                            text = "会话状态：${captureState.id}",
+                            text = "会话状态：${if (agentViewerConnected) "已连接 · 画面传输中" else captureState.id}",
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                             fontSize = 13.sp,
                             color = MiuixTheme.colorScheme.primary,
                         )
-                        if (captureState == io.github.kingsword09.screenbridge.model.MobileHostState.Streaming ||
+                        if (!captureError.isNullOrBlank()) {
+                            Text(
+                                text = captureError.orEmpty(),
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                                fontSize = 12.sp,
+                                color = MiuixTheme.colorScheme.error,
+                            )
+                        }
+                        if (agentEdition && (captureState == io.github.kingsword09.screenbridge.model.MobileHostState.Streaming ||
                             captureState == io.github.kingsword09.screenbridge.model.MobileHostState.Starting
-                        ) {
+                        )) {
                             top.yukonga.miuix.kmp.basic.TextButton(
                                 text = "停止屏幕共享",
                                 onClick = { MobileHostService.stop(context) },

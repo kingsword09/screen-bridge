@@ -50,6 +50,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.util.UUID
+import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
@@ -245,6 +246,12 @@ class SessionEngine private constructor(context: Context) {
         val next = transform(_state.value.mobilePrefs)
         mobileStore.save(next)
         _state.update { it.copy(mobilePrefs = next) }
+    }
+
+    fun newMobileAgentPassword(): String {
+        val bytes = ByteArray(16)
+        SecureRandom().nextBytes(bytes)
+        return bytes.joinToString("") { "%02x".format(it) }
     }
 
     fun removeSavedHost(host: SavedHost) {
@@ -1101,11 +1108,13 @@ class SessionEngine private constructor(context: Context) {
     // ---- Input helpers ----
 
     fun sendKey(scancode: Int, down: Boolean) {
+        if (_state.value.session?.info?.hostOs == ScreenBridgeNative.OS_ANDROID) return
         val h = handleRef.get()
         if (h != 0L) ScreenBridgeNative.netKey(h, scancode, down)
     }
 
     fun sendCombo(scancodes: List<Int>) {
+        if (_state.value.session?.info?.hostOs == ScreenBridgeNative.OS_ANDROID) return
         val h = handleRef.get()
         if (h == 0L) return
         for (code in scancodes) ScreenBridgeNative.netKey(h, code, true)
@@ -1113,6 +1122,7 @@ class SessionEngine private constructor(context: Context) {
     }
 
     fun sendText(text: String) {
+        if (_state.value.session?.info?.hostOs == ScreenBridgeNative.OS_ANDROID) return
         val h = handleRef.get()
         if (h == 0L || text.isEmpty()) return
         if (text.all { Keys.forChar(it) != null }) {
@@ -1140,16 +1150,19 @@ class SessionEngine private constructor(context: Context) {
     }
 
     fun sendMouseMove(xU16: Int, yU16: Int) {
+        if (_state.value.session?.info?.hostOs == ScreenBridgeNative.OS_ANDROID) return
         val h = handleRef.get()
         if (h != 0L) ScreenBridgeNative.netMouseMove(h, xU16.coerceIn(0, 65535), yU16.coerceIn(0, 65535))
     }
 
     fun sendMouseRelative(dx: Int, dy: Int) {
+        if (_state.value.session?.info?.hostOs == ScreenBridgeNative.OS_ANDROID) return
         val h = handleRef.get()
         if (h != 0L && (dx != 0 || dy != 0)) ScreenBridgeNative.netMouseRelative(h, dx, dy)
     }
 
     fun sendMouseButton(button: Int, down: Boolean, xU16: Int, yU16: Int, here: Boolean = false) {
+        if (_state.value.session?.info?.hostOs == ScreenBridgeNative.OS_ANDROID) return
         val h = handleRef.get()
         if (h != 0L) {
             ScreenBridgeNative.netMouseButton(
@@ -1164,11 +1177,13 @@ class SessionEngine private constructor(context: Context) {
     }
 
     fun sendScroll(dx: Int, dy: Int) {
+        if (_state.value.session?.info?.hostOs == ScreenBridgeNative.OS_ANDROID) return
         val h = handleRef.get()
         if (h != 0L && (dx != 0 || dy != 0)) ScreenBridgeNative.netScroll(h, dx, dy)
     }
 
     fun releaseAllInput() {
+        if (_state.value.session?.info?.hostOs == ScreenBridgeNative.OS_ANDROID) return
         val h = handleRef.get()
         if (h != 0L) ScreenBridgeNative.netReleaseAll(h)
     }

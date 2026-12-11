@@ -143,6 +143,8 @@ pub enum Event {
     },
     /// The host's chroma subsampling changed mid-session (T_CHROMA): false = 4:2:0, true = 4:4:4.
     Chroma(bool),
+    /// A non-fatal host capability/session notice.
+    HostNotice(String),
     Disconnected(String),
 }
 
@@ -637,6 +639,14 @@ impl InputSender {
         if let Ok(tx) = self.tcp.lock() {
             let _ = tx.send(buf);
         }
+    }
+
+    /// Sends an authenticated fragment-repair request using the shared v3 NACK framing.
+    pub fn nack(&self, frame_id: u32, missing: &[u16]) {
+        let mut w = Writer::with_capacity(14 + missing.len() * 2);
+        w.udp_header(U_NACK, 0, self.token).u32(frame_id).u16(missing.len() as u16);
+        for index in missing { w.u16(*index); }
+        self.send_udp_packet(&w.0);
     }
 
     pub fn mouse_move(&self, x: u16, y: u16) {
@@ -1373,6 +1383,10 @@ fn parse_event(ty: u8, body: &[u8]) -> Option<Event> {
             (!text.is_empty()).then_some(Event::HostError { retry, text })
         }
         T_CHROMA => Some(Event::Chroma(r.u8()? != 0)),
+        T_HOST_NOTICE => {
+            let text = String::from_utf8_lossy(r.rest()).trim().to_owned();
+            (!text.is_empty()).then_some(Event::HostNotice(text))
+        }
         _ => None,
     }
 }
@@ -2132,14 +2146,7 @@ impl UdpRx {
             }
         }
         for (id, missing) in nacks {
-            let mut w = Writer::with_capacity(16 + missing.len() * 2);
-            w.udp_header(U_NACK, 0, self.token)
-                .u32(id)
-                .u16(missing.len() as u16);
-            for i in &missing {
-                w.u16(*i);
-            }
-            self.send(&w.0);
+            self.input.nack(id, &missing);
             self.stats.record_nack_sent();
         }
 
@@ -2393,6 +2400,15 @@ mod tests {
             Some(Event::Chroma(true))
         ));
         assert!(parse_event(T_CHROMA, &[]).is_none());
+    }
+
+    #[test]
+    fn host_notice_event_carries_capability_message() {
+        assert!(matches!(
+            parse_event(T_HOST_NOTICE, "Android Agent 只共享屏幕".as_bytes()),
+            Some(Event::HostNotice(text)) if text.contains("只共享屏幕")
+        ));
+        assert!(parse_event(T_HOST_NOTICE, b" \n").is_none());
     }
 
     #[test]

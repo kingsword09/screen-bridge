@@ -5,7 +5,7 @@
 
 use crate::config::{CodecPref, Quality, Resolution, Settings, FPS_CHOICES};
 use crate::net::SessionInfo;
-use crate::proto::{DisplayInfo, OS_MAC, OS_WINDOWS};
+use crate::proto::{DisplayInfo, OS_ANDROID, OS_MAC, OS_WINDOWS};
 use serde_json::{json, Value};
 
 /// Which viewer draws the UI: labels and shortcut texts differ a little.
@@ -307,7 +307,7 @@ pub struct State<'a> {
 impl State<'_> {
     /// Ctrl⇄Command only means something between a Mac and a Windows machine.
     fn swap_applies(&self) -> bool {
-        self.stream.is_some_and(|s| s.host_os != self.viewer.os())
+        self.stream.is_some_and(|s| s.host_os != self.viewer.os() && s.host_os != OS_ANDROID)
     }
 
     fn swap_label(&self) -> &'static str {
@@ -319,6 +319,10 @@ impl State<'_> {
 
     fn host_os(&self) -> u8 {
         self.stream.map_or(OS_MAC, |s| s.host_os)
+    }
+
+    fn view_only(&self) -> bool {
+        self.host_os() == OS_ANDROID
     }
 }
 
@@ -502,6 +506,10 @@ fn stream_items(st: &State, out: &mut Vec<Entry>) {
 }
 
 fn combo_items(st: &State, out: &mut Vec<Entry>) {
+    if st.view_only() {
+        out.push(Entry::info("对方 Android Agent 当前只共享屏幕，不支持远程输入"));
+        return;
+    }
     let mac_host = st.host_os() == OS_MAC;
     for (k, c) in combos(st.host_os()).iter().enumerate() {
         let keys = if mac_host && st.viewer == Viewer::Windows { mac_keys_for_windows(c.keys) } else { c.keys.to_string() };
@@ -512,6 +520,9 @@ fn combo_items(st: &State, out: &mut Vec<Entry>) {
 /// 文件: send (the Mac panel picks files and folders alike), browse the other side's files and
 /// download some, take what is copied over there, stop what is under way.
 fn file_items(st: &State) -> Vec<Entry> {
+    if st.view_only() {
+        return vec![Entry::info("对方 Android Agent 当前只共享屏幕，不支持文件操作")];
+    }
     let mut out = vec![Entry::cmd("发送文件…", Cmd::SendFiles, false)];
     if st.viewer == Viewer::Windows {
         out.push(Entry::cmd("发送文件夹…", Cmd::SendFolder, false));
@@ -540,6 +551,11 @@ pub fn menu(kind: MenuKind, st: &State) -> Vec<Entry> {
     let mut out = Vec::new();
     match kind {
         MenuKind::Quality => {
+            if st.view_only() {
+                out.push(Entry::info("对方 Android Agent 当前只共享屏幕；远端画质设置不可用"));
+                out.push(Entry::cmd("刷新画面", Cmd::Refresh, false));
+                return out;
+            }
             stream_items(st, &mut out);
             out.push(Entry::Separator);
             out.push(chroma_444_entry(st));
@@ -558,6 +574,26 @@ pub fn menu(kind: MenuKind, st: &State) -> Vec<Entry> {
             }
         }
         MenuKind::Full => {
+            if st.view_only() {
+                out.push(Entry::info("Android Agent 当前仅共享屏幕，不支持远程输入、文件或远端设置"));
+                out.push(Entry::Separator);
+                let more = vec![
+                    Entry::cmd("显示统计", Cmd::Stats, s.show_stats).with_hotkey(v),
+                    Entry::cmd("全屏时显示悬浮按钮", Cmd::Toolbar, s.show_toolbar).with_hotkey(v),
+                    Entry::cmd("刷新画面", Cmd::Refresh, false),
+                ];
+                out.push(Entry::sub("更多", Icon::More, more));
+                out.push(Entry::Separator);
+                let (fs, fs_icon) = if st.fullscreen {
+                    ("退出全屏", Icon::ExitFullscreen)
+                } else {
+                    ("全屏", Icon::Fullscreen)
+                };
+                out.push(Entry::cmd(fs, Cmd::Fullscreen, false).with_hotkey(v).with_icon(fs_icon));
+                out.push(Entry::cmd("最小化", Cmd::Minimize, false).with_icon(Icon::Minimize));
+                out.push(Entry::cmd("断开连接", Cmd::Disconnect, false).with_icon(Icon::Disconnect));
+                return out;
+            }
             // Short names, hotkey text only for 全屏 (the rest are in 更多 or in the spec), so the
             // menu stays narrow; the connection details are in 更多.
             stream_items(st, &mut out);
@@ -697,6 +733,13 @@ pub struct ToolItem {
 pub fn toolbar(st: &State) -> Vec<ToolItem> {
     let s = st.settings;
     let t = |tool, label, active| ToolItem { tool, label, active };
+    if st.view_only() {
+        return vec![
+            t(Tool::Stats, "统计", s.show_stats),
+            t(Tool::Fullscreen, if st.fullscreen { "退出全屏" } else { "全屏" }, st.fullscreen),
+            t(Tool::More, "更多", false),
+        ];
+    }
     vec![
         t(Tool::Quality, "画质", false),
         t(Tool::Keys, "按键", false),
@@ -1031,6 +1074,27 @@ mod tests {
             _ => None,
         }).unwrap();
         assert!(matches!(&more[0], Entry::Item { cmd: None, label, .. } if label.starts_with("pc  2560×1440 @120")));
+    }
+
+    #[test]
+    fn android_view_only_menus_do_not_offer_remote_controls_or_files() {
+        let s = Settings::default();
+        let android = stream(OS_ANDROID, 1);
+        let st = state(Viewer::Windows, &s, Some(&android));
+        let warning = "Android Agent 当前仅共享屏幕，不支持远程输入、文件或远端设置";
+
+        let full = menu(MenuKind::Full, &st);
+        assert!(full.iter().any(|item| matches!(item, Entry::Item { label, cmd: None, .. } if label == warning)));
+        let mut commands = Vec::new();
+        ids(&full, &mut commands);
+        assert!(commands.iter().all(|id| matches!(Cmd::from_id(*id), Some(Cmd::Stats | Cmd::Toolbar | Cmd::Refresh | Cmd::Fullscreen | Cmd::Minimize | Cmd::Disconnect))));
+
+        for kind in [MenuKind::Quality, MenuKind::Keys, MenuKind::Files] {
+            let items = menu(kind, &st);
+            assert!(items.iter().all(|item| matches!(item, Entry::Item { enabled: false, cmd: None, .. } | Entry::Item { cmd: Some(Cmd::Refresh), .. })));
+        }
+        let tools = toolbar(&st);
+        assert!(tools.iter().all(|item| !matches!(item.tool, Tool::Keys | Tool::Files | Tool::Audio | Tool::Quality)));
     }
 
     #[test]

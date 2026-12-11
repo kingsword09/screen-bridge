@@ -110,6 +110,7 @@ public enum P {
     /// HelloAck / discovery trailer: the host's OS.
     public static let osMac: UInt8 = 0
     public static let osWindows: UInt8 = 1
+    public static let osAndroid: UInt8 = 2
 
     /// TCP message length cap.
     public static let maxMessage = 1 << 20

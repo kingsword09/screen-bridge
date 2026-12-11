@@ -14,6 +14,7 @@ extern "C" {
 #endif
 
 typedef struct ScreenBridgeNet ScreenBridgeNet;
+typedef uint64_t ScreenBridgeMobileHost;
 
 enum {
     SCREENBRIDGE_EV_CURSOR_SHAPE = 1,    // a=id b=hot_x c=hot_y d=w e=h, data = straight-alpha BGRA
@@ -43,6 +44,17 @@ void screenbridge_free_bytes(uint8_t *p, size_t len);
 /// Initializes mobile directory overrides (config/data dir, downloads dir) and cleans old staged files.
 /// Call once at app startup before config or file operations. Null/empty strings leave defaults.
 void screenbridge_mobile_init(const char *data_dir, const char *download_dir);
+
+/// Starts the experimental Android view-only v3 host. Returns 0 on failure and writes an error
+/// to `*err`; stop with screenbridge_mobile_host_stop. The caller must have obtained MediaProjection
+/// consent before starting this listener. `width`/`height` describe the hardware-encoded stream.
+uint64_t screenbridge_mobile_host_start(const char *password, uint16_t port, uint16_t width,
+                                       uint16_t height, uint16_t fps, uint32_t bitrate_kbps, char **err);
+void screenbridge_mobile_host_stop(uint64_t handle);
+/// Pushes one Annex-B H.264 access unit from the Android MediaCodec encoder.
+bool screenbridge_mobile_host_push_frame(uint64_t handle, const uint8_t *data, size_t len,
+                                         bool keyframe, uint64_t capture_us);
+bool screenbridge_mobile_host_take_keyframe_request(uint64_t handle);
 
 /// Discovers LAN hosts via UDP broadcast (control port + 2) and optional unicast probes to `saved_json`.
 /// `port`: control port (0 defaults to 47800).

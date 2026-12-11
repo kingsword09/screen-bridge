@@ -46,7 +46,9 @@ struct SessionControlsOverlay: View {
                 // Top stats pill (fallback) & zoom reset pill
                 VStack(spacing: 0) {
                     HStack(alignment: .top, spacing: 8) {
-                        Text("IP 直连 · \(viewModel.isReconnecting ? "正在重连" : "已连接") · \(viewModel.peerAddress)")
+                        Text(viewModel.isViewOnly
+                            ? "仅观看 · \(viewModel.isReconnecting ? "正在重连" : "已连接") · \(viewModel.peerAddress)"
+                            : "IP 直连 · \(viewModel.isReconnecting ? "正在重连" : "已连接") · \(viewModel.peerAddress)")
                             .font(.system(size: 11.5, weight: .medium).monospacedDigit())
                             .foregroundStyle(.white)
                             .padding(.horizontal, 10)
@@ -126,7 +128,7 @@ struct SessionControlsOverlay: View {
                         .padding(.horizontal, 16)
                     }
 
-                    if viewModel.showKeyboard || viewModel.showModifierBar {
+                    if !viewModel.isViewOnly && (viewModel.showKeyboard || viewModel.showModifierBar) {
                         SoftKeyboardBar(viewModel: viewModel)
                             .padding(.horizontal, 10)
                     }
@@ -717,22 +719,29 @@ struct SessionControlSidebar: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
 
-            Toggle("键盘与修饰键条", isOn: Binding(
-                get: { viewModel.showKeyboard || viewModel.showModifierBar },
-                set: { on in
-                    viewModel.showKeyboard = on
-                    viewModel.showModifierBar = on
-                }
-            ))
-            .font(.system(size: 13))
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
-
-            if viewModel.inputMode == .directTouch {
-                Toggle("虚拟鼠标浮窗", isOn: $viewModel.showVirtualMouse)
+            if viewModel.isViewOnly {
+                Text("Android Agent 当前仅共享屏幕，不支持远程触控、键盘或文件操作。")
                     .font(.system(size: 13))
                     .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
+                    .padding(.vertical, 8)
+            } else {
+                Toggle("键盘与修饰键条", isOn: Binding(
+                    get: { viewModel.showKeyboard || viewModel.showModifierBar },
+                    set: { on in
+                        viewModel.showKeyboard = on
+                        viewModel.showModifierBar = on
+                    }
+                ))
+                .font(.system(size: 13))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+
+                if viewModel.inputMode == .directTouch {
+                    Toggle("虚拟鼠标浮窗", isOn: $viewModel.showVirtualMouse)
+                        .font(.system(size: 13))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                }
             }
 
             if viewModel.zoomScale > 1.02 {
@@ -1034,21 +1043,28 @@ struct SessionControlSidebar: View {
 
     private var filesSection: some View {
         sidebarGroup("文件互传") {
-            sidebarActionRow(title: "发送文件…", icon: "square.and.arrow.up") {
-                viewModel.showControlPanel = false
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-                    viewModel.showDocumentPicker = true
+            if viewModel.isViewOnly {
+                Text("Android Agent 当前仅共享屏幕，不支持文件操作。")
+                    .font(.system(size: 13))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 8)
+            } else {
+                sidebarActionRow(title: "发送文件…", icon: "square.and.arrow.up") {
+                    viewModel.showControlPanel = false
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+                        viewModel.showDocumentPicker = true
+                    }
                 }
-            }
-            sidebarActionRow(title: "从对方下载…", icon: "folder") {
-                viewModel.openRemoteFilesBrowser()
-            }
-            sidebarActionRow(title: "接收复制的文件", icon: "tray.and.arrow.down") {
-                viewModel.pullRemoteCopiedFiles()
-            }
-            if !viewModel.transferRows.isEmpty {
-                sidebarActionRow(title: "取消所有传输", icon: "xmark.circle") {
-                    viewModel.cancelAllTransfers()
+                sidebarActionRow(title: "从对方下载…", icon: "folder") {
+                    viewModel.openRemoteFilesBrowser()
+                }
+                sidebarActionRow(title: "接收复制的文件", icon: "tray.and.arrow.down") {
+                    viewModel.pullRemoteCopiedFiles()
+                }
+                if !viewModel.transferRows.isEmpty {
+                    sidebarActionRow(title: "取消所有传输", icon: "xmark.circle") {
+                        viewModel.cancelAllTransfers()
+                    }
                 }
             }
         }

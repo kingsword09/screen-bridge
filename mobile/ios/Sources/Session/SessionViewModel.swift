@@ -40,6 +40,7 @@ final class SessionViewModel: ObservableObject {
     @Published private(set) var elapsedSeconds: Int = 0
     @Published private(set) var isReconnecting = false
     var peerAddress: String { info.peerIP.isEmpty ? session.params.host : info.peerIP }
+    var isViewOnly: Bool { info.hostOS == P.osAndroid }
     @Published var coveredRightPoints: CGFloat = 0
     @Published var coveredBottomPoints: CGFloat = 0
     @Published private(set) var privacyState: UInt8 = P.privacyOff
@@ -506,6 +507,10 @@ final class SessionViewModel: ObservableObject {
         pendingToast: String = "正在应用新设置…",
         doneToast: String? = nil
     ) {
+        guard !isViewOnly else {
+            showToast("对方 Android Agent 当前只共享屏幕，不支持远端设置")
+            return
+        }
         guard !isClosed, !isReconnecting else { return }
         let prevSettings = settings
         let prevGameMode = gameMode
@@ -620,7 +625,7 @@ final class SessionViewModel: ObservableObject {
     }
 
     private func sendKeySequence(_ scancodes: [UInt16]) {
-        guard !isClosed, !scancodes.isEmpty else { return }
+        guard !isClosed, !isViewOnly, !scancodes.isEmpty else { return }
         releaseStickyModifiersAndAllKeys()
         for sc in scancodes {
             session.key(sc, down: true)
@@ -656,12 +661,14 @@ final class SessionViewModel: ObservableObject {
     }
 
     func toggleSwapCmdCtrl() {
+        guard !isViewOnly else { showToast("对方 Android Agent 当前只共享屏幕，不支持远程输入"); return }
         settings.swapCtrlCmd.toggle()
         onSettingsChanged(settings, showStats)
         releaseStickyModifiersAndAllKeys()
     }
 
     func togglePrivacy() {
+        guard !isViewOnly else { showToast("对方 Android Agent 当前只共享屏幕，不支持远程控制"); return }
         let on = privacyState == P.privacyOn
         showToast(on ? "正在关闭隐私屏…" : "正在开启隐私屏…")
         session.privacy(on ? P.privacyModeOff : P.privacyModeCover)
@@ -669,6 +676,7 @@ final class SessionViewModel: ObservableObject {
 
     /// 熄屏: the host's displays go dark (or come back).
     func toggleDisplaysOff() {
+        guard !isViewOnly else { showToast("对方 Android Agent 当前只共享屏幕，不支持远程控制"); return }
         let on = privacyState == P.privacyDisplaysOff
         showToast(on ? "正在恢复对方的显示器…" : "正在关闭对方的显示器（熄屏要几秒）…")
         session.privacy(on ? P.privacyModeOff : P.privacyModeDisplaysOff)
@@ -676,6 +684,7 @@ final class SessionViewModel: ObservableObject {
 
     /// Saves a picture picked on iOS (normalised to JPEG, <= 3840 px) and syncs it to the host.
     func setPrivacyImage(_ rawData: Data?) {
+        guard !isViewOnly else { showToast("对方 Android Agent 当前只共享屏幕，不支持远端设置"); return }
         guard let rawData, !rawData.isEmpty else {
             if let err = MobileBridge.setPrivacyImage(nil) {
                 showToast(err)
@@ -727,7 +736,7 @@ final class SessionViewModel: ObservableObject {
     // MARK: - Keyboard, Combos & Modifiers
 
     func sendCombo(_ combo: ScreenBridgeRemoteCombo) {
-        guard !isClosed, !combo.scancodes.isEmpty else { return }
+        guard !isClosed, !isViewOnly, !combo.scancodes.isEmpty else { return }
         releaseStickyModifiersAndAllKeys()
         for sc in combo.scancodes {
             session.key(sc, down: true)
@@ -739,6 +748,7 @@ final class SessionViewModel: ObservableObject {
     }
 
     func toggleStickyModifier(_ scancode: UInt16) {
+        guard !isViewOnly else { return }
         if stickyModifiers.contains(scancode) {
             stickyModifiers.remove(scancode)
             session.key(scancode, down: false)
@@ -750,6 +760,7 @@ final class SessionViewModel: ObservableObject {
     }
 
     func sendSpecialKey(_ scancode: UInt16) {
+        guard !isViewOnly else { return }
         let mapped = swapCmdCtrl ? ScreenBridgeScancode.swapCmdCtrl(scancode) : scancode
         session.key(mapped, down: true)
         session.key(mapped, down: false)
@@ -758,6 +769,7 @@ final class SessionViewModel: ObservableObject {
     }
 
     func sendSoftCharacter(_ ch: Character) {
+        guard !isViewOnly else { return }
         guard let (sc, needsShift) = ScreenBridgeScancode.fromCharacter(ch) else {
             // Non-ASCII (e.g. Chinese IME committed text): sync via clipboard + paste fallback or direct clipboard notice.
             return
@@ -775,7 +787,7 @@ final class SessionViewModel: ObservableObject {
     }
 
     func sendCommittedText(_ text: String) {
-        guard !text.isEmpty else { return }
+        guard !isViewOnly, !text.isEmpty else { return }
         if text.allSatisfy({ ScreenBridgeScancode.fromCharacter($0) != nil }) {
             for ch in text {
                 sendSoftCharacter(ch)
@@ -870,6 +882,10 @@ final class SessionViewModel: ObservableObject {
     }
 
     func openRemoteFilesBrowser() {
+        guard !isViewOnly else {
+            showToast("对方 Android Agent 当前只共享屏幕，不支持文件操作")
+            return
+        }
         guard info.fileBrowse else {
             showToast("对方的 ScreenBridge 版本较旧，不能浏览它的文件；请先更新对方，或在对方电脑上复制文件后用「接收对方复制的文件」", duration: 5.0)
             return
@@ -886,7 +902,10 @@ final class SessionViewModel: ObservableObject {
     }
 
     func sendPickedFileURLs(_ urls: [URL]) {
-        guard !urls.isEmpty else { return }
+        guard !isViewOnly, !urls.isEmpty else {
+            if isViewOnly { showToast("对方 Android Agent 当前只共享屏幕，不支持文件操作") }
+            return
+        }
         let tmpRoot = FileManager.default.temporaryDirectory.standardizedFileURL.path
         for url in urls where url.standardizedFileURL.path.hasPrefix(tmpRoot) {
             stagedSendURLs.append(url)
@@ -926,6 +945,7 @@ final class SessionViewModel: ObservableObject {
     }
 
     func pullRemoteCopiedFiles() {
+        guard !isViewOnly else { showToast("对方 Android Agent 当前只共享屏幕，不支持文件操作"); return }
         ensureFileLinkAsync { [weak self] ok in
             guard let self else { return }
             guard ok else {
@@ -938,6 +958,7 @@ final class SessionViewModel: ObservableObject {
     }
 
     func cancelTransfer(dir: String) {
+        guard !isViewOnly else { return }
         let vid = viewerId
         fileQueue.async {
             if dir == "recv" {
@@ -949,6 +970,7 @@ final class SessionViewModel: ObservableObject {
     }
 
     func cancelAllTransfers() {
+        guard !isViewOnly else { return }
         let vid = viewerId
         fileQueue.async {
             _ = MobileBridge.cancelAll(viewerId: vid)

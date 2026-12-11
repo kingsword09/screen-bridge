@@ -464,6 +464,14 @@ data class SessionInfo(
     val peerIp: String,
     val networkPath: String?,
 ) {
+    val hostOsName: String
+        get() = when (hostOs) {
+            0 -> "macOS"
+            1 -> "Windows"
+            2 -> "Android"
+            else -> "未知设备"
+        }
+
     val codecLabel: String
         get() {
             val base = if (hevc) "HEVC" else "H.264"

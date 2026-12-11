@@ -37,6 +37,7 @@ object ScreenBridgeNative {
 
     const val OS_MAC = 0
     const val OS_WINDOWS = 1
+    const val OS_ANDROID = 2
 
     const val PRIVACY_OFF = 0
     const val PRIVACY_ON = 1
@@ -148,6 +149,13 @@ object ScreenBridgeNative {
 
     /** Fills up to [n] interleaved samples into [outPcm]; returns number of real samples. */
     @JvmStatic external fun netAudioPop(handle: Long, outPcm: ShortArray, n: Int, prebufferMs: Int): Int
+
+    @JvmStatic external fun hostStart(password: String, port: Int, width: Int, height: Int, fps: Int, bitrateKbps: Int): Long
+    @JvmStatic external fun hostStop(handle: Long)
+    @JvmStatic external fun hostPushFrame(handle: Long, data: ByteArray, keyframe: Boolean, captureUs: Long): Boolean
+    @JvmStatic external fun hostTakeKeyframeRequest(handle: Long): Boolean
+    @JvmStatic external fun hostNowUs(): Long
+    @JvmStatic external fun hostHasViewer(handle: Long): Boolean
 
     @JvmStatic external fun clipDecode(data: ByteArray): String?
 

@@ -614,6 +614,7 @@ fun SessionControlSidebar(
     val hevc444Supported = uiState.codecSummary?.hevc444Available == true
     val settings = session.settings
     val differentOs = session.info.hostOs == ScreenBridgeNative.OS_MAC
+    val viewOnly = session.info.hostOs == ScreenBridgeNative.OS_ANDROID
     val privacyImagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent(),
     ) { uri ->
@@ -709,6 +710,21 @@ fun SessionControlSidebar(
                             .padding(horizontal = 10.dp, vertical = 4.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
+                        if (viewOnly) {
+                            SmallTitle(text = "只读屏幕共享")
+                            Card(modifier = Modifier.fillMaxWidth()) {
+                                Text(
+                                    text = "Android Agent 当前只发送屏幕画面。系统没有授予或当前版本没有实现远程触控、键盘、音频和文件控制。",
+                                    modifier = Modifier.padding(14.dp),
+                                    fontSize = 13.sp,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
+                                BasicComponent(
+                                    title = "重置画面缩放",
+                                    onClick = onResetZoom,
+                                )
+                            }
+                        } else {
                         SmallTitle(text = "快速操作")
                         Card(modifier = Modifier.fillMaxWidth()) {
                             WindowDropdownPreference(
@@ -825,6 +841,7 @@ fun SessionControlSidebar(
                                 },
                                 onClick = { onResetZoom() },
                             )
+                        }
                         }
 
                         if (session.info.displays.size > 1) {

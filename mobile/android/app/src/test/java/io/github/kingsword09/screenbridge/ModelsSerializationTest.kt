@@ -20,6 +20,7 @@ import io.github.kingsword09.screenbridge.model.MobileHostAvailability
 import io.github.kingsword09.screenbridge.model.MobileHostCapabilities
 import io.github.kingsword09.screenbridge.model.MobileHostCapability
 import io.github.kingsword09.screenbridge.model.MobileHostState
+import io.github.kingsword09.screenbridge.media.H264AnnexB
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -29,6 +30,19 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ModelsSerializationTest {
+    @Test
+    fun androidEncoderLengthPrefixedAccessUnitBecomesAnnexBAndKeepsSpsPpsOnKeyframe() {
+        val lengthPrefixed = byteArrayOf(
+            0, 0, 0, 2, 0x67, 0x11,
+            0, 0, 0, 2, 0x68, 0x22,
+            0, 0, 0, 2, 0x65, 0x33,
+        )
+        val annexB = H264AnnexB.convert(lengthPrefixed)
+        assertNotNull(annexB)
+        assertTrue(H264AnnexB.containsSpsAndPps(annexB!!))
+        assertTrue(annexB.toList().windowed(4).any { it == listOf(0, 0, 0, 1) })
+        assertNull(H264AnnexB.convert(byteArrayOf(0, 0, 0, 20, 1)))
+    }
     @Test
     fun mobileHostCapabilityProbeModelRoundTripsAndKeepsUnknownStateSafe() {
         val value = MobileHostCapabilities(
@@ -156,6 +170,11 @@ class ModelsSerializationTest {
         assertNotNull(info)
         assertEquals("HEVC 4:4:4", info?.codecLabel)
         assertTrue(info?.fileBrowse == true)
+
+        val androidHost = SessionInfo.fromJson(
+            """{"token":124,"udp_port":47801,"width":1280,"height":720,"fps":30,"kbps":4000,"host_name":"Android Agent","host_os":2,"peer_ip":"192.168.1.10"}""",
+        )
+        assertEquals("Android", androidHost?.hostOsName)
 
         val dir = RemoteFileEntry.parseListing(
             """{"dir":"/Users/test","parent":"/Users","entries":[{"name":"Docs","path":"/Users/test/Docs","kind":"folder","size":0,"modified_ms":100}]}""",

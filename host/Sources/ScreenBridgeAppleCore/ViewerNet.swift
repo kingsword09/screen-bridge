@@ -172,7 +172,14 @@ public struct ViewerInfo: Equatable, Sendable {
     /// Actual selected Internet path, when this session was opened with a self-hosted invite.
     public var networkPath: String?
 
-    public var osName: String { hostOS == P.osWindows ? "Windows" : "Mac" }
+    public var osName: String {
+        switch hostOS {
+        case P.osMac: return "Mac"
+        case P.osWindows: return "Windows"
+        case P.osAndroid: return "Android"
+        default: return "未知设备"
+        }
+    }
 
     public init() {}
 }
@@ -694,30 +701,52 @@ public final class ViewerSession {
     // MARK: input (any thread)
 
     /// `sc`: PC Set-1 scancode (0xE0xx = extended). Repeats are recognised on the Rust side.
-    public func key(_ sc: UInt16, down: Bool, isRepeat: Bool = false) { ffi.key(h, sc, down) }
+    public func key(_ sc: UInt16, down: Bool, isRepeat: Bool = false) {
+        guard info.hostOS != P.osAndroid else { return }
+        ffi.key(h, sc, down)
+    }
 
     /// Would this key down (as sent, after any Ctrl/Cmd swap) paste on the host, given the keys held?
-    public func isPaste(_ sc: UInt16) -> Bool { ffi.isPaste(h, sc) }
+    public func isPaste(_ sc: UInt16) -> Bool { info.hostOS != P.osAndroid && ffi.isPaste(h, sc) }
 
     /// 0..65535 over the stream.
-    public func mouseMove(_ x: UInt16, _ y: UInt16) { ffi.mouseMove(h, x, y) }
+    public func mouseMove(_ x: UInt16, _ y: UInt16) {
+        guard info.hostOS != P.osAndroid else { return }
+        ffi.mouseMove(h, x, y)
+    }
 
     /// Game mode: relative mouse delta.
-    public func mouseRelative(dx: Int16, dy: Int16) { ffi.mouseRelative(h, Int32(dx), Int32(dy)) }
+    public func mouseRelative(dx: Int16, dy: Int16) {
+        guard info.hostOS != P.osAndroid else { return }
+        ffi.mouseRelative(h, Int32(dx), Int32(dy))
+    }
 
     /// 0 left, 1 right, 2 middle, 3 back, 4 forward. `atCurrent`: game mode (click at current pointer).
     public func mouseButton(_ b: UInt8, down: Bool, _ x: UInt16, _ y: UInt16, atCurrent: Bool = false) {
+        guard info.hostOS != P.osAndroid else { return }
         ffi.mouseButton(h, b, down, x, y, atCurrent)
     }
 
     /// 1/120 notch units; dy > 0 scrolls up, dx > 0 scrolls right.
-    public func scroll(dx: Int16, dy: Int16) { ffi.scroll(h, dx, dy) }
+    public func scroll(dx: Int16, dy: Int16) {
+        guard info.hostOS != P.osAndroid else { return }
+        ffi.scroll(h, dx, dy)
+    }
 
-    public func releaseAll() { ffi.releaseAll(h) }
+    public func releaseAll() {
+        guard info.hostOS != P.osAndroid else { return }
+        ffi.releaseAll(h)
+    }
 
-    public func clipboard(_ text: String) { ffi.clipboard(h, text) }
+    public func clipboard(_ text: String) {
+        guard info.hostOS != P.osAndroid else { return }
+        ffi.clipboard(h, text)
+    }
 
-    public func clipboardFiles(_ clipJson: String) { ffi.clipboardFiles(h, clipJson) }
+    public func clipboardFiles(_ clipJson: String) {
+        guard info.hostOS != P.osAndroid else { return }
+        ffi.clipboardFiles(h, clipJson)
+    }
 
     public func withdrawClipboardFiles() { ffi.withdrawClipboardFiles(h) }
 
@@ -792,12 +821,21 @@ public final class ViewerSession {
     public func visibility(_ visible: Bool) { ffi.visible(h, visible) }
 
     /// P.privacyMode*: 0 off, 1 black cover, 2 displays dark (熄屏).
-    public func privacy(_ mode: UInt8) { ffi.privacy(h, mode) }
+    public func privacy(_ mode: UInt8) {
+        guard info.hostOS != P.osAndroid else { return }
+        ffi.privacy(h, mode)
+    }
 
     /// Syncs the viewer's saved privacy-screen picture to the host right away.
-    public func syncPrivacyImage() { ffi.syncPrivacyImage(h) }
+    public func syncPrivacyImage() {
+        guard info.hostOS != P.osAndroid else { return }
+        ffi.syncPrivacyImage(h)
+    }
 
-    public func filePull() { ffi.filePull(h) }
+    public func filePull() {
+        guard info.hostOS != P.osAndroid else { return }
+        ffi.filePull(h)
+    }
 
     public func requestKeyframe() { ffi.requestKeyframe(h, false) }
 

@@ -11,11 +11,11 @@
 ## 2. Android 被控端可行性原型
 
 - [ ] 2.1 增加仅在用户明确授权后启动的 MediaProjection + 前台服务实验 host；验证授权撤销、服务停止、应用切后台和屏幕旋转都能产生明确 host 状态并释放资源。
-  - `MobileHostService` 只接受 Activity 返回的 MediaProjection 授权，使用 mediaProjection 前台服务、VirtualDisplay/ImageReader 探针，覆盖 callback stop、onDestroy 资源释放和显式停止；未实现远程输入或协议 host。
+  - `MobileHostService` 只接受 Activity 返回的 MediaProjection 授权，使用 mediaProjection 前台服务和 VirtualDisplay；系统撤权会回报停止原因，显式停止会清理资源，并拒绝重复启动。真实设备的授权撤销、后台和旋转生命周期仍待验收。
 - [ ] 2.2 将 Android 实验采集帧/音频适配到现有 v3 host adapter 的最小接口，限制原型分辨率/帧率并记录 CPU、内存、电量和端到端延迟；运行真机或模拟器实验记录和协议回环测试。
-  - 当前 Agent 仅完成 1600×900 长短边以内的 RGBA VirtualDisplay/ImageReader 生命周期探针；尚未接入 v3 编码/网络，因此本任务仍未完成。
-- [x] 2.3 将 Android `remote_touch` 与 `remote_keyboard` 分开探测；当前构建未集成 AccessibilityService 时触控保持 `unsupported`，普通非 root 通用硬件键盘保持 unsupported；覆盖无权限/用户撤销场景的 Android 单测和权限文档。
-  - 当前 Agent 探针把触控和键盘分别报告为 unsupported；模型测试覆盖两项独立状态，设置页解释 Accessibility 和非 root 键盘限制，设计文档记录 `kuku-remote` 的对应边界。
+  - 已实现独立 Android Agent flavor 的 MediaProjection→MediaCodec H.264 Annex-B→v3 host adapter。Rust loopback 覆盖 PAKE/HelloAck、分片视频、UDP ping/pong、view-only notice、错误密码拒绝，以及人为丢弃视频分片后的加密 NACK 修复。音频采集/转发仍未实现；真机采集/编码、CPU、内存、电量和端到端延迟尚未测量，因此任务仍未完成。
+- [ ] 2.3 将 Android `remote_touch` 与 `remote_keyboard` 分开探测；当前构建未集成 AccessibilityService 时触控保持 `unsupported`，普通非 root 通用硬件键盘保持 unsupported；覆盖无权限/用户撤销场景的 Android 单测和权限文档。
+  - Agent 探针把触控和键盘分别报告为 unsupported；模型测试、设置说明和 `kuku-remote` 平台边界记录已加入。Windows/macOS/iOS viewer 也隐藏或拦截该实验当前不支持的输入和文件操作。Android 权限/撤销单测与各平台 UI 构建仍需跑完，暂不勾选。
 
 ## 3. iOS/iPadOS 广播可行性原型
 

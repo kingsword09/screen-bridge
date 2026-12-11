@@ -12,6 +12,8 @@ object MobileHostService {
     private val _state = MutableStateFlow(MobileHostState.Stopped)
     val state: StateFlow<MobileHostState> = _state.asStateFlow()
 
-    fun start(context: Context, resultCode: Int, data: Intent) = Unit
+    fun start(context: Context, resultCode: Int, data: Intent, password: String, port: Int = 47800) = Unit
     fun stop(context: Context) = Unit
+    fun hasViewer(): Boolean = false
+    fun localIpv4Addresses(): List<String> = emptyList()
 }

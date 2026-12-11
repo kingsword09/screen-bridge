@@ -7565,6 +7565,7 @@ dependencies = [
  "screenbridge-internet-transport",
  "serde",
  "serde_json",
+ "socket2 0.5.10",
  "tokio",
  "zeroize",
 ]

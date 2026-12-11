@@ -59,6 +59,7 @@ fun SessionScreen(
     var backOpenedAt by remember { mutableLongStateOf(0L) }
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
+    val viewOnly = session.info.hostOs == ScreenBridgeNative.OS_ANDROID
 
     LaunchedEffect(session.host, session.port) {
         elapsedSeconds = 0L
@@ -147,11 +148,15 @@ fun SessionScreen(
         }
 
         val toggleKeyboard: () -> Unit = {
-            val next = !showKeyboardBar
-            showKeyboardBar = next
-            if (!next) {
-                softKeyboardOpen = false
-                surfaceRef?.showSoftKeyboard(false)
+            if (viewOnly) {
+                engine.showNotice("Android Agent 当前仅共享屏幕，不能远程输入")
+            } else {
+                val next = !showKeyboardBar
+                showKeyboardBar = next
+                if (!next) {
+                    softKeyboardOpen = false
+                    surfaceRef?.showSoftKeyboard(false)
+                }
             }
         }
 
@@ -303,7 +308,10 @@ fun SessionScreen(
             keyboardBarOpen = showKeyboardBar,
             virtualMouseOpen = showVirtualMouse,
             onToggleKeyboardBar = toggleKeyboard,
-            onToggleVirtualMouse = { showVirtualMouse = !showVirtualMouse },
+            onToggleVirtualMouse = {
+                if (viewOnly) engine.showNotice("Android Agent 当前仅共享屏幕，不能远程输入")
+                else showVirtualMouse = !showVirtualMouse
+            },
             onOpenFiles = { showFilesSheet = true },
             onOpenCombos = { showCombosSheet = true },
             onResetZoom = { surfaceRef?.resetZoom() },

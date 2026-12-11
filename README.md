@@ -5,16 +5,16 @@ ScreenBridge 的目标是让 Windows、macOS、手机和平板互相连接控制
 ## 当前能力
 
 - Windows 和 macOS 桌面程序都可以作为控制端或被控端，代码覆盖 Windows↔Windows、Windows↔macOS、macOS↔Windows、macOS↔macOS 四种组合。上游项目主要验证了跨系统组合，同系统组合的实机验证较少。
-- iOS/iPadOS 和 Android controller 可连接桌面主机。Android Agent flavor 是 MediaProjection 屏幕共享实验，尚未接入 v3 host 会话或远程输入；iOS ReplayKit 扩展也只是样本采集原型。
+- iOS/iPadOS 和 Android controller 可连接桌面主机。Android Agent flavor 已有 MediaProjection → MediaCodec → v3 的仅观看 host 原型；真机采集、生命周期和性能尚未验收，远程输入、音频及文件传输仍不可用。iOS ReplayKit 仍是屏幕广播原型，不提供通用远程输入。
 - 桌面会话包括实时屏幕、键鼠输入、音频、剪贴板、多显示器和文件传输。
 - 视频支持 H.264 和硬件兼容时的 HEVC（H.265）；AV1 和 ProRes 尚未接入实时远控。
-- 当前连接方式是局域网设备发现与直接连接。没有账号服务、互联网打洞、公网信令或中继。
+- 网络支持局域网直连，以及用户自托管的 WSS 信令、ICE 互联网直连和 TURN 中继；公网部署、真实网络矩阵和运营配置仍需最终验收。项目不提供账号托管服务。
 
 ## 安全状态
 
 局域网会话使用 v3 协议：连接密码经 SPAKE2-P256 认证，不在网络上发送；控制 TCP、文件连接和会话 UDP 使用方向隔离的认证加密与重放保护。两端都必须运行支持 v3 的 ScreenBridge，握手失败时不会回退到 v2 明文协议。局域网发现仍会广播设备名，并让连接方看到设备 IP。
 
-本 change 尚未实现公网信令、NAT 穿透或中继；它只保护现有局域网直连。协议尚未经过独立安全审计。
+公网路径使用自托管信令与 ICE/TURN 建立连接，屏幕控制仍在 v3 PAKE 会话内端到端加密，中继只转发加密载荷。生产服务配置、故障恢复和独立安全审计仍未完成。
 
 ## 平台和构建
 
@@ -32,4 +32,10 @@ Mac 主机可用 `tools/selftest-mac.sh` 检查本机采集、编码、解码和
 
 项目按 OpenSpec change 推进：每项功能先写 proposal、spec、design 和 tasks，再逐项实现、验证，并为每个完成的 change 单独创建 Git commit。规格位于 `openspec/`，上游来源与许可证记录在 [UPSTREAM.md](UPSTREAM.md)。
 
-近期优先顺序：安全局域网传输、连接模式与状态显示、自有公网信令/直连/中继、Android 被控端评估，然后再扩展 RDP/Apple 屏幕共享兼容和更多实时 codec。
+## 完整路线图
+
+1. **跨平台基础与网络**：桌面双向互控、手机控制桌面、统一产品身份、连接状态、安全局域网和自建公网 ICE/TURN 已实现并通过对应 CI/协议测试。
+2. **移动被控端**：当前推进 Android MediaProjection/v3 仅观看原型、输入能力边界和 iOS ReplayKit 生命周期；还需 Android/iOS 真机验证、后台/撤权检查、媒体适配与功耗测量。未支持的触控、键盘、音频和文件功能必须继续明确标示。
+3. **兼容协议**：分别规划 Windows RDP 与 macOS Apple Screen Sharing 的独立连接方式，与 ScreenBridge 自有协议及网络路径设置分开。
+4. **媒体质量**：验证 4K 和高帧率的真实设备表现，修复 HEVC 编码器“创建成功但不产帧”时的能力探测与 H.264 回退，再评估 AV1 的协商、硬件覆盖和性能要求。
+5. **交付验收**：完成跨平台安装包、真实设备媒体质量矩阵、自托管公网服务部署和恢复验收。上述子项完成前，整体产品目标仍在进行中。
