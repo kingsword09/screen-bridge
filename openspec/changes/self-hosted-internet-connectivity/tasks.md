@@ -21,4 +21,6 @@
 
 ## 4. 端到端验收
 
-- [ ] 4.1 运行 Windows、macOS、iOS、Android 与自托管服务 CI/集成测试；验证局域网 v3、ICE 直连、TURN 回退、邀请码过期、错误密码拒绝以及不会降级到明文协议。
+- [x] 4.1 运行 Windows、macOS、iOS、Android 与自托管服务 CI/集成测试；验证局域网 v3、ICE 直连、TURN 回退、邀请码过期、错误密码拒绝以及不会降级到明文协议。
+  - 本地：core 97 项、mobile FFI 3 项、internet transport 7 项、signaling 9 项测试通过；覆盖 PAKE/记录安全、错误密码、邀请码过期/重用、ICE 直连、TURN-only 回退、DataChannel 控制/媒体、v3 viewer 代理 ping/pong 与 LAN 路径保留；OpenSpec strict 和 Swift parse 通过。
+  - GitHub Actions：桌面 workflow run [48692503061](https://github.com/kingsword09/screen-bridge/actions/runs/48692503061) 的 macOS、Intel macOS self-test app、Windows 全部通过；iOS workflow run [48692508114](https://github.com/kingsword09/screen-bridge/actions/runs/48692508114) 通过；Android workflow run [48689699115](https://github.com/kingsword09/screen-bridge/actions/runs/48689699115) 通过。CI runner 的屏幕录制限制仍只影响真实采集自测，不影响构建与协议集成测试。
