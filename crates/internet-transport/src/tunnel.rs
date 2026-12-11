@@ -11,7 +11,7 @@ use tokio::{
     task::JoinHandle,
 };
 
-use crate::SecureDataChannels;
+use crate::{SecureDataChannels, SelectedPath};
 
 const TUNNEL_TCP_DATA: u8 = 0x7e;
 const TUNNEL_TCP_FIN: u8 = 0x7f;
@@ -19,24 +19,40 @@ const TCP_CHUNK_BYTES: usize = 16 * 1024;
 
 pub struct ViewerProxy {
     pub local_addr: SocketAddr,
+    pub local_udp_addr: SocketAddr,
+    selected_path: SelectedPath,
     task: Option<JoinHandle<Result<()>>>,
 }
 
 impl ViewerProxy {
-    /// Runs the old core viewer against a loopback socket. `advertised_host_udp_port` is the
-    /// host's normal TCP control port + 1; the proxy presents that address to the old client
-    /// while tunneling all bytes through the ICE DataChannels.
-    pub async fn start(session: SecureDataChannels, advertised_host_udp_port: u16) -> Result<Self> {
+    /// Runs the old core viewer against a loopback TCP and ephemeral UDP socket. Keeping the UDP
+    /// proxy port independent from the host's LAN UDP port allows one machine to control and host
+    /// sessions simultaneously.
+    pub async fn start(session: SecureDataChannels) -> Result<Self> {
+        Self::start_with_path(session, SelectedPath::Direct).await
+    }
+
+    pub async fn start_with_path(
+        session: SecureDataChannels,
+        selected_path: SelectedPath,
+    ) -> Result<Self> {
         let tcp = TcpListener::bind("127.0.0.1:0")
             .await
             .context("bind viewer tunnel TCP proxy")?;
         let local_addr = tcp.local_addr()?;
-        let udp = bind_udp_proxy(SocketAddr::new(local_addr.ip(), advertised_host_udp_port))?;
+        let udp = bind_udp_proxy(SocketAddr::from(([127, 0, 0, 1], 0)))?;
+        let local_udp_addr = udp.local_addr()?;
         let task = tokio::spawn(run_viewer_proxy(tcp, udp, session));
         Ok(Self {
             local_addr,
+            local_udp_addr,
+            selected_path,
             task: Some(task),
         })
+    }
+
+    pub fn selected_path(&self) -> SelectedPath {
+        self.selected_path
     }
 
     pub async fn stop(mut self) -> Result<()> {
@@ -185,7 +201,10 @@ async fn bridge_host_udp(
             }
             received = socket.recv_from(&mut inbound) => {
                 let (len, from) = received?;
-                if from != host || len < 8 { continue; }
+                // The local host service uses its own UDP port, so replies arrive from the
+                // host's address but not from `host`'s destination port (the bridge socket is
+                // ephemeral). Keep the loopback/IP boundary while accepting that source port.
+                if from.ip() != host.ip() || len < 8 { continue; }
                 let mut header = [0; 8];
                 header.copy_from_slice(&inbound[..8]);
                 session.send_media_packet(&header, &inbound[8..len]).await?;
@@ -214,8 +233,17 @@ mod tests {
         finish_offer, IceConfiguration, PeerSession,
     };
     use anyhow::Result;
-    use screenbridge_core::proto::{MAGIC, U_MOUSE_MOVE};
-    use std::time::Duration;
+    use screenbridge_core::{
+        net::{self, Params},
+        proto::{self, MAGIC, U_MOUSE_MOVE},
+        secure,
+    };
+    use std::{
+        io::Read,
+        net::{TcpListener as StdTcpListener, UdpSocket as StdUdpSocket},
+        thread,
+        time::Duration,
+    };
     use tokio::{
         io::{AsyncReadExt, AsyncWriteExt},
         net::TcpListener,
@@ -242,12 +270,6 @@ mod tests {
         let host_tcp_addr = host_tcp.local_addr()?;
         let host_udp = Arc::new(UdpSocket::bind("127.0.0.1:0").await?);
         let host_udp_addr = host_udp.local_addr()?;
-        // On a real remote host the advertised port equals host_tcp + 1. The loopback test
-        // uses a separate proxy-facing port so it can run beside a fake host UDP socket.
-        let reservation = UdpSocket::bind("127.0.0.1:0").await?;
-        let advertised_udp_port = reservation.local_addr()?.port();
-        drop(reservation);
-
         let tcp_echo = tokio::spawn(async move {
             let (mut stream, _) = host_tcp.accept().await.unwrap();
             let mut input = vec![0; 11];
@@ -261,7 +283,7 @@ mod tests {
         });
 
         let host_bridge = serve_host(host, host_tcp_addr, host_udp_addr);
-        let proxy = ViewerProxy::start(controller, advertised_udp_port).await?;
+        let proxy = ViewerProxy::start(controller).await?;
 
         let mut tcp = TcpStream::connect(proxy.local_addr).await?;
         tcp.write_all(b"hello world").await?;
@@ -269,25 +291,161 @@ mod tests {
         tcp.read_exact(&mut echoed).await?;
         assert_eq!(&echoed, b"hello world");
 
-        let udp_client = UdpSocket::bind("127.0.0.1:0").await?;
-        let proxy_udp = SocketAddr::new(proxy.local_addr.ip(), advertised_udp_port);
+        let proxy_udp = proxy.local_udp_addr;
         let mut packet = vec![0; 8];
         packet[..2].copy_from_slice(&MAGIC.to_le_bytes());
         packet[2] = U_MOUSE_MOVE;
         packet[4..].copy_from_slice(&17u32.to_le_bytes());
         packet.extend_from_slice(b"input");
-        udp_client.send_to(&packet, proxy_udp).await?;
+        let expected = packet.clone();
+        let echoed = tokio::task::spawn_blocking(move || -> Result<Vec<u8>> {
+            let udp_client = StdUdpSocket::bind("127.0.0.1:0")?;
+            udp_client.set_read_timeout(Some(Duration::from_secs(5)))?;
+            udp_client.send_to(&packet, proxy_udp)?;
         let mut returned = [0; 64];
-        let (len, _) =
-            tokio::time::timeout(Duration::from_secs(5), udp_client.recv_from(&mut returned))
+            let (len, _) = udp_client.recv_from(&mut returned)?;
+            Ok(returned[..len].to_vec())
+        })
                 .await??;
-        assert_eq!(&returned[..len], &packet);
+        assert_eq!(echoed, expected);
 
         tcp.shutdown().await?;
         proxy.stop().await?;
         host_bridge.abort();
         tcp_echo.await?;
         udp_echo.await?;
+        Ok(())
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn existing_v3_viewer_connects_through_ice_tcp_and_udp_proxies() -> Result<()> {
+        let (controller, host) = secure_local_peers().await?;
+        let host_tcp = StdTcpListener::bind("127.0.0.1:0")?;
+        let host_tcp_addr = host_tcp.local_addr()?;
+        let host_udp = StdUdpSocket::bind("127.0.0.1:0")?;
+        let host_udp_addr = host_udp.local_addr()?;
+        host_udp.set_read_timeout(Some(Duration::from_secs(10)))?;
+
+        let host_thread = thread::spawn(move || -> Result<()> {
+            let (mut tcp, _) = host_tcp.accept().context("fake host TCP accept")?;
+            let password = b"legacy viewer through ICE";
+            let (kind, init) =
+                secure::read_handshake_message(&mut tcp).context("fake host read PAKE init")?;
+            assert_eq!(kind, secure::MSG_PAKE_INIT);
+            let (mut opener, mut sealer, mut udp_opener, mut udp_sealer, purpose) =
+                secure::host_handshake(&mut tcp, password, &init)
+                    .context("fake host complete PAKE")?;
+            assert_eq!(purpose, secure::PakePurpose::Control);
+            let (kind, _hello) = opener
+                .read_message(&mut tcp)
+                .context("fake host read v3 Hello")?;
+            assert_eq!(kind, proto::T_HELLO);
+
+            let mut ack = proto::Writer::default();
+            ack.u8(0)
+                .u32(91)
+                .u16(host_udp_addr.port())
+                .u16(1920)
+                .u16(1080)
+                .u16(60)
+                .u32(20_000)
+                .u8(0)
+                .u8(0)
+                .u32(0);
+            proto::write_displays(&mut ack, &[]);
+            ack.str8("ICE Tunnel Test").u8(proto::OS_WINDOWS);
+            sealer
+                .write_message(&mut tcp, proto::T_HELLO_ACK, &ack.0)
+                .context("fake host write HelloAck")?;
+
+            let mut packet = [0u8; 2048];
+            let (length, peer) = host_udp
+                .recv_from(&mut packet)
+                .context("fake host receive UDP proxy datagram")?;
+            let (header, body) = udp_opener
+                .open(&packet[..length])
+                .context("fake host authenticate UDP proxy datagram")?;
+            assert_eq!(u32::from_le_bytes(header[4..8].try_into().unwrap()), 91);
+            assert!(matches!(header[2], proto::U_PING | proto::U_HEARTBEAT));
+            let mut response_header = header;
+            response_header[2] = proto::U_PONG;
+            let client_time = u64::from_le_bytes(body[..8].try_into().unwrap());
+            let host_time = screenbridge_core::net::now_us();
+            let mut pong_body = proto::Writer::default();
+            pong_body.u64(client_time).u64(host_time).u64(host_time);
+            let response = udp_sealer
+                .seal(&response_header, &pong_body.0)
+                .context("fake host seal UDP response")?;
+            host_udp
+                .send_to(&response, peer)
+                .context("fake host send UDP response")?;
+
+            let mut one = [0u8; 1];
+            let _ = tcp.read(&mut one);
+            Ok(())
+        });
+
+        let host_bridge = serve_host(host, host_tcp_addr, host_udp_addr);
+        let proxy = ViewerProxy::start(controller).await?;
+        let params = Params {
+            width: 1920,
+            height: 1080,
+            fps: 60,
+            bitrate_kbps: 20_000,
+            hevc: false,
+            chroma_444: false,
+            cursor_in_video: false,
+            audio: false,
+            clipboard: false,
+            display_id: 0,
+            password: "legacy viewer through ICE".into(),
+            swap_ctrl_cmd: false,
+            viewport: None,
+            screen: None,
+            udp_proxy_addr: Some(proxy.local_udp_addr),
+        };
+        let tcp_addr = proxy.local_addr;
+        let client_result = tokio::task::spawn_blocking(move || {
+            net::connect(&tcp_addr.ip().to_string(), tcp_addr.port(), &params)
+        })
+        .await?;
+        let client = match client_result {
+            Ok(client) => client,
+            Err(error) => {
+                let host_result = host_thread.join().expect("fake host thread panicked");
+                bail!("v3 viewer connect failed: {error:#}; fake host result: {host_result:#?}");
+            }
+        };
+        assert_eq!(client.info.host_name, "ICE Tunnel Test");
+        assert_eq!(client.info.addr.port(), proxy.local_addr.port());
+        assert!(
+            !proxy.task.as_ref().unwrap().is_finished(),
+            "viewer proxy task ended early"
+        );
+        assert!(!host_bridge.is_finished(), "host bridge task ended early");
+        let deadline = std::time::Instant::now() + Duration::from_secs(5);
+        while client
+            .stats
+            .rtt_us
+            .load(std::sync::atomic::Ordering::Relaxed)
+            == 0
+            && std::time::Instant::now() < deadline
+        {
+            thread::sleep(Duration::from_millis(10));
+        }
+        assert!(
+            client
+                .stats
+                .rtt_us
+                .load(std::sync::atomic::Ordering::Relaxed)
+                > 0,
+            "v3 UDP ping/pong did not traverse the ICE tunnel"
+        );
+        drop(client);
+
+        proxy.stop().await?;
+        host_bridge.abort();
+        host_thread.join().expect("v3 fake host thread panicked")?;
         Ok(())
     }
 }

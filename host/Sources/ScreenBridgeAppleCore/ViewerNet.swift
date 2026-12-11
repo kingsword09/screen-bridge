@@ -71,6 +71,10 @@ public struct ViewerParams: Equatable, Sendable {
     /// The monitor the session window is shown on (physical pixels and scale in percent). Nil
     /// falls back to `ViewerSession.localScreen` / the main display.
     public var screen: (width: Int, height: Int, scale: Int)?
+    /// Optional self-hosted Internet rendezvous carried through the existing v3 viewer FFI.
+    public var signalURL: String?
+    public var inviteCode: String?
+    public var networkPath: String
 
     public init(
         host: String,
@@ -87,7 +91,10 @@ public struct ViewerParams: Equatable, Sendable {
         displayId: UInt32 = 0,
         cursorInVideo: Bool = false,
         viewport: (width: Int, height: Int)? = nil,
-        screen: (width: Int, height: Int, scale: Int)? = nil
+        screen: (width: Int, height: Int, scale: Int)? = nil,
+        signalURL: String? = nil,
+        inviteCode: String? = nil,
+        networkPath: String = "auto"
     ) {
         self.host = host
         self.port = port
@@ -104,6 +111,9 @@ public struct ViewerParams: Equatable, Sendable {
         self.cursorInVideo = cursorInVideo
         self.viewport = viewport
         self.screen = screen
+        self.signalURL = signalURL
+        self.inviteCode = inviteCode
+        self.networkPath = networkPath
     }
 
     public static func == (lhs: ViewerParams, rhs: ViewerParams) -> Bool {
@@ -124,7 +134,10 @@ public struct ViewerParams: Equatable, Sendable {
             lhs.viewport?.height == rhs.viewport?.height &&
             lhs.screen?.width == rhs.screen?.width &&
             lhs.screen?.height == rhs.screen?.height &&
-            lhs.screen?.scale == rhs.screen?.scale
+            lhs.screen?.scale == rhs.screen?.scale &&
+            lhs.signalURL == rhs.signalURL &&
+            lhs.inviteCode == rhs.inviteCode &&
+            lhs.networkPath == rhs.networkPath
     }
 }
 
@@ -156,6 +169,8 @@ public struct ViewerInfo: Equatable, Sendable {
     public var hostOS: UInt8 = P.osMac
     /// The host's IPv4 address as connected to (the file connection goes there too).
     public var peerIP = ""
+    /// Actual selected Internet path, when this session was opened with a self-hosted invite.
+    public var networkPath: String?
 
     public var osName: String { hostOS == P.osWindows ? "Windows" : "Mac" }
 
@@ -543,7 +558,13 @@ public final class ViewerSession {
             "width": p.width, "height": p.height, "fps": p.fps, "kbps": p.kbps, "hevc": p.hevc,
             "audio": p.audio, "clipboard": p.clipboard, "chroma_444": p.hevc && p.chroma444 && hevc444Supported(),
             "display_id": Int(p.displayId), "cursor_in_video": p.cursorInVideo,
+            "network_path": p.networkPath,
         ]
+        if let signalURL = p.signalURL, let inviteCode = p.inviteCode,
+           !signalURL.isEmpty, !inviteCode.isEmpty {
+            req["signal_url"] = signalURL
+            req["invite_code"] = inviteCode
+        }
         if let v = p.viewport, v.width > 0, v.height > 0 {
             req["viewport_w"] = v.width
             req["viewport_h"] = v.height
@@ -597,6 +618,7 @@ public final class ViewerSession {
         info.hostName = o["host_name"] as? String ?? ""
         info.hostOS = UInt8(truncatingIfNeeded: int("host_os"))
         info.peerIP = o["peer_ip"] as? String ?? ""
+        info.networkPath = o["network_path"] as? String
         return ViewerSession(params: p, info: info, handle: handle, tcpFd: Int32(truncatingIfNeeded: int("tcp_fd")), ffi: ffi)
     }
 

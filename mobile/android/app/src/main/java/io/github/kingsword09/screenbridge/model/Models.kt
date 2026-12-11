@@ -53,6 +53,17 @@ enum class CodecPref(val id: String, val label: String) {
     }
 }
 
+enum class NetworkPath(val id: String, val label: String) {
+    Auto("auto", "自动（直连失败后中继）"),
+    PreferDirect("prefer_direct", "优先互联网直连"),
+    PreferRelay("prefer_relay", "优先自有中继"),
+    LanOnly("lan_only", "仅局域网");
+
+    companion object {
+        fun fromId(id: String?): NetworkPath = entries.firstOrNull { it.id == id } ?: Auto
+    }
+}
+
 enum class Appearance(val id: String, val label: String) {
     System("System", "跟随系统"),
     Light("Light", "浅色"),
@@ -161,6 +172,7 @@ data class StreamSettings(
     val clipboard: Boolean = true,
     val cursorInVideo: Boolean = false,
     val swapCtrlCmd: Boolean = true,
+    val networkPath: NetworkPath = NetworkPath.Auto,
     val showStats: Boolean = true,
     val showToolbar: Boolean = true,
     val edgePos: Float = 0.5f,
@@ -194,6 +206,7 @@ data class StreamSettings(
         put("clipboard", clipboard)
         put("cursor_in_video", cursorInVideo)
         put("swap_ctrl_cmd", swapCtrlCmd)
+        put("network_path", networkPath.id)
         put("fullscreen", false)
         put("vsync", false)
         put("show_stats", showStats)
@@ -228,6 +241,7 @@ data class StreamSettings(
             put("display_id", displayId)
             put("cursor_in_video", cursorInVideoOverride ?: cursorInVideo)
             put("swap_ctrl_cmd", swapCtrlCmd)
+            put("network_path", networkPath.id)
             put("viewport_w", viewportW)
             put("viewport_h", viewportH)
         }.toString()
@@ -247,6 +261,7 @@ data class StreamSettings(
                 clipboard = obj.optBoolean("clipboard", true),
                 cursorInVideo = obj.optBoolean("cursor_in_video", false),
                 swapCtrlCmd = obj.optBoolean("swap_ctrl_cmd", true),
+                networkPath = NetworkPath.fromId(obj.optString("network_path")),
                 showStats = obj.optBoolean("show_stats", true),
                 showToolbar = obj.optBoolean("show_toolbar", true),
                 edgePos = obj.optDouble("edge_pos", 0.5).toFloat().coerceIn(0f, 1f),
@@ -447,6 +462,7 @@ data class SessionInfo(
     val hostName: String,
     val hostOs: Int,
     val peerIp: String,
+    val networkPath: String?,
 ) {
     val codecLabel: String
         get() {
@@ -479,6 +495,7 @@ data class SessionInfo(
                 hostName = obj.optString("host_name", ""),
                 hostOs = obj.optInt("host_os", 0),
                 peerIp = obj.optString("peer_ip", ""),
+                networkPath = obj.optString("network_path", "").ifBlank { null },
             )
         }
     }

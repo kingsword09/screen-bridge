@@ -333,6 +333,9 @@ private func parseViewerParams(_ obj: [String: Any]) -> ViewerParams? {
     p.chroma444 = bool("chroma_444", false)
     p.displayId = UInt32(clamping: int("display_id", 0))
     p.cursorInVideo = bool("cursor_in_video", false)
+    p.networkPath = (obj["network_path"] as? String) ?? "auto"
+    p.signalURL = obj["signal_url"] as? String
+    p.inviteCode = obj["invite_code"] as? String
     let sw = int("screen_w", 0), sh = int("screen_h", 0)
     if sw > 0 && sh > 0 {
         p.screen = (sw, sh, max(100, int("screen_scale", 100)))
@@ -355,6 +358,7 @@ private func infoEventPayload(_ event: String, _ i: ViewerInfo) -> [String: Any]
         "chroma_444": i.chroma444,
         "token": Int(i.token),
         "peer_ip": i.peerIP,
+        "network_path": i.networkPath as Any,
         "file_clip_bidir": i.fileClipBidir,
         "file_browse": i.fileBrowse,
     ]

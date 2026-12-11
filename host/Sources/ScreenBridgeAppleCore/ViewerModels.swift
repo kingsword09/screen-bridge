@@ -406,6 +406,23 @@ public enum ScreenBridgeCodecPref: String, CaseIterable, Codable, Identifiable, 
     }
 }
 
+public enum ScreenBridgeNetworkPath: String, CaseIterable, Codable, Sendable, Identifiable {
+    case auto
+    case preferDirect = "prefer_direct"
+    case preferRelay = "prefer_relay"
+    case lanOnly = "lan_only"
+
+    public var id: String { rawValue }
+    public var label: String {
+        switch self {
+        case .auto: return "自动（直连失败后中继）"
+        case .preferDirect: return "优先互联网直连"
+        case .preferRelay: return "优先自有中继"
+        case .lanOnly: return "仅局域网"
+        }
+    }
+}
+
 public struct ScreenBridgeConnectionSettings: Equatable, Codable, Sendable {
     public static let fpsChoices: [Int] = [30, 60, 90, 120, 144]
 
@@ -419,6 +436,7 @@ public struct ScreenBridgeConnectionSettings: Equatable, Codable, Sendable {
     public var clipboard: Bool = true
     public var cursorInVideo: Bool = false
     public var swapCtrlCmd: Bool = true
+    public var networkPath: ScreenBridgeNetworkPath = .auto
 
     public init() {}
 
@@ -446,7 +464,9 @@ public struct ScreenBridgeConnectionSettings: Equatable, Codable, Sendable {
         nativeSize: (width: Int, height: Int)? = nil,
         hevcAvailable: Bool = hevcDecodeSupported(),
         hevc444Available: Bool = hevc444Supported(),
-        viewport: (width: Int, height: Int)? = nil
+        viewport: (width: Int, height: Int)? = nil,
+        signalURL: String? = nil,
+        inviteCode: String? = nil
     ) -> ViewerParams {
         let req = resolution.requestSize
         let est = resolution.estimateSize(native: nativeSize)
@@ -465,7 +485,10 @@ public struct ScreenBridgeConnectionSettings: Equatable, Codable, Sendable {
             chroma444: hevc && chroma444 && hevc444Available,
             displayId: displayId,
             cursorInVideo: cursorInVideo,
-            viewport: viewport
+            viewport: viewport,
+            networkPath: networkPath.rawValue,
+            signalURL: signalURL,
+            inviteCode: inviteCode
         )
     }
 }

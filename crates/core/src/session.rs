@@ -2,6 +2,7 @@
 
 use crate::config::Settings;
 use crate::net::Params;
+use crate::signaling::NetworkPathPolicy;
 use std::sync::atomic::{AtomicBool, AtomicU64};
 use std::sync::{Arc, Mutex};
 
@@ -21,6 +22,10 @@ pub struct SessionRequest {
     pub bitrate_override: Option<u32>,
     /// The screen the session window opens on (net::Params::screen), filled in by the platform.
     pub screen: Option<(u16, u16, u16)>,
+    /// Optional self-hosted Internet invitation. When absent, the existing LAN/IP path is used.
+    pub signal_url: Option<String>,
+    pub invite_code: Option<String>,
+    pub network_path: NetworkPathPolicy,
 }
 
 /// T_SECURE_DESKTOP: what the viewer shows while the host can't capture its lock screen.
@@ -48,8 +53,11 @@ pub fn hello_refused(status: u8, reason: &[u8]) -> String {
         return reason;
     }
     match status {
-        1 => "密码不对：请输入对方 ScreenBridge「本机」页（或菜单栏 / 托盘图标）里显示的密码".into(),
-        2 => "两边的 ScreenBridge 版本不一致，连不上：请把两台设备上的 ScreenBridge 都更新到最新版".into(),
+        1 => {
+            "密码不对：请输入对方 ScreenBridge「本机」页（或菜单栏 / 托盘图标）里显示的密码".into()
+        }
+        2 => "两边的 ScreenBridge 版本不一致，连不上：请把两台设备上的 ScreenBridge 都更新到最新版"
+            .into(),
         4 => SECURE_DESKTOP_NOTICE.into(),
         _ => OLD_HOST_START_FAILED.into(),
     }
@@ -85,7 +93,9 @@ pub fn connect_failed(addr: std::net::SocketAddr, e: &std::io::Error) -> String 
 
 /// The host's name or address didn't resolve to an IPv4 address.
 pub fn host_not_found(host: &str) -> String {
-    format!("找不到「{host}」：地址写错了，或这个名字在局域网里解析不出来，试试直接填对方的 IPv4 地址")
+    format!(
+        "找不到「{host}」：地址写错了，或这个名字在局域网里解析不出来，试试直接填对方的 IPv4 地址"
+    )
 }
 
 /// The control connection broke mid-session (without a T_BYE / T_HOST_ERROR first).
@@ -142,7 +152,11 @@ impl Privacy {
     /// (off when that one is on, else that one), and what to show until the host answers.
     pub fn toggle(&mut self, mode: u8) -> (u8, &'static str) {
         use crate::proto::*;
-        let on = if mode == PRIVACY_MODE_DISPLAYS_OFF { self.dark() } else { self.cover() };
+        let on = if mode == PRIVACY_MODE_DISPLAYS_OFF {
+            self.dark()
+        } else {
+            self.cover()
+        };
         self.asked = if on { PRIVACY_MODE_OFF } else { mode };
         self.fallback = false;
         let note = match self.asked {
@@ -204,19 +218,31 @@ impl SessionRequest {
         if self.native.is_some() {
             return;
         }
-        if let Some(f) = crate::discovery::probe(&self.addr, self.port, std::time::Duration::from_millis(500)) {
-            let d = f.displays.iter().find(|d| d.id == self.display_id).or_else(|| f.displays.iter().find(|d| d.main));
+        if let Some(f) =
+            crate::discovery::probe(&self.addr, self.port, std::time::Duration::from_millis(500))
+        {
+            let d = f
+                .displays
+                .iter()
+                .find(|d| d.id == self.display_id)
+                .or_else(|| f.displays.iter().find(|d| d.main));
             self.native = d.map(|d| (d.width as u32, d.height as u32));
         }
     }
 
     pub fn params(&self, game_mode: bool) -> Params {
-        let mut p = self.settings.to_params(&self.password, self.display_id, self.native, self.hevc_available);
+        let mut p = self.settings.to_params(
+            &self.password,
+            self.display_id,
+            self.native,
+            self.hevc_available,
+        );
         if let Some((w, h)) = self.size_override {
             p.width = w;
             p.height = h;
             if self.settings.codec == crate::config::CodecPref::Auto {
-                p.hevc = self.hevc_available && (self.settings.chroma_444 || w as u64 * h as u64 > 2560 * 1600);
+                p.hevc = self.hevc_available
+                    && (self.settings.chroma_444 || w as u64 * h as u64 > 2560 * 1600);
             }
             p.chroma_444 = self.settings.chroma_444 && p.hevc;
         }
@@ -278,7 +304,10 @@ mod tests {
 
     #[test]
     fn refused_hello_uses_the_hosts_reason() {
-        assert_eq!(hello_refused(3, "对方电脑没有可用的硬件视频编码器".as_bytes()), "对方电脑没有可用的硬件视频编码器");
+        assert_eq!(
+            hello_refused(3, "对方电脑没有可用的硬件视频编码器".as_bytes()),
+            "对方电脑没有可用的硬件视频编码器"
+        );
         // Older hosts send the status alone.
         assert!(hello_refused(1, b"").starts_with("密码不对"));
         assert!(hello_refused(2, b"  ").contains("版本不一致"));
@@ -291,7 +320,10 @@ mod tests {
     fn privacy_answers() {
         use crate::proto::*;
         let mut p = Privacy::default();
-        assert_eq!(p.toggle(PRIVACY_MODE_DISPLAYS_OFF).0, PRIVACY_MODE_DISPLAYS_OFF);
+        assert_eq!(
+            p.toggle(PRIVACY_MODE_DISPLAYS_OFF).0,
+            PRIVACY_MODE_DISPLAYS_OFF
+        );
         // A host too old for 熄屏 takes it as off: ask for the cover instead, and explain once
         // the cover comes up (so the fallback note isn't overwritten 2 ms later).
         let (note, resend) = p.on_state(PRIVACY_OFF);
@@ -305,12 +337,23 @@ mod tests {
         p.toggle(PRIVACY_MODE_DISPLAYS_OFF);
         assert!(p.on_state(PRIVACY_ON).0.unwrap().contains("已改用隐私屏"));
         // From cover to dark, and the person at the host turning it off.
-        assert_eq!(p.toggle(PRIVACY_MODE_DISPLAYS_OFF).0, PRIVACY_MODE_DISPLAYS_OFF);
-        assert!(p.on_state(PRIVACY_DISPLAYS_OFF).0.unwrap().starts_with("已熄屏"));
+        assert_eq!(
+            p.toggle(PRIVACY_MODE_DISPLAYS_OFF).0,
+            PRIVACY_MODE_DISPLAYS_OFF
+        );
+        assert!(p
+            .on_state(PRIVACY_DISPLAYS_OFF)
+            .0
+            .unwrap()
+            .starts_with("已熄屏"));
         assert_eq!(p.reapply(), Some(PRIVACY_MODE_DISPLAYS_OFF));
         assert_eq!(p.toggle(PRIVACY_MODE_DISPLAYS_OFF).0, PRIVACY_MODE_OFF);
         p.toggle(PRIVACY_MODE_COVER);
-        assert!(p.on_state(PRIVACY_OFF_AT_HOST).0.unwrap().contains("快捷键"));
+        assert!(p
+            .on_state(PRIVACY_OFF_AT_HOST)
+            .0
+            .unwrap()
+            .contains("快捷键"));
         assert_eq!(p.reapply(), None);
         assert_eq!(p.toggle(PRIVACY_MODE_COVER).0, PRIVACY_MODE_COVER);
     }
@@ -319,7 +362,10 @@ mod tests {
     fn network_errors_in_words() {
         let addr: std::net::SocketAddr = "192.168.0.202:47800".parse().unwrap();
         let t = connect_failed(addr, &Error::from(ErrorKind::ConnectionRefused));
-        assert!(t.contains("192.168.0.202:47800") && t.contains("允许被控"), "{t}");
+        assert!(
+            t.contains("192.168.0.202:47800") && t.contains("允许被控"),
+            "{t}"
+        );
         let t = connect_failed(addr, &Error::from(ErrorKind::TimedOut));
         assert!(t.contains("超时") && t.contains("防火墙"), "{t}");
         let t = connect_failed(addr, &Error::from(ErrorKind::HostUnreachable));
@@ -361,8 +407,11 @@ mod tests {
             swap_ctrl_cmd: false,
             viewport: None,
             screen: None,
+            udp_proxy_addr: None,
         };
-        let e = connect("127.0.0.1", port, &p).err().expect("connect should fail");
+        let e = connect("127.0.0.1", port, &p)
+            .err()
+            .expect("connect should fail");
         host.join().unwrap();
         format!("{e:#}")
     }

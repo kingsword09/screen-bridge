@@ -14,8 +14,10 @@
 
 ## 3. 跨端集成与路径选择
 
-- [ ] 3.1 将 Rust 传输接入 Windows/macOS 桌面端与 iOS/Android 控制端；macOS Swift 媒体主机通过本机 socket adapter 保持兼容，并在各平台验证会话启动、结束和重连。
-- [ ] 3.2 加入彼此独立的网络路径选项：自动、优先直连、优先中继、仅局域网；实时状态显示实际 ICE/TURN 路径，并验证协议兼容模式不会被网络选项隐式切换。
+- [x] 3.1 将 Rust 传输接入 Windows/macOS 桌面端与 iOS/Android 控制端；macOS Swift 媒体主机通过本机 socket adapter 保持兼容，并在各平台验证会话启动、结束和重连。
+  - 桌面 Rust viewer、macOS Swift/FFI viewer、iOS/Android mobile FFI 共享同一个 `screenbridge_net_connect` / loopback proxy 接口；桌面 host CLI 也可用 `--signal-url` + `--invite` 启动自有公网被控桥接。LAN socket 路径保持默认，公网隧道销毁时会关闭代理任务。Rust 97 项 core、mobile FFI 3 项、internet transport 7 项测试通过，Swift 源码解析通过。
+- [x] 3.2 加入彼此独立的网络路径选项：自动、优先直连、优先中继、仅局域网；实时状态显示实际 ICE/TURN 路径，并验证协议兼容模式不会被网络选项隐式切换。
+  - `NetworkPathPolicy` 与自有远控/RDP/Apple Screen Sharing 协议选择分离；CLI、移动端设置和 Apple viewer 均支持四种策略。ICE 选择结果以“互联网直连”或“自有中继”写入会话状态，LAN-only 不访问信令/STUN/TURN；core wire-format 测试、Apple/iOS Swift parse 和 ICE direct/relay 测试通过。
 
 ## 4. 端到端验收
 

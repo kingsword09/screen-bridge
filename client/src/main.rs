@@ -21,13 +21,14 @@ mod setup;
 #[cfg(windows)]
 mod win;
 
-use screenbridge_core::{config, discovery, headless, net, proto, session};
 #[cfg(windows)]
 use screenbridge_core::files;
+use screenbridge_core::{config, discovery, headless, net, proto, session};
 
 use anyhow::{bail, Context, Result};
 use config::{CodecPref, Config, Resolution};
 use session::{SessionCtl, SessionEnd, SessionRequest};
+mod internet;
 #[cfg(not(target_os = "macos"))]
 use std::sync::Arc;
 
@@ -48,6 +49,9 @@ usage: ScreenBridge               open the main window
   --screen WxH[@PCT]  the screen to tell the host about (pixels, scale in percent; default: the
                       one the window opens on): a host with no monitor of its own makes a
                       virtual one this size
+  --signal-url URL    self-hosted WSS signaling origin for an Internet invitation
+  --invite CODE       one-time invitation code from the self-hosted signaling service
+  --network-path P    auto | prefer-direct | prefer-relay | lan-only (default: auto)
   --no-audio          don't stream the Mac's sound
   --no-clipboard      don't sync the clipboard
   --cursor-in-video   draw the Mac cursor into the video instead of locally
@@ -60,7 +64,7 @@ usage: ScreenBridge               open the main window
   --seconds N         with --headless: exit after N seconds
   --discover          list ScreenBridge hosts on the LAN and exit
 
-       ScreenBridge --host --password PW [--port N]
+       ScreenBridge --host --password PW [--port N] [--signal-url URL --invite CODE]
                       share this computer's screen without the main window
        ScreenBridge --install-service | --uninstall-service [--quiet]
                       (Windows, as administrator) the system service that lets the viewer
@@ -95,6 +99,9 @@ fn parse_args(args: Vec<String>) -> Result<Option<Cli>> {
     let mut password = None;
     let mut display = None;
     let mut screen = None;
+    let mut signal_url = None;
+    let mut invite_code = None;
+    let mut network_path = screenbridge_core::signaling::NetworkPathPolicy::Auto;
     let (mut w, mut h) = (None, None);
     let mut bitrate = None;
     let mut headless = !cfg!(any(windows, target_os = "macos"));
@@ -115,7 +122,14 @@ fn parse_args(args: Vec<String>) -> Result<Option<Cli>> {
                 for f in found {
                     println!("{}:{}  {}  (v{})", f.addr, f.port, f.name, f.version);
                     for d in f.displays {
-                        println!("    display {}  {}×{}{}  {}", d.id, d.width, d.height, if d.main { " main" } else { "" }, d.name);
+                        println!(
+                            "    display {}  {}×{}{}  {}",
+                            d.id,
+                            d.width,
+                            d.height,
+                            if d.main { " main" } else { "" },
+                            d.name
+                        );
                     }
                 }
                 return Ok(None);
@@ -150,8 +164,25 @@ fn parse_args(args: Vec<String>) -> Result<Option<Cli>> {
             "--screen" => {
                 let v = val("--screen")?;
                 let (size, pct) = v.split_once('@').unwrap_or((&v, "100"));
-                let (sw, sh) = size.split_once(['x', 'X', '*']).context("--screen WxH[@PCT]")?;
+                let (sw, sh) = size
+                    .split_once(['x', 'X', '*'])
+                    .context("--screen WxH[@PCT]")?;
                 screen = Some((sw.parse()?, sh.parse()?, pct.trim_end_matches('%').parse()?));
+            }
+            "--signal-url" => signal_url = Some(val("--signal-url")?),
+            "--invite" => invite_code = Some(val("--invite")?),
+            "--network-path" => {
+                network_path = match val("--network-path")?.to_ascii_lowercase().as_str() {
+                    "auto" => screenbridge_core::signaling::NetworkPathPolicy::Auto,
+                    "prefer-direct" | "direct" => {
+                        screenbridge_core::signaling::NetworkPathPolicy::PreferDirect
+                    }
+                    "prefer-relay" | "relay" => {
+                        screenbridge_core::signaling::NetworkPathPolicy::PreferRelay
+                    }
+                    "lan-only" | "lan" => screenbridge_core::signaling::NetworkPathPolicy::LanOnly,
+                    value => bail!("unknown network path {value}"),
+                };
             }
             "--no-audio" => s.audio = false,
             "--no-clipboard" => s.clipboard = false,
@@ -175,7 +206,8 @@ fn parse_args(args: Vec<String>) -> Result<Option<Cli>> {
         return Ok(None);
     };
     let saved = cfg.host(&host, port);
-    let password = match password.or_else(|| saved.map(|h| h.password.clone()).filter(|p| !p.is_empty())) {
+    let password =
+        match password.or_else(|| saved.map(|h| h.password.clone()).filter(|p| !p.is_empty())) {
         Some(p) => p,
         None => bail!("--password is required (no saved password for {host})"),
     };
@@ -192,6 +224,16 @@ fn parse_args(args: Vec<String>) -> Result<Option<Cli>> {
     if s.fps == 0 || bitrate.is_some_and(|b| b < 500) {
         bail!("stream parameters out of range");
     }
+    if signal_url.is_some() != invite_code.is_some() {
+        bail!("--signal-url and --invite must be provided together");
+    }
+    if matches!(
+        network_path,
+        screenbridge_core::signaling::NetworkPathPolicy::LanOnly
+    ) && (signal_url.is_some() || invite_code.is_some())
+    {
+        bail!("--network-path lan-only cannot be used with an Internet invitation");
+    }
     Ok(Some(Cli {
         req: SessionRequest {
             addr: host,
@@ -204,6 +246,9 @@ fn parse_args(args: Vec<String>) -> Result<Option<Cli>> {
             size_override,
             bitrate_override: bitrate,
             screen,
+            signal_url,
+            invite_code,
+            network_path,
         },
         headless,
         dump,
@@ -228,7 +273,10 @@ fn main() {
     screenbridge_core::set_log_hook(win::log_crumb);
     // Finder / LaunchServices may add a process serial number (`-psn_0_1234`) to an app bundle's
     // arguments: not ours.
-    let args: Vec<String> = std::env::args().skip(1).filter(|a| !a.starts_with("-psn_")).collect();
+    let args: Vec<String> = std::env::args()
+        .skip(1)
+        .filter(|a| !a.starts_with("-psn_"))
+        .collect();
     #[cfg(target_os = "macos")]
     let selftest = args.first().is_some_and(|a| a == "--selftest");
     #[cfg(target_os = "macos")]
@@ -290,7 +338,14 @@ fn main() {
             return;
         }
         let background = !args.is_empty();
-        screenbridge_ui::run(platform(), screenbridge_ui::Launch { background, on_ready: on_ready(), ..Default::default() });
+        screenbridge_ui::run(
+            platform(),
+            screenbridge_ui::Launch {
+                background,
+                on_ready: on_ready(),
+                ..Default::default()
+            },
+        );
         return;
     }
     let cli = match parse_args(args) {
@@ -311,7 +366,14 @@ fn main() {
     if !win::instance::claim(&launch_args) {
         return;
     }
-    screenbridge_ui::run(platform(), screenbridge_ui::Launch { connect: Some(cli.req), on_ready: on_ready(), ..Default::default() });
+    screenbridge_ui::run(
+        platform(),
+        screenbridge_ui::Launch {
+            connect: Some(cli.req),
+            on_ready: on_ready(),
+            ..Default::default()
+        },
+    );
 }
 
 /// Windows: later launches (Start menu, shortcut, `ScreenBridge <host>`) reach this app instead of
@@ -349,12 +411,17 @@ fn platform() -> screenbridge_ui::Platform {
 #[cfg(not(target_os = "macos"))]
 fn platform() -> screenbridge_ui::Platform {
     #[cfg(windows)]
-    let host: Option<Arc<dyn screenbridge_ui::HostBackend>> = Some(Arc::new(host_backend::WinHost::default()));
+    let host: Option<Arc<dyn screenbridge_ui::HostBackend>> =
+        Some(Arc::new(host_backend::WinHost::default()));
     #[cfg(not(windows))]
     let host: Option<Arc<dyn screenbridge_ui::HostBackend>> = None;
     screenbridge_ui::Platform {
         device_name: std::env::var("COMPUTERNAME").unwrap_or_else(|_| "Windows".into()),
-        os: if cfg!(windows) { proto::OS_WINDOWS } else { proto::OS_MAC },
+        os: if cfg!(windows) {
+            proto::OS_WINDOWS
+        } else {
+            proto::OS_MAC
+        },
         hevc_available: Arc::new(hevc_available),
         run_session: Arc::new(run_session),
         host,
@@ -408,9 +475,14 @@ fn service_command(args: &[String]) -> Option<Result<()>> {
         }
         "--launch-unelevated" => setup::launch_unelevated(&args[1..]),
         "--install-service" => service::install().map(|()| {
-            println!("ScreenBridge 系统服务已安装并启动：{}", service::installed_exe().display());
+            println!(
+                "ScreenBridge 系统服务已安装并启动：{}",
+                service::installed_exe().display()
+            );
         }),
-        "--uninstall-service" => service::uninstall().map(|()| println!("ScreenBridge 系统服务已卸载")),
+        "--uninstall-service" => {
+            service::uninstall().map(|()| println!("ScreenBridge 系统服务已卸载"))
+        }
         "--service" => service::run_service(),
         "--system-host" => service::run_system_host(),
         _ => return None,
@@ -420,20 +492,32 @@ fn service_command(args: &[String]) -> Option<Result<()>> {
 /// Command-line host on macOS: the same Swift host as the app's (with file transfer), no window.
 #[cfg(target_os = "macos")]
 fn run_host(args: &[String]) -> Result<()> {
-    let (mut port, mut password) = (proto::DEFAULT_PORT, String::new());
+    let (mut port, mut password, mut signal_url, mut invite_code) =
+        (proto::DEFAULT_PORT, String::new(), None, None);
     let mut it = args.iter();
     while let Some(a) = it.next() {
-        let mut val = |name: &str| it.next().cloned().with_context(|| format!("{name} needs a value"));
+        let mut val = |name: &str| {
+            it.next()
+                .cloned()
+                .with_context(|| format!("{name} needs a value"))
+        };
         match a.as_str() {
             "--port" => port = val("--port")?.parse()?,
             "--password" => password = val("--password")?,
+            "--signal-url" => signal_url = Some(val("--signal-url")?),
+            "--invite" => invite_code = Some(val("--invite")?),
             x => bail!("unknown host option {x}\n\n{USAGE}"),
         }
     }
     if password.is_empty() {
         bail!("--host needs --password");
     }
-    mac::run_host_cli(port, &password)
+    mac::run_host_cli(
+        port,
+        &password,
+        signal_url.as_deref(),
+        invite_code.as_deref(),
+    )
 }
 
 #[cfg(windows)]
@@ -441,10 +525,16 @@ fn run_host(args: &[String]) -> Result<()> {
     let mut o = host::HostOptions::default();
     let mut it = args.iter();
     while let Some(a) = it.next() {
-        let mut val = |name: &str| it.next().cloned().with_context(|| format!("{name} needs a value"));
+        let mut val = |name: &str| {
+            it.next()
+                .cloned()
+                .with_context(|| format!("{name} needs a value"))
+        };
         match a.as_str() {
             "--port" => o.port = val("--port")?.parse()?,
             "--password" => o.password = val("--password")?,
+            "--signal-url" => o.signal_url = Some(val("--signal-url")?),
+            "--invite" => o.invite_code = Some(val("--invite")?),
             "--max-fps" => o.max_fps = val("--max-fps")?.parse()?,
             "--debug" => std::env::set_var("SCREENBRIDGE_ENC_DEBUG", "1"),
             x => bail!("unknown host option {x}\n\n{USAGE}"),
@@ -482,7 +572,13 @@ fn run_cli(cli: Cli) -> Result<()> {
             i.audio,
             i.clipboard
         );
-        return headless::run(client, &headless::HeadlessOptions { dump: cli.dump, seconds: cli.seconds });
+        return headless::run(
+            client,
+            &headless::HeadlessOptions {
+                dump: cli.dump,
+                seconds: cli.seconds,
+            },
+        );
     }
     let _ = SessionCtl::default();
     bail!("the viewer window opens from the main window; use --headless here");

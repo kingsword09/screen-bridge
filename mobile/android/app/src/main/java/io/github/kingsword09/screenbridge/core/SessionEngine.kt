@@ -455,6 +455,8 @@ class SessionEngine private constructor(context: Context) {
         viewportW: Int,
         viewportH: Int,
         cursorInVideoOverride: Boolean? = null,
+        signalUrl: String? = null,
+        inviteCode: String? = null,
     ): Result<Pair<Long, SessionInfo>> = runCatching {
         val hevc444Avail = hevc444Supported()
         val effectiveSettings = sanitizeSettings(settings, hevc444Avail, hevcAvailable)
@@ -490,6 +492,10 @@ class SessionEngine private constructor(context: Context) {
             put("cursor_in_video", effectiveCursorInVideo)
             put("viewport_w", viewportW)
             put("viewport_h", viewportH)
+            if (!signalUrl.isNullOrBlank() && !inviteCode.isNullOrBlank()) {
+                put("signal_url", signalUrl)
+                put("invite_code", inviteCode)
+            }
             localScreen()?.let { (w, h, scale) ->
                 put("screen_w", w)
                 put("screen_h", h)

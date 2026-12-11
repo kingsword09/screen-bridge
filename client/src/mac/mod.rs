@@ -5,19 +5,21 @@
 mod viewer_files_test;
 
 use screenbridge_core::config::{Config, Settings};
-use screenbridge_core::files::{self, ClipFiles, ClipShelf, Dir, EventFn, FileEvent, FileLink, PasteStart, Purpose, Transfers};
+use screenbridge_core::files::{
+    self, ClipFiles, ClipShelf, Dir, EventFn, FileEvent, FileLink, PasteStart, Purpose, Transfers,
+};
 use screenbridge_core::placement::{self, Monitor, Rect, WindowPlace};
 use screenbridge_core::proto;
+use screenbridge_core::secure::SecureTcpStream;
 use screenbridge_core::session::{SessionCtl, SessionEnd, SessionRequest};
 use screenbridge_core::session_ui::{self, Cmd, Viewer};
-use screenbridge_core::secure::SecureTcpStream;
 use screenbridge_ui::{HostBackend, Permission, Platform};
 use serde_json::{json, Value};
-use std::ffi::{c_char, c_void, CStr, CString};
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+use std::ffi::{c_char, c_void, CStr, CString};
 use std::net::SocketAddr;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::Duration;
 
@@ -34,7 +36,12 @@ extern "C" {
     fn ls_monitors_json() -> *mut c_char;
     fn ls_permissions() -> u32;
     fn ls_open_permission_settings(kind: i32);
-    fn ls_host_start(port: u16, password: *const c_char, cb: EventCb, ctx: *mut c_void) -> *mut c_char;
+    fn ls_host_start(
+        port: u16,
+        password: *const c_char,
+        cb: EventCb,
+        ctx: *mut c_void,
+    ) -> *mut c_char;
     fn ls_host_stop();
     fn ls_host_disconnect();
     fn ls_host_set_password(password: *const c_char);
@@ -114,7 +121,9 @@ pub fn platform() -> Platform {
 /// and what this Mac is; the zip goes into Downloads, where received files go too (no new
 /// folder permission prompt, unlike the Desktop).
 fn diagnostics() -> screenbridge_ui::Diagnostics {
-    let home = std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default();
+    let home = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_default();
     let run = |cmd: &str, args: &[&str]| {
         std::process::Command::new(cmd)
             .args(args)
@@ -123,7 +132,9 @@ fn diagnostics() -> screenbridge_ui::Diagnostics {
             .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
             .unwrap_or_default()
     };
-    let mem: u64 = run("/usr/sbin/sysctl", &["-n", "hw.memsize"]).parse().unwrap_or(0);
+    let mem: u64 = run("/usr/sbin/sysctl", &["-n", "hw.memsize"])
+        .parse()
+        .unwrap_or(0);
     let system = format!(
         "macOS {} ({})\n机型 {}\n芯片 {}\n内存 {} GB\n",
         run("/usr/bin/sw_vers", &["-productVersion"]),
@@ -150,20 +161,39 @@ static HOST_STATUS: Mutex<Option<Box<dyn Fn(Option<String>) + Send + Sync>>> = M
 static HOST_FILES: Mutex<Option<(u32, FileLink)>> = Mutex::new(None);
 
 /// Files copied on this Mac, for the viewer to paste (Swift announces them, see below).
-static HOST_SHELF: std::sync::LazyLock<Arc<ClipShelf>> = std::sync::LazyLock::new(|| Arc::new(ClipShelf::default()));
+static HOST_SHELF: std::sync::LazyLock<Arc<ClipShelf>> =
+    std::sync::LazyLock::new(|| Arc::new(ClipShelf::default()));
 
 /// Swift (host session, off the main thread): files were copied on this Mac. Keeps them for the
 /// viewer and returns the Clipboard message to announce them (free with screenbridge_free_bytes, from
 /// screenbridge_mobile).
 #[no_mangle]
-pub unsafe extern "C" fn screenbridge_host_offer_files(paths_json: *const c_char, len: *mut usize) -> *mut u8 {
-    let v: Value = serde_json::from_slice(CStr::from_ptr(paths_json).to_bytes()).unwrap_or(Value::Null);
-    let paths: Vec<PathBuf> = v.as_array().map(|a| a.iter().filter_map(|p| p.as_str()).map(PathBuf::from).collect()).unwrap_or_default();
+pub unsafe extern "C" fn screenbridge_host_offer_files(
+    paths_json: *const c_char,
+    len: *mut usize,
+) -> *mut u8 {
+    let v: Value =
+        serde_json::from_slice(CStr::from_ptr(paths_json).to_bytes()).unwrap_or(Value::Null);
+    let paths: Vec<PathBuf> = v
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .filter_map(|p| p.as_str())
+                .map(PathBuf::from)
+                .collect()
+        })
+        .unwrap_or_default();
     let clip = if paths.is_empty() {
         ClipFiles::empty()
     } else {
         let c = HOST_SHELF.offer(paths);
-        eprintln!("copied here: {} ({:?} files, {:?} bytes), clip {}", c.label(), c.files, c.total, c.id);
+        eprintln!(
+            "copied here: {} ({:?} files, {:?} bytes), clip {}",
+            c.label(),
+            c.files,
+            c.total,
+            c.id
+        );
         c
     };
     let b = clip.encode().into_boxed_slice();
@@ -177,7 +207,12 @@ pub unsafe extern "C" fn screenbridge_host_clear_files() {
 }
 
 fn host_file_link(token: u32) -> Option<FileLink> {
-    HOST_FILES.lock().unwrap().as_ref().filter(|(t, l)| *t == token && !l.is_closed()).map(|(_, l)| l.clone())
+    HOST_FILES
+        .lock()
+        .unwrap()
+        .as_ref()
+        .filter(|(t, l)| *t == token && !l.is_closed())
+        .map(|(_, l)| l.clone())
 }
 
 fn accept_host_file_stream(stream: SecureTcpStream, token: u32) -> bool {
@@ -191,14 +226,25 @@ fn accept_host_file_stream(stream: SecureTcpStream, token: u32) -> bool {
             eprintln!("{line}");
         }
         match e {
-            FileEvent::Done { dir: Dir::Recv, purpose: Purpose::Save, items, .. } if !quiet => {
+            FileEvent::Done {
+                dir: Dir::Recv,
+                purpose: Purpose::Save,
+                items,
+                ..
+            } if !quiet => {
                 if let Some(p) = items.first() {
                     reveal(p);
                 }
             }
             // Files the viewer pasted (legacy fallback): onto the pasteboard, then ⌘V where the focus is.
             FileEvent::Paste(items) => {
-                let j = cstr(&json!(items.iter().map(|p| p.to_string_lossy()).collect::<Vec<_>>()).to_string());
+                let j = cstr(
+                    &json!(items
+                        .iter()
+                        .map(|p| p.to_string_lossy())
+                        .collect::<Vec<_>>())
+                    .to_string(),
+                );
                 unsafe { ls_host_paste_files(j.as_ptr()) };
             }
             _ => {}
@@ -235,13 +281,21 @@ fn end_host_file_session(token: u32) {
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn screenbridge_host_file_accept_secure(fd: i32, token: u32, secure: *mut c_void) -> bool {
+pub unsafe extern "C" fn screenbridge_host_file_accept_secure(
+    fd: i32,
+    token: u32,
+    secure: *mut c_void,
+) -> bool {
     use std::os::fd::FromRawFd;
-    if fd < 0 || secure.is_null() { return false; }
+    if fd < 0 || secure.is_null() {
+        return false;
+    }
     // The original fd is transferred by Swift; the opaque PAKE state holds its duplicated socket.
     drop(std::net::TcpStream::from_raw_fd(fd));
     let stream = screenbridge_host_secure_into_file_stream(secure);
-    if stream.is_null() { return false; }
+    if stream.is_null() {
+        return false;
+    }
     let stream = *Box::from_raw(stream as *mut SecureTcpStream);
     accept_host_file_stream(stream, token)
 }
@@ -253,12 +307,21 @@ pub unsafe extern "C" fn screenbridge_host_session_end(token: u32) {
 
 #[no_mangle]
 pub unsafe extern "C" fn screenbridge_host_files_list(token: u32, clip: u32) -> *mut c_char {
-    cstr(&screenbridge_mobile::list_clip_json(host_file_link(token), clip)).into_raw()
+    cstr(&screenbridge_mobile::list_clip_json(
+        host_file_link(token),
+        clip,
+    ))
+    .into_raw()
 }
 
 #[no_mangle]
 pub unsafe extern "C" fn screenbridge_host_files_fetch(token: u32, clip: u32) -> *mut c_char {
-    cstr(&screenbridge_mobile::fetch_clip_json(host_file_link(token), clip, "the viewer")).into_raw()
+    cstr(&screenbridge_mobile::fetch_clip_json(
+        host_file_link(token),
+        clip,
+        "the viewer",
+    ))
+    .into_raw()
 }
 
 #[no_mangle]
@@ -284,9 +347,16 @@ fn mac_browse() -> Arc<files::Browse> {
     Arc::new(files::Browse::plain(|| {
         let mut out = Vec::new();
         if let Some(home) = std::env::var_os("HOME").map(PathBuf::from) {
-            let name = home.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "个人".into());
+            let name = home
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_else(|| "个人".into());
             out.extend(files::place(&name, &home, EntryKind::Place));
-            for (name, sub) in [("桌面", "Desktop"), ("文稿", "Documents"), ("下载", "Downloads")] {
+            for (name, sub) in [
+                ("桌面", "Desktop"),
+                ("文稿", "Documents"),
+                ("下载", "Downloads"),
+            ] {
                 out.extend(files::place(name, &home.join(sub), EntryKind::Place));
             }
         }
@@ -296,13 +366,27 @@ fn mac_browse() -> Arc<files::Browse> {
                     .filter(|e| !e.file_name().to_string_lossy().starts_with('.'))
                     .filter_map(|e| {
                         let p = e.path();
-                        let root = std::fs::canonicalize(&p).ok().is_some_and(|c| c == std::path::Path::new("/"));
-                        files::place(&e.file_name().to_string_lossy(), if root { std::path::Path::new("/") } else { p.as_path() }, EntryKind::Drive)
+                        let root = std::fs::canonicalize(&p)
+                            .ok()
+                            .is_some_and(|c| c == std::path::Path::new("/"));
+                        files::place(
+                            &e.file_name().to_string_lossy(),
+                            if root {
+                                std::path::Path::new("/")
+                            } else {
+                                p.as_path()
+                            },
+                            EntryKind::Drive,
+                        )
                     })
                     .collect()
             })
             .unwrap_or_default();
-        vols.sort_by(|a, b| (a.path != "/").cmp(&(b.path != "/")).then_with(|| files::natural_cmp(&a.name, &b.name)));
+        vols.sort_by(|a, b| {
+            (a.path != "/")
+                .cmp(&(b.path != "/"))
+                .then_with(|| files::natural_cmp(&a.name, &b.name))
+        });
         out.extend(vols);
         out
     }))
@@ -310,11 +394,15 @@ fn mac_browse() -> Arc<files::Browse> {
 
 /// Shows `path` selected in Finder.
 fn reveal(path: &std::path::Path) {
-    let _ = std::process::Command::new("/usr/bin/open").arg("-R").arg(path).spawn();
+    let _ = std::process::Command::new("/usr/bin/open")
+        .arg("-R")
+        .arg(path)
+        .spawn();
 }
 
 extern "C" fn host_event(_ctx: *mut c_void, json: *const c_char) {
-    let v: Value = serde_json::from_slice(unsafe { CStr::from_ptr(json) }.to_bytes()).unwrap_or(Value::Null);
+    let v: Value =
+        serde_json::from_slice(unsafe { CStr::from_ptr(json) }.to_bytes()).unwrap_or(Value::Null);
     let token = v["token"].as_u64().unwrap_or(0) as u32;
     match v["event"].as_str() {
         Some("host_status") => {
@@ -323,16 +411,35 @@ extern "C" fn host_event(_ctx: *mut c_void, json: *const c_char) {
             }
         }
         Some("file_conn") => {
-            if let (Some(fd), Some(secure)) = (v["fd"].as_i64().filter(|&fd| fd >= 0), v["secure"].as_u64()) {
-                unsafe { screenbridge_host_file_accept_secure(fd as i32, token, secure as usize as *mut c_void) };
+            if let (Some(fd), Some(secure)) =
+                (v["fd"].as_i64().filter(|&fd| fd >= 0), v["secure"].as_u64())
+            {
+                unsafe {
+                    screenbridge_host_file_accept_secure(
+                        fd as i32,
+                        token,
+                        secure as usize as *mut c_void,
+                    )
+                };
             }
         }
         Some("file_pull") => {
-            let Some(link) = host_file_link(token) else { return };
-            let paths: Vec<PathBuf> =
-                v["paths"].as_array().map(|a| a.iter().filter_map(|p| p.as_str()).map(PathBuf::from).collect()).unwrap_or_default();
+            let Some(link) = host_file_link(token) else {
+                return;
+            };
+            let paths: Vec<PathBuf> = v["paths"]
+                .as_array()
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|p| p.as_str())
+                        .map(PathBuf::from)
+                        .collect()
+                })
+                .unwrap_or_default();
             if paths.is_empty() {
-                link.notice("对方 Mac 的剪贴板里没有文件：先在那台 Mac 的访达里选中文件，按 ⌘C 复制");
+                link.notice(
+                    "对方 Mac 的剪贴板里没有文件：先在那台 Mac 的访达里选中文件，按 ⌘C 复制",
+                );
             } else {
                 link.send(paths);
             }
@@ -349,15 +456,40 @@ extern "C" {
 }
 
 /// `screenbridge --host`: the host without the main window, until the process is killed.
-pub fn run_host_cli(port: u16, password: &str) -> anyhow::Result<()> {
-    MacHost.start(port, password, Box::new(|peer| eprintln!("host: {}", peer.as_deref().unwrap_or("no session"))))?;
+pub fn run_host_cli(
+    port: u16,
+    password: &str,
+    signal_url: Option<&str>,
+    invite_code: Option<&str>,
+) -> anyhow::Result<()> {
+    MacHost.start(
+        port,
+        password,
+        Box::new(|peer| eprintln!("host: {}", peer.as_deref().unwrap_or("no session"))),
+    )?;
+    let _internet = match (signal_url, invite_code) {
+        (Some(url), Some(code)) => Some(crate::internet::HostTunnel::open(
+            url,
+            code,
+            password.as_bytes(),
+            port,
+            false,
+        )?),
+        (None, None) => None,
+        _ => anyhow::bail!("--signal-url and --invite must be provided together"),
+    };
     eprintln!("ScreenBridge host listening on TCP {port}");
     unsafe { CFRunLoopRun() };
     Ok(())
 }
 
 impl HostBackend for MacHost {
-    fn start(&self, port: u16, password: &str, on_status: Box<dyn Fn(Option<String>) + Send + Sync>) -> anyhow::Result<()> {
+    fn start(
+        &self,
+        port: u16,
+        password: &str,
+        on_status: Box<dyn Fn(Option<String>) + Send + Sync>,
+    ) -> anyhow::Result<()> {
         *HOST_STATUS.lock().unwrap() = Some(on_status);
         let pw = cstr(password);
         match take(unsafe { ls_host_start(port, pw.as_ptr(), host_event, std::ptr::null_mut()) }) {
@@ -446,7 +578,8 @@ fn dispatch_app_command(cmd: &str) {
 
 /// Called by Swift from any thread; ctx is a Box<Sender>, freed with the last ("closed") event.
 extern "C" fn viewer_event(ctx: *mut c_void, json: *const c_char) {
-    let v: Value = serde_json::from_slice(unsafe { CStr::from_ptr(json) }.to_bytes()).unwrap_or(Value::Null);
+    let v: Value =
+        serde_json::from_slice(unsafe { CStr::from_ptr(json) }.to_bytes()).unwrap_or(Value::Null);
     let last = v["event"] == "closed";
     let tx = ctx as *mut mpsc::Sender<Value>;
     unsafe {
@@ -491,7 +624,13 @@ fn resolve_window_placement(req: &mut SessionRequest) -> Option<Value> {
             let sc = m["screen_scale"].as_u64().unwrap_or(100) as u16;
             let screen = (sw > 0 && sh > 0).then_some((sw, sh, sc.max(100)));
             Some(MacMon {
-                info: Monitor { id, rect, work, primary, overhang: 0 },
+                info: Monitor {
+                    id,
+                    rect,
+                    work,
+                    primary,
+                    overhang: 0,
+                },
                 display_id,
                 screen,
             })
@@ -532,7 +671,17 @@ fn viewer_params_json(req: &SessionRequest, game: bool, window_place: Option<&Va
         "show_toolbar": req.settings.show_toolbar,
         "edge_pos": req.settings.edge_pos,
         "fullscreen": req.settings.fullscreen,
+        "network_path": match req.network_path {
+            screenbridge_core::signaling::NetworkPathPolicy::Auto => "auto",
+            screenbridge_core::signaling::NetworkPathPolicy::PreferDirect => "prefer_direct",
+            screenbridge_core::signaling::NetworkPathPolicy::PreferRelay => "prefer_relay",
+            screenbridge_core::signaling::NetworkPathPolicy::LanOnly => "lan_only",
+        },
     });
+    if let (Some(signal_url), Some(invite_code)) = (&req.signal_url, &req.invite_code) {
+        obj["signal_url"] = json!(signal_url);
+        obj["invite_code"] = json!(invite_code);
+    }
     if let Some((sw, sh, sc)) = p.screen {
         obj["screen_w"] = json!(sw);
         obj["screen_h"] = json!(sh);
@@ -610,7 +759,9 @@ struct MacSession {
     game_reconnect: bool,
 }
 
-fn params_key(p: &screenbridge_core::net::Params) -> (u16, u16, u16, u32, bool, bool, bool, bool, u32, bool) {
+fn params_key(
+    p: &screenbridge_core::net::Params,
+) -> (u16, u16, u16, u32, bool, bool, bool, bool, u32, bool) {
     (
         p.width,
         p.height,
@@ -699,7 +850,13 @@ impl MacSession {
         unsafe { ls_viewer_reconnect(self.id, j.as_ptr()) };
     }
 
-    fn on_connected(&mut self, v: &Value, ctl: &SessionCtl, end: &mut SessionEnd, reconnected: bool) {
+    fn on_connected(
+        &mut self,
+        v: &Value,
+        ctl: &SessionCtl,
+        end: &mut SessionEnd,
+        reconnected: bool,
+    ) {
         self.install_connected(v, ctl, end, reconnected, true);
     }
 
@@ -721,6 +878,11 @@ impl MacSession {
         let kbps = v["kbps"].as_u64().unwrap_or(0) as u32;
         let hevc = v["hevc"].as_bool().unwrap_or(false);
         let chroma_444 = v["chroma_444"].as_bool().unwrap_or(false);
+        let network_path = match v["network_path"].as_str() {
+            Some("internet_direct") => " · 互联网直连",
+            Some("self_hosted_relay") => " · 自有中继",
+            _ => "",
+        };
         let displays: Vec<proto::DisplayInfo> = v["displays"]
             .as_array()
             .map(|a| {
@@ -772,20 +934,25 @@ impl MacSession {
         end.displays = displays.clone();
 
         let codec_name = if hevc {
-            if chroma_444 { "HEVC 4:4:4" } else { "HEVC" }
+            if chroma_444 {
+                "HEVC 4:4:4"
+            } else {
+                "HEVC"
+            }
         } else if chroma_444 {
             "H.264 4:4:4"
         } else {
             "H.264"
         };
         *ctl.status.lock().unwrap() = format!(
-            "{} {}×{} @ {} fps · {} Mbit/s · {}",
+            "{} {}×{} @ {} fps · {} Mbit/s · {}{}",
             host_name,
             width,
             height,
             fps,
             kbps / 1000,
-            codec_name
+            codec_name,
+            network_path
         );
 
         self.stream = Some(session_ui::Stream {
@@ -828,10 +995,7 @@ impl MacSession {
                 } else if show_switch_toast {
                     self.toast(&format!(
                         "已切换：{}×{} @ {} fps · {}",
-                        width,
-                        height,
-                        fps,
-                        codec_name
+                        width, height, fps, codec_name
                     ));
                 }
             }
@@ -871,14 +1035,25 @@ impl MacSession {
             match cmd {
                 Cmd::Resolution(_) => self.req.size_override = None,
                 Cmd::Quality(_) => self.req.bitrate_override = None,
-                Cmd::Stats => self.viewer_cmd(if self.req.settings.show_stats { "stats_on" } else { "stats_off" }),
+                Cmd::Stats => self.viewer_cmd(if self.req.settings.show_stats {
+                    "stats_on"
+                } else {
+                    "stats_off"
+                }),
                 Cmd::SwapCtrlCmd => {
                     let effective = self.req.settings.swap_ctrl_cmd
-                        && self.stream.as_ref().is_some_and(|s| s.host_os != proto::OS_MAC);
+                        && self
+                            .stream
+                            .as_ref()
+                            .is_some_and(|s| s.host_os != proto::OS_MAC);
                     self.viewer_cmd(if effective { "swap_on" } else { "swap_off" });
                 }
                 Cmd::Clipboard => {
-                    self.viewer_cmd(if self.req.settings.clipboard { "clipboard_on" } else { "clipboard_off" });
+                    self.viewer_cmd(if self.req.settings.clipboard {
+                        "clipboard_on"
+                    } else {
+                        "clipboard_off"
+                    });
                 }
                 _ => {}
             }
@@ -891,7 +1066,11 @@ impl MacSession {
         }
         match cmd {
             Cmd::Display(k) => {
-                let target = self.stream.as_ref().and_then(|s| s.displays.get(k)).cloned();
+                let target = self
+                    .stream
+                    .as_ref()
+                    .and_then(|s| s.displays.get(k))
+                    .cloned();
                 if let Some(d) = target {
                     if self.req.display_id != d.id {
                         self.req.display_id = d.id;
@@ -920,7 +1099,11 @@ impl MacSession {
             Cmd::Minimize => self.viewer_cmd("minimize"),
             Cmd::Privacy | Cmd::DisplayOff => {
                 use crate::proto::{PRIVACY_MODE_COVER, PRIVACY_MODE_DISPLAYS_OFF};
-                let mode = if cmd == Cmd::DisplayOff { PRIVACY_MODE_DISPLAYS_OFF } else { PRIVACY_MODE_COVER };
+                let mode = if cmd == Cmd::DisplayOff {
+                    PRIVACY_MODE_DISPLAYS_OFF
+                } else {
+                    PRIVACY_MODE_COVER
+                };
                 let (send, note) = self.privacy.toggle(mode);
                 self.toast(note);
                 self.viewer_cmd(privacy_cmd(send));
@@ -967,7 +1150,9 @@ impl MacSession {
 
     /// Ensures the file connection is open (or connecting) so the host can reach our ClipShelf.
     fn ensure_file_link(&mut self) {
-        let Some((addr, token)) = self.file_target else { return };
+        let Some((addr, token)) = self.file_target else {
+            return;
+        };
         if let Some((g, link)) = &self.files {
             if *g == self.conn_gen && !link.is_closed() {
                 return;
@@ -982,13 +1167,22 @@ impl MacSession {
     fn connect_file_link(&mut self, addr: SocketAddr, token: u32, password: String) {
         let (tx, slot, gen) = (self.tx.clone(), self.files_slot.clone(), self.conn_gen);
         let queue = self.file_events.clone();
-        let _ = std::thread::Builder::new().name("files-connect".into()).spawn(move || {
+        let _ = std::thread::Builder::new()
+            .name("files-connect".into())
+            .spawn(move || {
             let etx = std::sync::Mutex::new(tx.clone());
             let ev: EventFn = Arc::new(move |e: FileEvent| {
                 queue.lock().unwrap().push_back(e);
                 let _ = etx.lock().unwrap().send(json!({ "event": "file_events" }));
             });
-            let r = FileLink::connect_secure(addr, token, password.as_bytes(), Arc::new(files::default_dest), ev).map_err(|e| format!("{e:#}"));
+                let r = FileLink::connect_secure(
+                    addr,
+                    token,
+                    password.as_bytes(),
+                    Arc::new(files::default_dest),
+                    ev,
+                )
+                .map_err(|e| format!("{e:#}"));
             *slot.lock().unwrap() = Some((gen, r));
             let _ = tx.send(json!({ "event": "files_link" }));
         });
@@ -1013,7 +1207,9 @@ impl MacSession {
     }
 
     fn on_files_link(&mut self) {
-        let Some((gen, r)) = self.files_slot.lock().unwrap().take() else { return };
+        let Some((gen, r)) = self.files_slot.lock().unwrap().take() else {
+            return;
+        };
         self.files_connecting = false;
         let jobs = std::mem::take(&mut self.file_jobs);
         match r {
@@ -1124,7 +1320,16 @@ impl MacSession {
                 self.toast(&m);
             }
             // In fullscreen Finder would come up over the session; the toast says where they are.
-            if let (FileEvent::Done { dir: Dir::Recv, purpose: Purpose::Save, items, .. }, false) = (&e, self.fullscreen) {
+            if let (
+                FileEvent::Done {
+                    dir: Dir::Recv,
+                    purpose: Purpose::Save,
+                    items,
+                    ..
+                },
+                false,
+            ) = (&e, self.fullscreen)
+            {
                 if let Some(p) = items.first() {
                     reveal(p);
                 }
@@ -1139,7 +1344,11 @@ impl MacSession {
     }
 
     fn transfers_active(&self) -> bool {
-        self.transfers.is_active() || self.file_jobs.iter().any(|j| matches!(j, FileJob::Send(_) | FileJob::Paste(..)))
+        self.transfers.is_active()
+            || self
+                .file_jobs
+                .iter()
+                .any(|j| matches!(j, FileJob::Send(_) | FileJob::Paste(..)))
     }
 
     fn push_transfers(&self) {
@@ -1154,7 +1363,8 @@ impl MacSession {
         if dir != Some(Dir::Recv) {
             // Still waiting for the file connection to open.
             let n = self.file_jobs.len();
-            self.file_jobs.retain(|j| !matches!(j, FileJob::Send(_) | FileJob::Paste(..)));
+            self.file_jobs
+                .retain(|j| !matches!(j, FileJob::Send(_) | FileJob::Paste(..)));
             any |= self.file_jobs.len() != n;
         }
         let dirs = match dir {
@@ -1233,7 +1443,11 @@ fn run_session(mut req: SessionRequest, ctl: SessionCtl) -> SessionEnd {
                         sess.push_ui();
                     }
                 }
-                sess.toast(if c444 { "画面色彩已切换为 4:4:4" } else { "对方编码不支持当前尺寸 4:4:4，已回退为 4:2:0" });
+                sess.toast(if c444 {
+                    "画面色彩已切换为 4:4:4"
+                } else {
+                    "对方编码不支持当前尺寸 4:4:4，已回退为 4:2:0"
+                });
             }
             Ok(v) if v["event"] == "cmd" => {
                 if let Some(cmd) = v["id"].as_u64().and_then(|n| Cmd::from_id(n as u32)) {
@@ -1241,7 +1455,10 @@ fn run_session(mut req: SessionRequest, ctl: SessionCtl) -> SessionEnd {
                 }
             }
             Ok(v) if v["event"] == "privacy" => {
-                sess.on_privacy(v["state"].as_u64().unwrap_or(0) as u8, v["note"].as_str().unwrap_or(""));
+                sess.on_privacy(
+                    v["state"].as_u64().unwrap_or(0) as u8,
+                    v["note"].as_str().unwrap_or(""),
+                );
             }
             Ok(v) if v["event"] == "privacy_image" => {
                 if let Some(p) = v["path"].as_str().filter(|s| !s.is_empty()) {
@@ -1258,7 +1475,12 @@ fn run_session(mut req: SessionRequest, ctl: SessionCtl) -> SessionEnd {
             Ok(v) if v["event"] == "files" => {
                 let paths: Vec<PathBuf> = v["paths"]
                     .as_array()
-                    .map(|a| a.iter().filter_map(|p| p.as_str()).map(PathBuf::from).collect())
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(|p| p.as_str())
+                            .map(PathBuf::from)
+                            .collect()
+                    })
                     .unwrap_or_default();
                 if !paths.is_empty() {
                     sess.file_job(FileJob::Send(paths));
@@ -1267,7 +1489,12 @@ fn run_session(mut req: SessionRequest, ctl: SessionCtl) -> SessionEnd {
             Ok(v) if v["event"] == "paste_files" => {
                 let paths: Vec<PathBuf> = v["paths"]
                     .as_array()
-                    .map(|a| a.iter().filter_map(|p| p.as_str()).map(PathBuf::from).collect())
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(|p| p.as_str())
+                            .map(PathBuf::from)
+                            .collect()
+                    })
                     .unwrap_or_default();
                 if !paths.is_empty() {
                     eprintln!("paste: {} item(s) copied here", paths.len());
@@ -1287,7 +1514,11 @@ fn run_session(mut req: SessionRequest, ctl: SessionCtl) -> SessionEnd {
             Ok(v) if v["event"] == "files_link" => sess.on_files_link(),
             Ok(v) if v["event"] == "file_events" => sess.on_file_events(),
             Ok(v) if v["event"] == "file_cancel" => {
-                sess.cancel_files(Some(if v["dir"] == "recv" { Dir::Recv } else { Dir::Send }));
+                sess.cancel_files(Some(if v["dir"] == "recv" {
+                    Dir::Recv
+                } else {
+                    Dir::Send
+                }));
             }
             Ok(v) if v["event"] == "edge_pos" => {
                 if let Some(pos) = v["pos"].as_f64() {
@@ -1327,7 +1558,11 @@ fn run_session(mut req: SessionRequest, ctl: SessionCtl) -> SessionEnd {
                     sess.req.settings.show_stats = b;
                 }
                 if let Some(b) = v["swap_ctrl_cmd"].as_bool() {
-                    if sess.stream.as_ref().is_some_and(|s| s.host_os != proto::OS_MAC) {
+                    if sess
+                        .stream
+                        .as_ref()
+                        .is_some_and(|s| s.host_os != proto::OS_MAC)
+                    {
                         sess.req.settings.swap_ctrl_cmd = b;
                     }
                 }

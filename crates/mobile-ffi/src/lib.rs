@@ -17,23 +17,33 @@
 #[cfg(target_os = "android")]
 mod jni_android;
 
+use screenbridge_core::config::{self, Config, Settings};
+use screenbridge_core::discovery;
+use screenbridge_core::files::{
+    self, ClipFiles, ClipShelf, Dir, EventFn, FileEvent, FileLink, Transfers,
+};
+use screenbridge_core::net::{
+    self, AudioQueue, Closer, Event, Frame, FrameSinkSlot, InputSender, Params, SessionInfo, Stats,
+};
+use screenbridge_core::proto::DEFAULT_PORT;
+use screenbridge_core::secure::{
+    self, AuthThrottle, PakePurpose, SecureTcpStream, TcpOpener, TcpSealer, UdpOpener, UdpSealer,
+};
+use screenbridge_core::session_ui;
+use screenbridge_internet_transport::{
+    join_viewer_tunnel, IceConfiguration, SelectedPath, ViewerProxy,
+};
 use serde_json::{json, Value};
-use std::ffi::{c_char, c_void, CStr, CString};
 use std::collections::VecDeque;
+use std::ffi::{c_char, c_void, CStr, CString};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::path::PathBuf;
 use std::sync::atomic::Ordering::Relaxed;
 use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
+use tokio::runtime::Runtime;
 use zeroize::Zeroizing;
-use screenbridge_core::config::{self, Config, Settings};
-use screenbridge_core::discovery;
-use screenbridge_core::files::{self, ClipFiles, ClipShelf, Dir, EventFn, FileEvent, FileLink, Transfers};
-use screenbridge_core::net::{self, AudioQueue, Closer, Event, Frame, FrameSinkSlot, InputSender, Params, SessionInfo, Stats};
-use screenbridge_core::proto::DEFAULT_PORT;
-use screenbridge_core::session_ui;
-use screenbridge_core::secure::{self, AuthThrottle, PakePurpose, SecureTcpStream, TcpOpener, TcpSealer, UdpOpener, UdpSealer};
 
 #[cfg(unix)]
 pub struct SecureHostConn {
@@ -52,7 +62,9 @@ static HOST_AUTH_THROTTLE: std::sync::OnceLock<AuthThrottle> = std::sync::OnceLo
 
 #[cfg(unix)]
 fn output_bytes(bytes: Vec<u8>, out: *mut *mut u8, len: *mut usize) {
-    if out.is_null() || len.is_null() { return; }
+    if out.is_null() || len.is_null() {
+        return;
+    }
     let boxed = bytes.into_boxed_slice();
     unsafe {
         *len = boxed.len();
@@ -75,8 +87,17 @@ pub(crate) const CLOSED_RETRY: u32 = 1 << 0;
 pub(crate) const CLOSED_BY_HOST_BYE: u32 = 1 << 1;
 
 type FrameCb = extern "C" fn(ctx: *mut c_void, data: *const u8, len: usize, id: u32, key: bool);
-type EventCb =
-    extern "C" fn(ctx: *mut c_void, kind: u32, a: u32, b: u32, c: u32, d: u32, e: u32, data: *const u8, len: usize);
+type EventCb = extern "C" fn(
+    ctx: *mut c_void,
+    kind: u32,
+    a: u32,
+    b: u32,
+    c: u32,
+    d: u32,
+    e: u32,
+    data: *const u8,
+    len: usize,
+);
 type ReleaseCb = extern "C" fn(ctx: *mut c_void);
 
 pub(crate) type EventSinkRef = Arc<Mutex<Option<mpsc::Sender<CombinedEvent>>>>;
@@ -120,6 +141,41 @@ pub struct NetSession {
     pub(crate) event_tx: EventSinkRef,
     /// The host's privacy screen: what was asked, what the host said (T_PRIVACY).
     pub(crate) privacy: Arc<Mutex<screenbridge_core::session::Privacy>>,
+    internet_tunnel: Option<InternetViewerTunnel>,
+}
+
+struct InternetViewerTunnel {
+    proxy: ViewerProxy,
+    _runtime: Runtime,
+}
+
+impl InternetViewerTunnel {
+    fn open(
+        signal_url: &str,
+        invite_code: &str,
+        password: &[u8],
+        policy: &str,
+    ) -> Result<Self, String> {
+        let runtime = Runtime::new().map_err(|e| format!("创建公网连接运行时失败: {e}"))?;
+        let ice = IceConfiguration {
+            servers: Vec::new(),
+            relay_only: policy.eq_ignore_ascii_case("prefer_relay"),
+        };
+        let proxy = runtime
+            .block_on(join_viewer_tunnel(signal_url, invite_code, password, ice))
+            .map_err(|e| format!("公网连接协商失败: {e:#}"))?;
+        Ok(Self {
+            proxy,
+            _runtime: runtime,
+        })
+    }
+
+    fn path(&self) -> &'static str {
+        match self.proxy.selected_path() {
+            SelectedPath::Direct => "internet_direct",
+            SelectedPath::Relay => "self_hosted_relay",
+        }
+    }
 }
 
 impl Drop for NetSession {
@@ -141,7 +197,9 @@ impl Drop for Ctx {
 }
 
 fn log(msg: &str) {
-    let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64());
+    let t = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0.0, |d| d.as_secs_f64());
     write_log(&format!("[{:.3}] {msg}", t % 100_000.0));
 }
 
@@ -152,11 +210,17 @@ fn write_log(line: &str) {
     {
         #[link(name = "log")]
         extern "C" {
-            fn __android_log_write(prio: std::ffi::c_int, tag: *const c_char, text: *const c_char) -> std::ffi::c_int;
+            fn __android_log_write(
+                prio: std::ffi::c_int,
+                tag: *const c_char,
+                text: *const c_char,
+            ) -> std::ffi::c_int;
         }
         const ANDROID_LOG_INFO: std::ffi::c_int = 4;
         if let Ok(text) = CString::new(line.replace('\0', " ")) {
-            unsafe { __android_log_write(ANDROID_LOG_INFO, c"ScreenBridge".as_ptr(), text.as_ptr()) };
+            unsafe {
+                __android_log_write(ANDROID_LOG_INFO, c"ScreenBridge".as_ptr(), text.as_ptr())
+            };
         }
     }
     #[cfg(not(target_os = "android"))]
@@ -201,7 +265,9 @@ pub unsafe extern "C" fn screenbridge_host_secure_begin(
     use std::os::fd::FromRawFd;
     let duplicate = libc::dup(fd);
     if duplicate < 0 {
-        if !err.is_null() { *err = c_string("无法复制会话 socket"); }
+        if !err.is_null() {
+            *err = c_string("无法复制会话 socket");
+        }
         return std::ptr::null_mut();
     }
     let mut stream = TcpStream::from_raw_fd(duplicate);
@@ -211,7 +277,9 @@ pub unsafe extern "C" fn screenbridge_host_secure_begin(
     if let Some(ip) = peer {
         let throttle = HOST_AUTH_THROTTLE.get_or_init(AuthThrottle::default);
         let delay = throttle.before_attempt(ip);
-        if !delay.is_zero() { std::thread::sleep(delay); }
+        if !delay.is_zero() {
+            std::thread::sleep(delay);
+        }
     }
     let result = (|| -> anyhow::Result<_> {
         let (kind, init) = secure::read_handshake_message(&mut stream)?;
@@ -224,21 +292,33 @@ pub unsafe extern "C" fn screenbridge_host_secure_begin(
     })();
     let (tcp_opener, tcp_sealer, udp_opener, udp_sealer, channel) = match result {
         Ok(state) => {
-            if let Some(ip) = peer { HOST_AUTH_THROTTLE.get().unwrap().succeeded(ip); }
+            if let Some(ip) = peer {
+                HOST_AUTH_THROTTLE.get().unwrap().succeeded(ip);
+            }
             state
         }
         Err(error) => {
-            if let Some(ip) = peer { HOST_AUTH_THROTTLE.get_or_init(AuthThrottle::default).failed(ip); }
-            if !err.is_null() { *err = c_string(&format!("安全认证失败：{error}")); }
+            if let Some(ip) = peer {
+                HOST_AUTH_THROTTLE
+                    .get_or_init(AuthThrottle::default)
+                    .failed(ip);
+            }
+            if !err.is_null() {
+                *err = c_string(&format!("安全认证失败：{error}"));
+            }
             return std::ptr::null_mut();
         }
     };
     let _ = stream.set_read_timeout(None);
     let Ok(writer) = stream.try_clone() else {
-        if !err.is_null() { *err = c_string("无法复制会话 socket"); }
+        if !err.is_null() {
+            *err = c_string("无法复制会话 socket");
+        }
         return std::ptr::null_mut();
     };
-    if !purpose.is_null() { *purpose = channel as u8; }
+    if !purpose.is_null() {
+        *purpose = channel as u8;
+    }
     Box::into_raw(Box::new(SecureHostConn {
         reader: Mutex::new(Some(stream)),
         writer: Mutex::new(Some(writer)),
@@ -259,11 +339,19 @@ pub unsafe extern "C" fn screenbridge_host_secure_read(
     out: *mut *mut u8,
     len: *mut usize,
 ) -> bool {
-    if handle.is_null() || kind.is_null() || out.is_null() || len.is_null() { return false; }
+    if handle.is_null() || kind.is_null() || out.is_null() || len.is_null() {
+        return false;
+    }
     let handle = &*handle;
-    let Ok(mut reader) = handle.reader.lock() else { return false };
-    let Ok(mut opener) = handle.tcp_opener.lock() else { return false };
-    let (Some(reader), Some(opener)) = (reader.as_mut(), opener.as_mut()) else { return false };
+    let Ok(mut reader) = handle.reader.lock() else {
+        return false;
+    };
+    let Ok(mut opener) = handle.tcp_opener.lock() else {
+        return false;
+    };
+    let (Some(reader), Some(opener)) = (reader.as_mut(), opener.as_mut()) else {
+        return false;
+    };
     match opener.read_message(reader) {
         Ok((ty, payload)) => {
             *kind = ty;
@@ -282,12 +370,24 @@ pub unsafe extern "C" fn screenbridge_host_secure_write(
     data: *const u8,
     len: usize,
 ) -> bool {
-    if handle.is_null() || (data.is_null() && len != 0) { return false; }
-    let payload = if len == 0 { &[] } else { std::slice::from_raw_parts(data, len) };
+    if handle.is_null() || (data.is_null() && len != 0) {
+        return false;
+    }
+    let payload = if len == 0 {
+        &[]
+    } else {
+        std::slice::from_raw_parts(data, len)
+    };
     let handle = &*handle;
-    let Ok(mut writer) = handle.writer.lock() else { return false };
-    let Ok(mut sealer) = handle.tcp_sealer.lock() else { return false };
-    let (Some(writer), Some(sealer)) = (writer.as_mut(), sealer.as_mut()) else { return false };
+    let Ok(mut writer) = handle.writer.lock() else {
+        return false;
+    };
+    let Ok(mut sealer) = handle.tcp_sealer.lock() else {
+        return false;
+    };
+    let (Some(writer), Some(sealer)) = (writer.as_mut(), sealer.as_mut()) else {
+        return false;
+    };
     sealer.write_message(writer, kind, payload).is_ok()
 }
 
@@ -301,22 +401,45 @@ pub unsafe extern "C" fn screenbridge_host_secure_read_legacy(
     out: *mut *mut u8,
     len: *mut usize,
 ) -> bool {
-    if handle.is_null() || kind.is_null() || out.is_null() || len.is_null() { return false; }
+    if handle.is_null() || kind.is_null() || out.is_null() || len.is_null() {
+        return false;
+    }
     let handle = &*handle;
-    let mut bytes = match handle.byte_buffer.lock() { Ok(b) => b, Err(_) => return false };
-    let mut reader = match handle.reader.lock() { Ok(r) => r, Err(_) => return false };
-    let mut opener = match handle.tcp_opener.lock() { Ok(o) => o, Err(_) => return false };
-    let (Some(reader), Some(opener)) = (reader.as_mut(), opener.as_mut()) else { return false };
+    let mut bytes = match handle.byte_buffer.lock() {
+        Ok(b) => b,
+        Err(_) => return false,
+    };
+    let mut reader = match handle.reader.lock() {
+        Ok(r) => r,
+        Err(_) => return false,
+    };
+    let mut opener = match handle.tcp_opener.lock() {
+        Ok(o) => o,
+        Err(_) => return false,
+    };
+    let (Some(reader), Some(opener)) = (reader.as_mut(), opener.as_mut()) else {
+        return false;
+    };
     while bytes.len() < 4 {
-        let Ok((record_type, payload)) = opener.read_message(reader) else { return false };
-        if record_type != 0 { return false; }
+        let Ok((record_type, payload)) = opener.read_message(reader) else {
+            return false;
+        };
+        if record_type != 0 {
+            return false;
+        }
         bytes.extend(payload);
     }
     let declared = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) as usize;
-    if !(1..=1 << 20).contains(&declared) { return false; }
+    if !(1..=1 << 20).contains(&declared) {
+        return false;
+    }
     while bytes.len() < 4 + declared {
-        let Ok((record_type, payload)) = opener.read_message(reader) else { return false };
-        if record_type != 0 { return false; }
+        let Ok((record_type, payload)) = opener.read_message(reader) else {
+            return false;
+        };
+        if record_type != 0 {
+            return false;
+        }
         bytes.extend(payload);
     }
     bytes.drain(..4);
@@ -335,11 +458,21 @@ pub unsafe extern "C" fn screenbridge_host_secure_udp_open(
     out: *mut *mut u8,
     out_len: *mut usize,
 ) -> bool {
-    if handle.is_null() || packet.is_null() || packet_len < 8 || out.is_null() || out_len.is_null() { return false; }
+    if handle.is_null() || packet.is_null() || packet_len < 8 || out.is_null() || out_len.is_null()
+    {
+        return false;
+    }
     let packet = std::slice::from_raw_parts(packet, packet_len);
-    let mut opener = match (&*handle).udp_opener.lock() { Ok(o) => o, Err(_) => return false };
-    let Some(opener) = opener.as_mut() else { return false };
-    let Ok((header, body)) = opener.open(packet) else { return false };
+    let mut opener = match (&*handle).udp_opener.lock() {
+        Ok(o) => o,
+        Err(_) => return false,
+    };
+    let Some(opener) = opener.as_mut() else {
+        return false;
+    };
+    let Ok((header, body)) = opener.open(packet) else {
+        return false;
+    };
     let mut plain = Vec::with_capacity(header.len() + body.len());
     plain.extend_from_slice(&header);
     plain.extend_from_slice(&body);
@@ -356,11 +489,21 @@ pub unsafe extern "C" fn screenbridge_host_secure_udp_seal(
     out: *mut *mut u8,
     out_len: *mut usize,
 ) -> bool {
-    if handle.is_null() || packet.is_null() || packet_len < 8 || out.is_null() || out_len.is_null() { return false; }
+    if handle.is_null() || packet.is_null() || packet_len < 8 || out.is_null() || out_len.is_null()
+    {
+        return false;
+    }
     let packet = std::slice::from_raw_parts(packet, packet_len);
-    let mut sealer = match (&*handle).udp_sealer.lock() { Ok(s) => s, Err(_) => return false };
-    let Some(sealer) = sealer.as_mut() else { return false };
-    let Ok(encrypted) = sealer.seal(&packet[..8], &packet[8..]) else { return false };
+    let mut sealer = match (&*handle).udp_sealer.lock() {
+        Ok(s) => s,
+        Err(_) => return false,
+    };
+    let Some(sealer) = sealer.as_mut() else {
+        return false;
+    };
+    let Ok(encrypted) = sealer.seal(&packet[..8], &packet[8..]) else {
+        return false;
+    };
     output_bytes(encrypted, out, out_len);
     true
 }
@@ -368,17 +511,31 @@ pub unsafe extern "C" fn screenbridge_host_secure_udp_seal(
 #[cfg(unix)]
 #[no_mangle]
 pub unsafe extern "C" fn screenbridge_host_secure_free(handle: *mut SecureHostConn) {
-    if !handle.is_null() { drop(Box::from_raw(handle)); }
+    if !handle.is_null() {
+        drop(Box::from_raw(handle));
+    }
 }
 
 /// Consumes a file-purpose handshake context and returns its authenticated byte-stream adapter.
 /// The caller takes ownership of the returned opaque pointer as `screenbridge_core::secure::SecureTcpStream`.
 #[cfg(unix)]
 #[no_mangle]
-pub unsafe extern "C" fn screenbridge_host_secure_into_file_stream(handle: *mut SecureHostConn) -> *mut c_void {
-    if handle.is_null() { return std::ptr::null_mut(); }
-    let SecureHostConn { reader, writer: _, tcp_opener, tcp_sealer, udp_opener: _, udp_sealer: _, purpose, byte_buffer } =
-        *Box::from_raw(handle);
+pub unsafe extern "C" fn screenbridge_host_secure_into_file_stream(
+    handle: *mut SecureHostConn,
+) -> *mut c_void {
+    if handle.is_null() {
+        return std::ptr::null_mut();
+    }
+    let SecureHostConn {
+        reader,
+        writer: _,
+        tcp_opener,
+        tcp_sealer,
+        udp_opener: _,
+        udp_sealer: _,
+        purpose,
+        byte_buffer,
+    } = *Box::from_raw(handle);
     if purpose != PakePurpose::File || !byte_buffer.lock().map(|b| b.is_empty()).unwrap_or(false) {
         return std::ptr::null_mut();
     }
@@ -386,7 +543,9 @@ pub unsafe extern "C" fn screenbridge_host_secure_into_file_stream(handle: *mut 
     let opener = tcp_opener.into_inner().ok().and_then(|mut o| o.take());
     let sealer = tcp_sealer.into_inner().ok().and_then(|mut s| s.take());
     match (stream, sealer, opener) {
-        (Some(stream), Some(sealer), Some(opener)) => Box::into_raw(Box::new(SecureTcpStream::new(stream, sealer, opener))) as *mut c_void,
+        (Some(stream), Some(sealer), Some(opener)) => {
+            Box::into_raw(Box::new(SecureTcpStream::new(stream, sealer, opener))) as *mut c_void
+        }
         _ => std::ptr::null_mut(),
     }
 }
@@ -412,18 +571,29 @@ pub(crate) fn mobile_init_impl(data_dir: &str, download_dir: &str) {
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn screenbridge_mobile_init(data_dir: *const c_char, download_dir: *const c_char) {
+pub unsafe extern "C" fn screenbridge_mobile_init(
+    data_dir: *const c_char,
+    download_dir: *const c_char,
+) {
     mobile_init_impl(&str_arg(data_dir), &str_arg(download_dir));
 }
 
 pub(crate) fn mobile_discover_impl(port: u16, saved_json: &str, timeout_ms: u32) -> String {
     let port = if port == 0 { DEFAULT_PORT } else { port };
-    let wait = Duration::from_millis(if timeout_ms == 0 { 800 } else { timeout_ms as u64 });
+    let wait = Duration::from_millis(if timeout_ms == 0 {
+        800
+    } else {
+        timeout_ms as u64
+    });
     let mut saved: Vec<(String, u16)> = Vec::new();
     if !saved_json.trim().is_empty() {
         if let Ok(Value::Array(arr)) = serde_json::from_str::<Value>(saved_json) {
             for item in arr {
-                if let Some(addr) = item["addr"].as_str().map(str::trim).filter(|s| !s.is_empty()) {
+                if let Some(addr) = item["addr"]
+                    .as_str()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                {
                     let hport = item["port"].as_u64().unwrap_or(port as u64) as u16;
                     saved.push((addr.to_string(), hport));
                 }
@@ -433,7 +603,11 @@ pub(crate) fn mobile_discover_impl(port: u16, saved_json: &str, timeout_ms: u32)
     // iOS: no broadcasts without Apple's multicast entitlement (the simulator doesn't enforce
     // this, a real iPhone does), so ask every address on the Wi-Fi network directly as well.
     #[cfg(target_os = "ios")]
-    saved.extend(discovery::local_subnet_hosts(1024).into_iter().map(|a| (a.to_string(), port)));
+    saved.extend(
+        discovery::local_subnet_hosts(1024)
+            .into_iter()
+            .map(|a| (a.to_string(), port)),
+    );
     let refs: Vec<(&str, u16)> = saved.iter().map(|(a, p)| (a.as_str(), *p)).collect();
     let found = discovery::discover_with_hosts(port, &refs, wait);
     let out: Vec<Value> = found
@@ -460,8 +634,16 @@ pub(crate) fn mobile_discover_impl(port: u16, saved_json: &str, timeout_ms: u32)
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn screenbridge_mobile_discover(port: u16, saved_json: *const c_char, timeout_ms: u32) -> *mut c_char {
-    c_string(&mobile_discover_impl(port, &str_arg(saved_json), timeout_ms))
+pub unsafe extern "C" fn screenbridge_mobile_discover(
+    port: u16,
+    saved_json: *const c_char,
+    timeout_ms: u32,
+) -> *mut c_char {
+    c_string(&mobile_discover_impl(
+        port,
+        &str_arg(saved_json),
+        timeout_ms,
+    ))
 }
 
 pub(crate) fn mobile_config_load_impl() -> String {
@@ -519,7 +701,11 @@ pub unsafe extern "C" fn screenbridge_mobile_update_check(
     channel: *const c_char,
     current: *const c_char,
 ) -> *mut c_char {
-    c_string(&update_check_impl(&str_arg(releases_json), &str_arg(channel), &str_arg(current)))
+    c_string(&update_check_impl(
+        &str_arg(releases_json),
+        &str_arg(channel),
+        &str_arg(current),
+    ))
 }
 
 pub(crate) fn mobile_build_params_impl(
@@ -531,6 +717,10 @@ pub(crate) fn mobile_build_params_impl(
     hevc_available: bool,
 ) -> String {
     let settings: Settings = serde_json::from_str(settings_json).unwrap_or_default();
+    let network_path = serde_json::from_str::<Value>(settings_json)
+        .ok()
+        .and_then(|value| value["network_path"].as_str().map(str::to_owned))
+        .unwrap_or_else(|| "auto".into());
     let native = (native_w > 0 && native_h > 0).then_some((native_w, native_h));
     let p = settings.to_params(password, display_id, native, hevc_available);
     json!({
@@ -546,6 +736,7 @@ pub(crate) fn mobile_build_params_impl(
         "display_id": p.display_id,
         "password": p.password,
         "swap_ctrl_cmd": p.swap_ctrl_cmd,
+        "network_path": network_path,
     })
     .to_string()
 }
@@ -575,10 +766,24 @@ pub(crate) fn net_connect_impl(params_json: &str) -> Result<Box<NetSession>, Str
     let v: Value = serde_json::from_str(params_json).map_err(|e| format!("bad parameters: {e}"))?;
     let int = |k: &str, d: u64| v[k].as_u64().unwrap_or(d);
     let flag = |k: &str| v[k].as_bool().unwrap_or(false);
-    let host = v["host"].as_str().unwrap_or_default().to_string();
-    let port = int("port", DEFAULT_PORT as u64) as u16;
+    let mut host = v["host"].as_str().unwrap_or_default().to_string();
+    let mut port = int("port", DEFAULT_PORT as u64) as u16;
     let (vw, vh) = (int("viewport_w", 0) as u16, int("viewport_h", 0) as u16);
     let hevc = flag("hevc");
+    let mut internet_tunnel = None;
+    if let (Some(signal_url), Some(invite_code)) =
+        (v["signal_url"].as_str(), v["invite_code"].as_str())
+    {
+        let tunnel = InternetViewerTunnel::open(
+            signal_url,
+            invite_code,
+            v["password"].as_str().unwrap_or_default().as_bytes(),
+            v["network_path"].as_str().unwrap_or("auto"),
+        )?;
+        host = tunnel.proxy.local_addr.ip().to_string();
+        port = tunnel.proxy.local_addr.port();
+        internet_tunnel = Some(tunnel);
+    }
     let p = Params {
         width: int("width", 0) as u16,
         height: int("height", 0) as u16,
@@ -597,6 +802,14 @@ pub(crate) fn net_connect_impl(params_json: &str) -> Result<Box<NetSession>, Str
             let (sw, sh) = (int("screen_w", 0) as u16, int("screen_h", 0) as u16);
             (sw > 0 && sh > 0).then_some((sw, sh, int("screen_scale", 100) as u16))
         },
+        udp_proxy_addr: internet_tunnel
+            .as_ref()
+            .map(|tunnel| tunnel.proxy.local_udp_addr)
+            .or_else(|| {
+                v["udp_proxy_addr"]
+                    .as_str()
+                    .and_then(|address| address.parse::<std::net::SocketAddr>().ok())
+            }),
     };
     let c = net::connect(&host, port, &p).map_err(|e| format!("{e:#}"))?;
     #[cfg(unix)]
@@ -615,11 +828,15 @@ pub(crate) fn net_connect_impl(params_json: &str) -> Result<Box<NetSession>, Str
         totals: Mutex::new(Totals::default()),
         event_tx: Arc::new(Mutex::new(None)),
         privacy: Arc::default(),
+        internet_tunnel,
     }))
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn screenbridge_net_connect(params: *const c_char, err: *mut *mut c_char) -> *mut NetSession {
+pub unsafe extern "C" fn screenbridge_net_connect(
+    params: *const c_char,
+    err: *mut *mut c_char,
+) -> *mut NetSession {
     match net_connect_impl(&str_arg(params)) {
         Ok(s) => Box::into_raw(s),
         Err(msg) => {
@@ -660,6 +877,7 @@ pub(crate) fn net_info_impl(s: &NetSession) -> String {
         "host_os": i.host_os,
         "peer_ip": i.addr.ip().to_string(),
         "tcp_fd": s.tcp_fd,
+        "network_path": s.internet_tunnel.as_ref().map(InternetViewerTunnel::path),
     })
     .to_string()
 }
@@ -704,7 +922,9 @@ where
 
     {
         let sink_ref = s.event_tx.clone();
-        let fwd = std::thread::Builder::new().name("net-events-fwd".into()).spawn(move || {
+        let fwd = std::thread::Builder::new()
+            .name("net-events-fwd".into())
+            .spawn(move || {
             for ev in events.iter() {
                 if combined_tx.send(CombinedEvent::Net(ev)).is_err() {
                     break;
@@ -720,27 +940,58 @@ where
 
     {
         let (privacy, input) = (s.privacy.clone(), s.input.clone());
-        let spawned = std::thread::Builder::new().name("viewer-events".into()).spawn(move || {
+        let spawned = std::thread::Builder::new()
+            .name("viewer-events".into())
+            .spawn(move || {
             let mut bye = None;
             let mut host_error: Option<(bool, String)> = None;
             for msg in combined_rx.iter() {
                 match msg {
                     CombinedEvent::Net(ev) => match ev {
-                        Event::CursorShape { id, hot_x, hot_y, w, h, bgra } => {
-                            on_event(EV_CURSOR_SHAPE, id, hot_x as u32, hot_y as u32, w as u32, h as u32, &bgra)
-                        }
+                            Event::CursorShape {
+                                id,
+                                hot_x,
+                                hot_y,
+                                w,
+                                h,
+                                bgra,
+                            } => on_event(
+                                EV_CURSOR_SHAPE,
+                                id,
+                                hot_x as u32,
+                                hot_y as u32,
+                                w as u32,
+                                h as u32,
+                                &bgra,
+                            ),
                         Event::CursorSet(id) => on_event(EV_CURSOR_SET, id, 0, 0, 0, 0, &[]),
-                        Event::Clipboard(text) => on_event(EV_CLIPBOARD, 0, 0, 0, 0, 0, text.as_bytes()),
-                        Event::ClipboardFiles(c) => {
-                            on_event(EV_CLIPBOARD_FILES, c.id, 0, 0, 0, 0, clip_json(&c).to_string().as_bytes())
-                        }
+                            Event::Clipboard(text) => {
+                                on_event(EV_CLIPBOARD, 0, 0, 0, 0, 0, text.as_bytes())
+                            }
+                            Event::ClipboardFiles(c) => on_event(
+                                EV_CLIPBOARD_FILES,
+                                c.id,
+                                0,
+                                0,
+                                0,
+                                0,
+                                clip_json(&c).to_string().as_bytes(),
+                            ),
                         // a = the state, data = what to tell the user (may be empty).
                         Event::Privacy(state) => {
                             let (note, resend) = privacy.lock().unwrap().on_state(state);
                             if let Some(mode) = resend {
                                 input.privacy(mode);
                             }
-                            on_event(EV_PRIVACY, state as u32, 0, 0, 0, 0, note.unwrap_or("").as_bytes())
+                                on_event(
+                                    EV_PRIVACY,
+                                    state as u32,
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                    note.unwrap_or("").as_bytes(),
+                                )
                         }
                         Event::Bye(code) => bye = Some(code),
                         Event::HostError { retry, text } => {
@@ -754,23 +1005,46 @@ where
                             log(&format!("viewer: disconnected: {reason}"));
                             // What the host said before closing beats how the socket closed.
                             let (flags, msg) = match (bye, host_error.take()) {
-                                (Some(code), _) => (CLOSED_BY_HOST_BYE, screenbridge_core::session::bye_message(code).to_string()),
-                                (None, Some((retry, text))) => (if retry { CLOSED_RETRY } else { 0 }, text),
+                                    (Some(code), _) => (
+                                        CLOSED_BY_HOST_BYE,
+                                        screenbridge_core::session::bye_message(code).to_string(),
+                                    ),
+                                    (None, Some((retry, text))) => {
+                                        (if retry { CLOSED_RETRY } else { 0 }, text)
+                                    }
                                 (None, None) => (CLOSED_RETRY, format!("连接已断开：{reason}")),
                             };
                             on_event(EV_CLOSED, flags, 0, 0, 0, 0, msg.as_bytes());
                             break;
                         }
-                        Event::SecureDesktop(true) => {
-                            on_event(EV_NOTICE, 0, 0, 0, 0, 0, screenbridge_core::session::SECURE_DESKTOP_NOTICE.as_bytes())
+                            Event::SecureDesktop(true) => on_event(
+                                EV_NOTICE,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                screenbridge_core::session::SECURE_DESKTOP_NOTICE.as_bytes(),
+                            ),
+                            Event::InputBlocked(Some(app)) => on_event(
+                                EV_NOTICE,
+                                0,
+                                0,
+                                0,
+                                0,
+                                0,
+                                screenbridge_core::session::input_blocked_notice(&app).as_bytes(),
+                            ),
+                            Event::SecureDesktop(false)
+                            | Event::InputBlocked(None)
+                            | Event::StreamTargets { .. } => {}
+                        },
+                        CombinedEvent::FileTransfer(json) => {
+                            on_event(EV_TRANSFER, 0, 0, 0, 0, 0, json.as_bytes())
                         }
-                        Event::InputBlocked(Some(app)) => {
-                            on_event(EV_NOTICE, 0, 0, 0, 0, 0, screenbridge_core::session::input_blocked_notice(&app).as_bytes())
+                        CombinedEvent::FileNotice(text) => {
+                            on_event(EV_NOTICE, 0, 0, 0, 0, 0, text.as_bytes())
                         }
-                        Event::SecureDesktop(false) | Event::InputBlocked(None) | Event::StreamTargets { .. } => {}
-                    },
-                    CombinedEvent::FileTransfer(json) => on_event(EV_TRANSFER, 0, 0, 0, 0, 0, json.as_bytes()),
-                    CombinedEvent::FileNotice(text) => on_event(EV_NOTICE, 0, 0, 0, 0, 0, text.as_bytes()),
                 }
             }
         });
@@ -800,7 +1074,9 @@ pub unsafe extern "C" fn screenbridge_net_start(
     net_start_impl(
         s,
         move |data, id, key| on_frame(ctx_f.ptr, data.as_ptr(), data.len(), id, key),
-        move |kind, a, b, c, d, e, data| on_event(ctx_e.ptr, kind, a, b, c, d, e, data.as_ptr(), data.len()),
+        move |kind, a, b, c, d, e, data| {
+            on_event(ctx_e.ptr, kind, a, b, c, d, e, data.as_ptr(), data.len())
+        },
     );
 }
 
@@ -853,7 +1129,14 @@ pub unsafe extern "C" fn screenbridge_net_mouse_relative(h: *const NetSession, d
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn screenbridge_net_mouse_button(h: *const NetSession, button: u8, down: bool, x: u16, y: u16, here: bool) {
+pub unsafe extern "C" fn screenbridge_net_mouse_button(
+    h: *const NetSession,
+    button: u8,
+    down: bool,
+    x: u16,
+    y: u16,
+    here: bool,
+) {
     if h.is_null() {
         return;
     }
@@ -899,7 +1182,10 @@ pub(crate) fn net_clipboard_files_impl(s: &NetSession, text: &str) {
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn screenbridge_net_clipboard_files(h: *const NetSession, clip_json: *const c_char) {
+pub unsafe extern "C" fn screenbridge_net_clipboard_files(
+    h: *const NetSession,
+    clip_json: *const c_char,
+) {
     if !h.is_null() {
         net_clipboard_files_impl(&*h, &str_arg(clip_json));
     }
@@ -953,7 +1239,10 @@ pub unsafe extern "C" fn screenbridge_net_sync_privacy_image(h: *const NetSessio
 /// Saves `data[..len]` as the viewer's privacy-screen picture (or clears it when NULL/0).
 /// Returns NULL on success, or an error string (free with `screenbridge_free_string`).
 #[no_mangle]
-pub unsafe extern "C" fn screenbridge_set_privacy_image(data: *const u8, len: usize) -> *mut c_char {
+pub unsafe extern "C" fn screenbridge_set_privacy_image(
+    data: *const u8,
+    len: usize,
+) -> *mut c_char {
     let slice = if data.is_null() || len == 0 {
         None
     } else {
@@ -1026,7 +1315,11 @@ pub(crate) fn net_stats_impl(s: &NetSession) -> (u64, u64, u64) {
     if dt >= 10_000_000 {
         if w.frames > 0 {
             let secs = dt as f64 / 1e6;
-            let e2e = if w.lat_n > 0 { w.lat_sum / w.lat_n as f64 } else { 0.0 };
+            let e2e = if w.lat_n > 0 {
+                w.lat_sum / w.lat_n as f64
+            } else {
+                0.0
+            };
             log(&format!(
                 "viewer: {:.0} fps {:.1} Mbit/s, e2e avg {e2e:.1} max {:.1} ms, rtt {:.1} ms, nacks {}, dropped {}, keyframe requests {}",
                 w.frames as f64 / secs,
@@ -1038,13 +1331,21 @@ pub(crate) fn net_stats_impl(s: &NetSession) -> (u64, u64, u64) {
                 w.keyframe_requests,
             ));
         }
-        *w = Window { since_us: now, ..Window::default() };
+        *w = Window {
+            since_us: now,
+            ..Window::default()
+        };
     }
     (frames, bytes, rtt_us)
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn screenbridge_net_stats(h: *const NetSession, frames: *mut u64, bytes: *mut u64, rtt_us: *mut u64) {
+pub unsafe extern "C" fn screenbridge_net_stats(
+    h: *const NetSession,
+    frames: *mut u64,
+    bytes: *mut u64,
+    rtt_us: *mut u64,
+) {
     if h.is_null() {
         return;
     }
@@ -1061,7 +1362,11 @@ pub unsafe extern "C" fn screenbridge_net_stats(h: *const NetSession, frames: *m
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn screenbridge_net_audio_format(h: *const NetSession, rate: *mut u32, channels: *mut u16) -> bool {
+pub unsafe extern "C" fn screenbridge_net_audio_format(
+    h: *const NetSession,
+    rate: *mut u32,
+    channels: *mut u16,
+) -> bool {
     if h.is_null() {
         return false;
     }
@@ -1080,11 +1385,17 @@ pub unsafe extern "C" fn screenbridge_net_audio_format(h: *const NetSession, rat
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn screenbridge_net_audio_pop(h: *const NetSession, out: *mut i16, n: usize, prebuffer_ms: u32) -> usize {
+pub unsafe extern "C" fn screenbridge_net_audio_pop(
+    h: *const NetSession,
+    out: *mut i16,
+    n: usize,
+    prebuffer_ms: u32,
+) -> usize {
     if h.is_null() || out.is_null() || n == 0 {
         return 0;
     }
-    (*h).audio.pop(std::slice::from_raw_parts_mut(out, n), prebuffer_ms)
+    (*h).audio
+        .pop(std::slice::from_raw_parts_mut(out, n), prebuffer_ms)
 }
 
 // ---- copy-paste of files & file transfer ----
@@ -1097,7 +1408,11 @@ pub fn clip_json(c: &ClipFiles) -> Value {
 }
 
 pub fn clip_from_json(v: &Value) -> Option<ClipFiles> {
-    let tops = v["tops"].as_array()?.iter().filter_map(|t| Some((t[0].as_str()?.to_string(), t[1].as_bool()?))).collect();
+    let tops = v["tops"]
+        .as_array()?
+        .iter()
+        .filter_map(|t| Some((t[0].as_str()?.to_string(), t[1].as_bool()?)))
+        .collect();
     Some(ClipFiles {
         id: v["id"].as_u64()? as u32,
         tops,
@@ -1112,7 +1427,8 @@ static VIEWER_LINKS: Mutex<Vec<(u64, FileLink)>> = Mutex::new(Vec::new());
 static VIEWER_PASSWORDS: Mutex<Vec<(u64, Zeroizing<Vec<u8>>)>> = Mutex::new(Vec::new());
 static VIEWER_SHELVES: Mutex<Vec<(u64, Arc<ClipShelf>)>> = Mutex::new(Vec::new());
 static VIEWER_TRANSFERS: Mutex<Vec<(u64, Arc<Mutex<Transfers>>)>> = Mutex::new(Vec::new());
-static VIEWER_EVENT_SINKS: Mutex<Vec<(u64, Weak<Mutex<Option<mpsc::Sender<CombinedEvent>>>>)>> = Mutex::new(Vec::new());
+static VIEWER_EVENT_SINKS: Mutex<Vec<(u64, Weak<Mutex<Option<mpsc::Sender<CombinedEvent>>>>)>> =
+    Mutex::new(Vec::new());
 pub(crate) fn viewer_bind_net_impl(viewer: u64, sink: &EventSinkRef) {
     let mut v = VIEWER_EVENT_SINKS.lock().unwrap();
     v.retain(|(id, w)| *id != viewer && w.strong_count() > 0);
@@ -1133,7 +1449,9 @@ fn emit_viewer_event(viewer: u64, msg: CombinedEvent) {
     let sender = {
         let mut v = VIEWER_EVENT_SINKS.lock().unwrap();
         v.retain(|(_, w)| w.strong_count() > 0);
-        v.iter().find(|(id, _)| *id == viewer).and_then(|(_, w)| w.upgrade())
+        v.iter()
+            .find(|(id, _)| *id == viewer)
+            .and_then(|(_, w)| w.upgrade())
     };
     if let Some(s) = sender {
         if let Some(tx) = s.lock().unwrap().as_ref() {
@@ -1153,7 +1471,12 @@ fn viewer_shelf(viewer: u64) -> Arc<ClipShelf> {
 }
 
 pub fn clear_viewer_shelf(viewer: u64) {
-    let shelf = VIEWER_SHELVES.lock().unwrap().iter().find(|(id, _)| *id == viewer).map(|(_, s)| s.clone());
+    let shelf = VIEWER_SHELVES
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|(id, _)| *id == viewer)
+        .map(|(_, s)| s.clone());
     if let Some(s) = shelf {
         s.clear();
     }
@@ -1178,7 +1501,10 @@ pub fn set_viewer_link(viewer: u64, link: Option<FileLink>) {
     }
     let old = {
         let mut v = VIEWER_LINKS.lock().unwrap();
-        let old = v.iter().position(|(id, _)| *id == viewer).map(|idx| v.remove(idx).1);
+        let old = v
+            .iter()
+            .position(|(id, _)| *id == viewer)
+            .map(|idx| v.remove(idx).1);
         if let Some(l) = link {
             v.push((viewer, l));
         }
@@ -1190,7 +1516,12 @@ pub fn set_viewer_link(viewer: u64, link: Option<FileLink>) {
 }
 
 fn viewer_link(viewer: u64) -> Option<FileLink> {
-    VIEWER_LINKS.lock().unwrap().iter().find(|(id, l)| *id == viewer && !l.is_closed()).map(|(_, l)| l.clone())
+    VIEWER_LINKS
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|(id, l)| *id == viewer && !l.is_closed())
+        .map(|(_, l)| l.clone())
 }
 
 pub(crate) fn clip_decode_impl(slice: &[u8]) -> Option<String> {
@@ -1213,7 +1544,12 @@ pub(crate) fn viewer_offer_files_impl(viewer: u64, paths_json: &str) -> Option<S
     let v: Value = serde_json::from_str(paths_json).unwrap_or(Value::Null);
     let paths: Vec<PathBuf> = v
         .as_array()
-        .map(|a| a.iter().filter_map(|p| p.as_str()).map(PathBuf::from).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(|p| p.as_str())
+                .map(PathBuf::from)
+                .collect()
+        })
         .unwrap_or_default();
     if paths.is_empty() {
         return None;
@@ -1234,7 +1570,10 @@ pub(crate) fn viewer_offer_files_impl(viewer: u64, paths_json: &str) -> Option<S
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn screenbridge_viewer_offer_files(viewer: u64, paths_json: *const c_char) -> *mut c_char {
+pub unsafe extern "C" fn screenbridge_viewer_offer_files(
+    viewer: u64,
+    paths_json: *const c_char,
+) -> *mut c_char {
     if paths_json.is_null() {
         return std::ptr::null_mut();
     }
@@ -1249,7 +1588,12 @@ pub unsafe extern "C" fn screenbridge_viewer_clear_files(viewer: u64) {
     clear_viewer_shelf(viewer);
 }
 
-pub(crate) fn viewer_file_connect_impl(viewer: u64, host: &str, port: u16, token: u32) -> Result<(), String> {
+pub(crate) fn viewer_file_connect_impl(
+    viewer: u64,
+    host: &str,
+    port: u16,
+    token: u32,
+) -> Result<(), String> {
     let port = if port == 0 { DEFAULT_PORT } else { port };
     let addr = (host, port)
         .to_socket_addrs()
@@ -1319,16 +1663,30 @@ pub unsafe extern "C" fn screenbridge_viewer_file_connect(
 pub(crate) fn viewer_file_close_impl(viewer: u64) {
     let old = {
         let mut v = VIEWER_LINKS.lock().unwrap();
-        v.iter().position(|(id, _)| *id == viewer).map(|idx| v.remove(idx).1)
+        v.iter()
+            .position(|(id, _)| *id == viewer)
+            .map(|idx| v.remove(idx).1)
     };
     if let Some(l) = old {
         l.close();
     }
     clear_viewer_shelf(viewer);
-    VIEWER_SHELVES.lock().unwrap().retain(|(id, _)| *id != viewer);
-    VIEWER_PASSWORDS.lock().unwrap().retain(|(id, _)| *id != viewer);
-    VIEWER_TRANSFERS.lock().unwrap().retain(|(id, _)| *id != viewer);
-    VIEWER_EVENT_SINKS.lock().unwrap().retain(|(id, _)| *id != viewer);
+    VIEWER_SHELVES
+        .lock()
+        .unwrap()
+        .retain(|(id, _)| *id != viewer);
+    VIEWER_PASSWORDS
+        .lock()
+        .unwrap()
+        .retain(|(id, _)| *id != viewer);
+    VIEWER_TRANSFERS
+        .lock()
+        .unwrap()
+        .retain(|(id, _)| *id != viewer);
+    VIEWER_EVENT_SINKS
+        .lock()
+        .unwrap()
+        .retain(|(id, _)| *id != viewer);
 }
 
 #[no_mangle]
@@ -1379,12 +1737,16 @@ pub fn fetch_clip_json(link: Option<FileLink>, clip: u32, who: &str) -> String {
     let r = match link {
         Some(l) => {
             log(&format!("files: pasting clip {clip} from {who}"));
-            l.fetch_clip(clip).recv_timeout(Duration::from_secs(3600)).unwrap_or_else(|_| Err("对方电脑没有回应".into()))
+            l.fetch_clip(clip)
+                .recv_timeout(Duration::from_secs(3600))
+                .unwrap_or_else(|_| Err("对方电脑没有回应".into()))
         }
         None => Err("文件传输连接已断开".into()),
     };
     let v = match r {
-        Ok(paths) => json!({ "paths": paths.iter().map(|p| p.to_string_lossy()).collect::<Vec<_>>() }),
+        Ok(paths) => {
+            json!({ "paths": paths.iter().map(|p| p.to_string_lossy()).collect::<Vec<_>>() })
+        }
         Err(e) => json!({ "error": e }),
     };
     v.to_string()
@@ -1419,7 +1781,11 @@ pub(crate) fn files_list_dir_impl(viewer: u64, path: &str, hidden: bool) -> Stri
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn screenbridge_files_list_dir(viewer: u64, path: *const c_char, hidden: bool) -> *mut c_char {
+pub unsafe extern "C" fn screenbridge_files_list_dir(
+    viewer: u64,
+    path: *const c_char,
+    hidden: bool,
+) -> *mut c_char {
     c_string(&files_list_dir_impl(viewer, &str_arg(path), hidden))
 }
 
@@ -1427,11 +1793,18 @@ pub(crate) fn files_download_impl(viewer: u64, paths_json: &str) -> bool {
     let v: Value = serde_json::from_str(paths_json).unwrap_or(Value::Null);
     let paths: Vec<String> = v
         .as_array()
-        .map(|a| a.iter().filter_map(|p| p.as_str().map(str::to_string)).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(|p| p.as_str().map(str::to_string))
+                .collect()
+        })
         .unwrap_or_default();
     match viewer_link(viewer) {
         Some(l) => {
-            log(&format!("files: downloading {} item(s) from the host", paths.len()));
+            log(&format!(
+                "files: downloading {} item(s) from the host",
+                paths.len()
+            ));
             l.download(paths)
         }
         None => false,
@@ -1439,7 +1812,10 @@ pub(crate) fn files_download_impl(viewer: u64, paths_json: &str) -> bool {
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn screenbridge_files_download(viewer: u64, paths_json: *const c_char) -> bool {
+pub unsafe extern "C" fn screenbridge_files_download(
+    viewer: u64,
+    paths_json: *const c_char,
+) -> bool {
     files_download_impl(viewer, &str_arg(paths_json))
 }
 
@@ -1447,11 +1823,18 @@ pub(crate) fn files_send_impl(viewer: u64, paths_json: &str) -> bool {
     let v: Value = serde_json::from_str(paths_json).unwrap_or(Value::Null);
     let paths: Vec<PathBuf> = v
         .as_array()
-        .map(|a| a.iter().filter_map(|p| p.as_str().map(PathBuf::from)).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(|p| p.as_str().map(PathBuf::from))
+                .collect()
+        })
         .unwrap_or_default();
     match viewer_link(viewer) {
         Some(l) => {
-            log(&format!("files: sending {} item(s) to the host", paths.len()));
+            log(&format!(
+                "files: sending {} item(s) to the host",
+                paths.len()
+            ));
             l.send(paths)
         }
         None => false,
@@ -1562,10 +1945,10 @@ pub unsafe extern "C" fn screenbridge_files_transfer_status(viewer: u64) -> *mut
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::net::TcpListener;
     use screenbridge_core::files::{Browse, ClipShelf, FileLink};
     use screenbridge_core::net::read_msg;
     use screenbridge_core::proto::{CLIP_FILES, FILE_HELLO, OS_MAC, OS_WINDOWS};
+    use std::net::TcpListener;
 
     fn take_c_str(p: *mut c_char) -> String {
         assert!(!p.is_null());
@@ -1576,7 +1959,10 @@ mod tests {
 
     fn test_lock() -> std::sync::MutexGuard<'static, ()> {
         static TEST_LOCK: std::sync::OnceLock<Mutex<()>> = std::sync::OnceLock::new();
-        TEST_LOCK.get_or_init(|| Mutex::new(())).lock().unwrap_or_else(|e| e.into_inner())
+        TEST_LOCK
+            .get_or_init(|| Mutex::new(()))
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
     }
 
     #[cfg(unix)]
@@ -1592,21 +1978,51 @@ mod tests {
             let (stream, _) = listener.accept().unwrap();
             let mut purpose = 255;
             let mut err = std::ptr::null_mut();
-            let handle = unsafe { screenbridge_host_secure_begin(stream.as_raw_fd(), password.as_ptr(), &mut purpose, &mut err) };
-            assert!(!handle.is_null(), "host PAKE failed: {}", if err.is_null() { String::new() } else { take_c_str(err) });
+            let handle = unsafe {
+                screenbridge_host_secure_begin(
+                    stream.as_raw_fd(),
+                    password.as_ptr(),
+                    &mut purpose,
+                    &mut err,
+                )
+            };
+            assert!(
+                !handle.is_null(),
+                "host PAKE failed: {}",
+                if err.is_null() {
+                    String::new()
+                } else {
+                    take_c_str(err)
+                }
+            );
             assert_eq!(purpose, PakePurpose::Control as u8);
             let (mut kind, mut data, mut len) = (0u8, std::ptr::null_mut(), 0usize);
-            assert!(unsafe { screenbridge_host_secure_read(handle, &mut kind, &mut data, &mut len) });
+            assert!(unsafe {
+                screenbridge_host_secure_read(handle, &mut kind, &mut data, &mut len)
+            });
             assert_eq!(kind, screenbridge_core::proto::T_HELLO);
-            assert_eq!(unsafe { std::slice::from_raw_parts(data, len) }, b"encrypted Hello");
+            assert_eq!(
+                unsafe { std::slice::from_raw_parts(data, len) },
+                b"encrypted Hello"
+            );
             unsafe { screenbridge_free_bytes(data, len) };
             handle_tx.send(handle as usize).unwrap();
         });
 
         let mut stream = TcpStream::connect(addr).unwrap();
-        stream.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
-        let (mut sealer, mut opener, mut udp_tx, mut udp_rx) = secure::controller_handshake(&mut stream, b"ffi host password", PakePurpose::Control).unwrap();
-        sealer.write_message(&mut stream, screenbridge_core::proto::T_HELLO, b"encrypted Hello").unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(3)))
+            .unwrap();
+        let (mut sealer, mut opener, mut udp_tx, mut udp_rx) =
+            secure::controller_handshake(&mut stream, b"ffi host password", PakePurpose::Control)
+                .unwrap();
+        sealer
+            .write_message(
+                &mut stream,
+                screenbridge_core::proto::T_HELLO,
+                b"encrypted Hello",
+            )
+            .unwrap();
         let handle = handle_rx.recv_timeout(Duration::from_secs(3)).unwrap() as *mut SecureHostConn;
 
         let mut route = [0u8; 8];
@@ -1618,35 +2034,96 @@ mod tests {
         let mut opened_len = 0usize;
         let mut tampered_input = input.clone();
         *tampered_input.last_mut().unwrap() ^= 0x40;
-        assert!(!unsafe {
-            screenbridge_host_secure_udp_open(handle, tampered_input.as_ptr(), tampered_input.len(), &mut opened, &mut opened_len)
-        }, "the Swift host FFI must reject a modified UDP record");
-        assert!(unsafe { screenbridge_host_secure_udp_open(handle, input.as_ptr(), input.len(), &mut opened, &mut opened_len) });
-        assert_eq!(unsafe { std::slice::from_raw_parts(opened, opened_len) }, [route.as_slice(), b"mouse movement"].concat());
+        assert!(
+            !unsafe {
+                screenbridge_host_secure_udp_open(
+                    handle,
+                    tampered_input.as_ptr(),
+                    tampered_input.len(),
+                    &mut opened,
+                    &mut opened_len,
+                )
+            },
+            "the Swift host FFI must reject a modified UDP record"
+        );
+        assert!(unsafe {
+            screenbridge_host_secure_udp_open(
+                handle,
+                input.as_ptr(),
+                input.len(),
+                &mut opened,
+                &mut opened_len,
+            )
+        });
+        assert_eq!(
+            unsafe { std::slice::from_raw_parts(opened, opened_len) },
+            [route.as_slice(), b"mouse movement"].concat()
+        );
         unsafe { screenbridge_free_bytes(opened, opened_len) };
         opened = std::ptr::null_mut();
         opened_len = 0;
-        assert!(!unsafe { screenbridge_host_secure_udp_open(handle, input.as_ptr(), input.len(), &mut opened, &mut opened_len) },
-            "the Swift host FFI must reject a replayed UDP record");
+        assert!(
+            !unsafe {
+                screenbridge_host_secure_udp_open(
+                    handle,
+                    input.as_ptr(),
+                    input.len(),
+                    &mut opened,
+                    &mut opened_len,
+                )
+            },
+            "the Swift host FFI must reject a replayed UDP record"
+        );
 
-        for kind in [screenbridge_core::proto::U_NACK, screenbridge_core::proto::U_TELEMETRY] {
+        for kind in [
+            screenbridge_core::proto::U_NACK,
+            screenbridge_core::proto::U_TELEMETRY,
+        ] {
             route[2] = kind;
             let body = if kind == screenbridge_core::proto::U_NACK {
-                [7u32.to_le_bytes().as_slice(), 1u16.to_le_bytes().as_slice(), 1u16.to_le_bytes().as_slice()].concat()
+                [
+                    7u32.to_le_bytes().as_slice(),
+                    1u16.to_le_bytes().as_slice(),
+                    1u16.to_le_bytes().as_slice(),
+                ]
+                .concat()
             } else {
-                vec![screenbridge_core::proto::TELEMETRY_SCHEMA, 0, 100, 0, 1, 0, 0, 0]
+                vec![
+                    screenbridge_core::proto::TELEMETRY_SCHEMA,
+                    0,
+                    100,
+                    0,
+                    1,
+                    0,
+                    0,
+                    0,
+                ]
             };
             let packet = udp_tx.seal(&route, &body).unwrap();
             opened = std::ptr::null_mut();
             opened_len = 0;
-            assert!(unsafe { screenbridge_host_secure_udp_open(handle, packet.as_ptr(), packet.len(), &mut opened, &mut opened_len) });
-            assert_eq!(unsafe { std::slice::from_raw_parts(opened, opened_len) }, [route.as_slice(), body.as_slice()].concat());
+            assert!(unsafe {
+                screenbridge_host_secure_udp_open(
+                    handle,
+                    packet.as_ptr(),
+                    packet.len(),
+                    &mut opened,
+                    &mut opened_len,
+                )
+            });
+            assert_eq!(
+                unsafe { std::slice::from_raw_parts(opened, opened_len) },
+                [route.as_slice(), body.as_slice()].concat()
+            );
             unsafe { screenbridge_free_bytes(opened, opened_len) };
         }
 
         let media_packets = [
             (screenbridge_core::proto::U_PONG, b"pong".to_vec()),
-            (screenbridge_core::proto::U_HEARTBEAT, 7u32.to_le_bytes().to_vec()),
+            (
+                screenbridge_core::proto::U_HEARTBEAT,
+                7u32.to_le_bytes().to_vec(),
+            ),
             (screenbridge_core::proto::U_VIDEO, {
                 let mut body = Vec::new();
                 body.extend_from_slice(&7u32.to_le_bytes()); // frame id
@@ -1673,7 +2150,13 @@ mod tests {
             let mut encrypted = std::ptr::null_mut();
             let mut encrypted_len = 0usize;
             assert!(unsafe {
-                screenbridge_host_secure_udp_seal(handle, response.as_ptr(), response.len(), &mut encrypted, &mut encrypted_len)
+                screenbridge_host_secure_udp_seal(
+                    handle,
+                    response.as_ptr(),
+                    response.len(),
+                    &mut encrypted,
+                    &mut encrypted_len,
+                )
             });
             let (response_header, response_body) = udp_rx
                 .open(unsafe { std::slice::from_raw_parts(encrypted, encrypted_len) })
@@ -1684,8 +2167,21 @@ mod tests {
         }
 
         let response = b"encrypted HelloAck";
-        assert!(unsafe { screenbridge_host_secure_write(handle, screenbridge_core::proto::T_HELLO_ACK, response.as_ptr(), response.len()) });
-        assert_eq!(opener.read_message(&mut stream).unwrap(), (screenbridge_core::proto::T_HELLO_ACK, b"encrypted HelloAck".to_vec()));
+        assert!(unsafe {
+            screenbridge_host_secure_write(
+                handle,
+                screenbridge_core::proto::T_HELLO_ACK,
+                response.as_ptr(),
+                response.len(),
+            )
+        });
+        assert_eq!(
+            opener.read_message(&mut stream).unwrap(),
+            (
+                screenbridge_core::proto::T_HELLO_ACK,
+                b"encrypted HelloAck".to_vec()
+            )
+        );
         unsafe { screenbridge_host_secure_free(handle) };
         host.join().unwrap();
     }
@@ -1693,7 +2189,10 @@ mod tests {
     #[test]
     fn mobile_init_config_and_metadata_round_trip() {
         let _guard = test_lock();
-        let base = std::env::temp_dir().join(format!("screenbridge-mobile-ffi-test-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!(
+            "screenbridge-mobile-ffi-test-{}",
+            std::process::id()
+        ));
         let data_dir = base.join("data");
         let dl_dir = base.join("downloads");
         let _ = std::fs::remove_dir_all(&base);
@@ -1705,7 +2204,10 @@ mod tests {
         assert_eq!(config::data_dir().as_deref(), Some(data_dir.as_path()));
         assert_eq!(files::default_downloads(), dl_dir);
         assert_eq!(files::default_dest(files::Purpose::Save), dl_dir);
-        assert_eq!(files::default_dest(files::Purpose::Paste), files::stage_root(&data_dir));
+        assert_eq!(
+            files::default_dest(files::Purpose::Paste),
+            files::stage_root(&data_dir)
+        );
 
         let initial_cfg = take_c_str(unsafe { screenbridge_mobile_config_load() });
         let mut parsed: Value = serde_json::from_str(&initial_cfg).unwrap();
@@ -1720,12 +2222,17 @@ mod tests {
         assert_eq!(reloaded_v["settings"]["fps"], 90);
         assert_eq!(reloaded_v["hosts"][0]["name"], "StudioMac");
 
-        let mac_combos: Value = serde_json::from_str(&take_c_str(unsafe { screenbridge_mobile_combos(OS_MAC) })).unwrap();
+        let mac_combos: Value =
+            serde_json::from_str(&take_c_str(unsafe { screenbridge_mobile_combos(OS_MAC) }))
+                .unwrap();
         assert!(!mac_combos.as_array().unwrap().is_empty());
         assert_eq!(mac_combos[0]["index"], 0);
         assert_eq!(mac_combos[0]["keys"], "⌘⌥Esc");
 
-        let win_combos: Value = serde_json::from_str(&take_c_str(unsafe { screenbridge_mobile_combos(OS_WINDOWS) })).unwrap();
+        let win_combos: Value = serde_json::from_str(&take_c_str(unsafe {
+            screenbridge_mobile_combos(OS_WINDOWS)
+        }))
+        .unwrap();
         assert!(!win_combos.as_array().unwrap().is_empty());
         assert_eq!(win_combos[0]["keys"], "Win");
 
@@ -1734,29 +2241,44 @@ mod tests {
                 {"tag_name":"v9.0.0","html_url":"x"}]"#,
         )
         .unwrap();
-        let (android, ios, cur) =
-            (CString::new("android").unwrap(), CString::new("ios").unwrap(), CString::new("0.1.0").unwrap());
+        let (android, ios, cur) = (
+            CString::new("android").unwrap(),
+            CString::new("ios").unwrap(),
+            CString::new("0.1.0").unwrap(),
+        );
         let found: Value = serde_json::from_str(&take_c_str(unsafe {
             screenbridge_mobile_update_check(releases.as_ptr(), android.as_ptr(), cur.as_ptr())
         }))
         .unwrap();
         assert_eq!(found["update"]["version"], "0.2.0");
         assert_eq!(found["update"]["notes"], json!(["新功能"]));
-        let none: Value =
-            serde_json::from_str(&take_c_str(unsafe { screenbridge_mobile_update_check(releases.as_ptr(), ios.as_ptr(), cur.as_ptr()) }))
+        let none: Value = serde_json::from_str(&take_c_str(unsafe {
+            screenbridge_mobile_update_check(releases.as_ptr(), ios.as_ptr(), cur.as_ptr())
+        }))
                 .unwrap();
         assert!(none["update"].is_null() && none.get("error").is_none());
-        let bad: Value = serde_json::from_str(&update_check_impl("<html>", "android", "0.1.0")).unwrap();
+        let bad: Value =
+            serde_json::from_str(&update_check_impl("<html>", "android", "0.1.0")).unwrap();
         assert!(bad["error"].as_str().unwrap().contains("不是发布列表"));
 
-        let opts: Value = serde_json::from_str(&take_c_str(unsafe { screenbridge_mobile_stream_options() })).unwrap();
+        let opts: Value =
+            serde_json::from_str(&take_c_str(unsafe { screenbridge_mobile_stream_options() }))
+                .unwrap();
         assert!(!opts["resolutions"].as_array().unwrap().is_empty());
         assert_eq!(opts["fps_choices"], json!([30, 60, 90, 120, 144]));
 
-        let settings_c = CString::new(r#"{"resolution":"R1080","fps":60,"quality":"High"}"#).unwrap();
+        let settings_c =
+            CString::new(r#"{"resolution":"R1080","fps":60,"quality":"High"}"#).unwrap();
         let pw_c = CString::new("123456").unwrap();
         let built: Value = serde_json::from_str(&take_c_str(unsafe {
-            screenbridge_mobile_build_params(settings_c.as_ptr(), pw_c.as_ptr(), 0, 1920, 1080, true)
+            screenbridge_mobile_build_params(
+                settings_c.as_ptr(),
+                pw_c.as_ptr(),
+                0,
+                1920,
+                1080,
+                true,
+            )
         }))
         .unwrap();
         assert_eq!(built["width"], 1920);
@@ -1770,7 +2292,10 @@ mod tests {
     #[test]
     fn mobile_ffi_clip_send_list_dir_and_transfer_status() {
         let _guard = test_lock();
-        let base = std::env::temp_dir().join(format!("screenbridge-mobile-files-test-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!(
+            "screenbridge-mobile-files-test-{}",
+            std::process::id()
+        ));
         let host_root = base.join("host_root");
         let mobile_dl = base.join("mobile_dl");
         let mobile_data = base.join("mobile_data");
@@ -1805,7 +2330,12 @@ mod tests {
             assert_eq!(ty, FILE_HELLO);
             assert_eq!(FileLink::hello_token(&body), Some(token));
             let ev: EventFn = Arc::new(move |e| {
-                if let FileEvent::Done { dir: Dir::Recv, items, .. } = e {
+                if let FileEvent::Done {
+                    dir: Dir::Recv,
+                    items,
+                    ..
+                } = e
+                {
                     let _ = host_done_tx.send(items);
                 }
             });
@@ -1824,7 +2354,9 @@ mod tests {
         viewer_bind_password_impl(viewer_id, "mobile file test password");
         let host_c = CString::new("127.0.0.1").unwrap();
         let mut err_ptr: *mut c_char = std::ptr::null_mut();
-        assert!(unsafe { screenbridge_viewer_file_connect(viewer_id, host_c.as_ptr(), port, token, &mut err_ptr) });
+        assert!(unsafe {
+            screenbridge_viewer_file_connect(viewer_id, host_c.as_ptr(), port, token, &mut err_ptr)
+        });
         let (host_link, host_clip) = host_t.join().unwrap();
 
         let wire = host_clip.encode();
@@ -1845,7 +2377,10 @@ mod tests {
         let send_json = CString::new(json!([local_file.to_string_lossy()]).to_string()).unwrap();
         assert!(unsafe { screenbridge_files_send(viewer_id, send_json.as_ptr()) });
         let recv_items = host_done_rx.recv_timeout(Duration::from_secs(5)).unwrap();
-        assert_eq!(std::fs::read(&recv_items[0]).unwrap(), b"mobile to host payload");
+        assert_eq!(
+            std::fs::read(&recv_items[0]).unwrap(),
+            b"mobile to host payload"
+        );
 
         let status: Value = serde_json::from_str(&take_c_str(unsafe {
             screenbridge_files_transfer_status(viewer_id)
@@ -1861,10 +2396,21 @@ mod tests {
         let prev_link = viewer_link(viewer_id).unwrap();
         set_viewer_link(viewer_id, None);
         assert!(prev_link.is_closed());
-        assert!(!host_link.list_clip(
-            serde_json::from_str::<Value>(&viewer_offer_files_impl(viewer_id, &json!([local_file.to_string_lossy()]).to_string()).unwrap()).unwrap()["id"].as_u64().unwrap() as u32,
+        assert!(!host_link
+            .list_clip(
+                serde_json::from_str::<Value>(
+                    &viewer_offer_files_impl(
+                        viewer_id,
+                        &json!([local_file.to_string_lossy()]).to_string()
+                    )
+                    .unwrap()
+                )
+                .unwrap()["id"]
+                    .as_u64()
+                    .unwrap() as u32,
             Duration::from_millis(50)
-        ).is_ok()); // link closed, shelf itself still holds entries
+            )
+            .is_ok()); // link closed, shelf itself still holds entries
 
         unsafe { screenbridge_viewer_file_close(viewer_id) };
         host_link.close();

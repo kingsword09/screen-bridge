@@ -5,6 +5,33 @@
 
 use serde::{Deserialize, Serialize};
 
+/// How a ScreenBridge session chooses its network path. This is deliberately independent from
+/// the remote-control protocol (ScreenBridge, RDP, or Apple Screen Sharing).
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum NetworkPathPolicy {
+    Auto,
+    PreferDirect,
+    PreferRelay,
+    LanOnly,
+}
+
+impl Default for NetworkPathPolicy {
+    fn default() -> Self {
+        Self::Auto
+    }
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case", tag = "state")]
+pub enum NetworkPathStatus {
+    Negotiating,
+    InternetDirect,
+    SelfHostedRelay,
+    Connected,
+    Failed { reason: String },
+}
+
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum PeerRole {
@@ -19,7 +46,7 @@ pub enum SignalMessage {
     Answer { sdp: String },
     IceCandidate { candidate: String },
     End,
-    PeerReady,
+    PeerReady { turn: Option<TurnCredentials> },
     PeerLeft,
     Error { reason: String },
 }
@@ -62,6 +89,19 @@ mod tests {
             serde_json::from_str::<SignalMessage>(&encoded).unwrap(),
             message
         );
-        assert!(!SignalMessage::PeerReady.is_client_negotiation());
+        assert!(!SignalMessage::PeerReady { turn: None }.is_client_negotiation());
+    }
+
+    #[test]
+    fn network_path_policy_is_independent_and_stable_on_the_wire() {
+        assert_eq!(
+            serde_json::to_string(&NetworkPathPolicy::PreferRelay).unwrap(),
+            "\"prefer_relay\""
+        );
+        assert_eq!(
+            serde_json::from_str::<NetworkPathPolicy>("\"lan_only\"").unwrap(),
+            NetworkPathPolicy::LanOnly
+        );
+        assert_eq!(NetworkPathPolicy::default(), NetworkPathPolicy::Auto);
     }
 }

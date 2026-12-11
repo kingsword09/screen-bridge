@@ -16,6 +16,7 @@ use webrtc::{
 };
 
 use crate::{channel_options, ChannelKind};
+use screenbridge_core::signaling::NetworkPathPolicy;
 
 const GATHER_TIMEOUT: Duration = Duration::from_secs(20);
 const CHANNEL_TIMEOUT: Duration = Duration::from_secs(30);
@@ -25,6 +26,18 @@ pub struct IceConfiguration {
     pub servers: Vec<RTCIceServer>,
     /// When true, ICE includes only TURN relay candidates (Prefer Relay privacy policy).
     pub relay_only: bool,
+}
+
+impl IceConfiguration {
+    /// Builds ICE settings for a user-visible network path policy. LAN-only is represented by
+    /// an empty configuration and is handled by the existing IP transport before this crate is
+    /// invoked.
+    pub fn for_policy(policy: NetworkPathPolicy, servers: Vec<RTCIceServer>) -> Self {
+        Self {
+            servers,
+            relay_only: matches!(policy, NetworkPathPolicy::PreferRelay),
+        }
+    }
 }
 
 pub struct PendingOffer {

@@ -83,8 +83,9 @@ char *screenbridge_mobile_build_params(const char *settings_json, const char *pa
 
 /// Blocking connect. `params`: JSON {host, port, password, width, height, fps, kbps, hevc, audio,
 /// clipboard, chroma_444, display_id, cursor_in_video, swap_ctrl_cmd, viewport_w, viewport_h,
-/// screen_w, screen_h, screen_scale} (screen_*: this device's screen in pixels and its scale in
-/// percent; a host with no display of its own makes a virtual one that size).
+/// screen_w, screen_h, screen_scale, network_path, signal_url, invite_code} (screen_*: this
+/// device's screen in pixels and its scale in percent; signal_url/invite_code enable the
+/// configured self-hosted ICE/TURN path and keep the v3 session protocol unchanged).
 /// NULL on failure, reason in *err (free with screenbridge_free_string).
 ScreenBridgeNet *screenbridge_net_connect(const char *params, char **err);
 

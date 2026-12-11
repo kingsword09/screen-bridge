@@ -1,6 +1,6 @@
 use anyhow::{bail, Context, Result};
 use futures_util::{SinkExt, StreamExt};
-use screenbridge_core::signaling::{PeerRole, SignalMessage};
+use screenbridge_core::signaling::{PeerRole, SignalMessage, TurnCredentials};
 use std::{net::SocketAddr, time::Duration};
 use tokio_tungstenite::{
     connect_async,
@@ -40,15 +40,15 @@ pub async fn join_viewer_tunnel(
     signal_base: &str,
     invite_code: &str,
     password: &[u8],
-    host_control_port: u16,
     ice: IceConfiguration,
 ) -> Result<ViewerProxy> {
-    let udp_port = host_control_port
-        .checked_add(1)
-        .context("host UDP port overflow")?;
     let peer = join_viewer(signal_base, invite_code, ice).await?;
+    let selected_path = peer
+        .selected_path()
+        .await?
+        .unwrap_or(crate::SelectedPath::Direct);
     let secure: SecureDataChannels = authenticate_controller(peer, password).await?;
-    Ok(ViewerProxy::start(secure, udp_port).await?)
+    Ok(ViewerProxy::start_with_path(secure, selected_path).await?)
 }
 
 /// Joins an existing invitation as the host. `signal_base` is the operator-configured `wss://`
@@ -59,7 +59,8 @@ pub async fn join_host(
     ice: IceConfiguration,
 ) -> Result<PeerSession> {
     let mut socket = connect_invite(signal_base, invite_code, PeerRole::Host).await?;
-    expect_peer_ready(&mut socket).await?;
+    let turn = expect_peer_ready(&mut socket).await?;
+    let ice = add_turn_credentials(ice, turn);
     let offer = match recv_signal(&mut socket).await? {
         SignalMessage::Offer { sdp } => serde_json::from_str::<RTCSessionDescription>(&sdp)
             .context("invalid WebRTC SDP offer from signaling service")?,
@@ -86,7 +87,8 @@ pub async fn join_viewer(
     ice: IceConfiguration,
 ) -> Result<PeerSession> {
     let mut socket = connect_invite(signal_base, invite_code, PeerRole::Viewer).await?;
-    expect_peer_ready(&mut socket).await?;
+    let turn = expect_peer_ready(&mut socket).await?;
+    let ice = add_turn_credentials(ice, turn);
     let (pending, offer) = create_offer(ice, vec!["0.0.0.0:0"]).await?;
     send_signal(
         &mut socket,
@@ -119,9 +121,10 @@ async fn connect_invite(
         PeerRole::Host => "host",
         PeerRole::Viewer => "viewer",
     };
+    let base = validate_signal_base(signal_base)?;
     let url = format!(
         "{}/v1/ice/ws?role={role}",
-        signal_base.trim_end_matches('/')
+        base.as_str().trim_end_matches('/')
     );
     let mut request = url
         .into_client_request()
@@ -133,6 +136,35 @@ async fn connect_invite(
         .await
         .context("connecting to signaling service timed out")??;
     Ok(socket)
+}
+
+fn validate_signal_base(signal_base: &str) -> Result<url::Url> {
+    let url = url::Url::parse(signal_base.trim())
+        .context("signaling service URL must be an absolute URL")?;
+    if !url.username().is_empty()
+        || url.password().is_some()
+        || url.query().is_some()
+        || url.fragment().is_some()
+    {
+        bail!("signaling service URL must not embed credentials, query parameters or fragments");
+    }
+    let allowed = match url.scheme() {
+        "wss" => true,
+        "ws" => url.host_str().is_some_and(|host| {
+            host.eq_ignore_ascii_case("localhost")
+                || host
+                    .parse::<std::net::IpAddr>()
+                    .is_ok_and(|ip| ip.is_loopback())
+        }),
+        _ => false,
+    };
+    if !allowed {
+        bail!("signaling requires wss://; ws:// is allowed only for loopback development tests");
+    }
+    if !matches!(url.path(), "" | "/") {
+        bail!("signaling service URL must be an origin without a path");
+    }
+    Ok(url)
 }
 
 async fn recv_signal(
@@ -175,12 +207,26 @@ async fn expect_peer_ready(
     socket: &mut tokio_tungstenite::WebSocketStream<
         tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>,
     >,
-) -> Result<()> {
+) -> Result<Option<TurnCredentials>> {
     match recv_signal(socket).await? {
-        SignalMessage::PeerReady => Ok(()),
+        SignalMessage::PeerReady { turn } => Ok(turn),
         SignalMessage::Error { reason } => bail!("signaling service rejected invitation: {reason}"),
         other => bail!("unexpected signaling message before pairing: {other:?}"),
     }
+}
+
+fn add_turn_credentials(
+    mut ice: IceConfiguration,
+    turn: Option<TurnCredentials>,
+) -> IceConfiguration {
+    if let Some(turn) = turn {
+        ice.servers.push(webrtc::peer_connection::RTCIceServer {
+            urls: turn.urls,
+            username: turn.username,
+            credential: turn.credential,
+        });
+    }
+    ice
 }
 
 #[cfg(test)]
@@ -203,6 +249,17 @@ mod tests {
     };
     use webrtc::peer_connection::RTCIceServer;
     use webrtc_util::vnet::net::Net;
+
+    #[test]
+    fn signaling_url_requires_tls_except_for_loopback_development() {
+        assert!(validate_signal_base("wss://signal.example.test").is_ok());
+        assert!(validate_signal_base("ws://127.0.0.1:8787").is_ok());
+        assert!(validate_signal_base("ws://localhost:8787").is_ok());
+        assert!(validate_signal_base("ws://signal.example.test").is_err());
+        assert!(validate_signal_base("https://signal.example.test").is_err());
+        assert!(validate_signal_base("wss://user:pass@signal.example.test").is_err());
+        assert!(validate_signal_base("wss://signal.example.test/path").is_err());
+    }
 
     struct TestTurnAuth {
         secret: String,

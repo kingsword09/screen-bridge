@@ -31,6 +31,7 @@ import io.github.kingsword09.screenbridge.model.CodecPref
 import io.github.kingsword09.screenbridge.model.FPS_CHOICES
 import io.github.kingsword09.screenbridge.model.Quality
 import io.github.kingsword09.screenbridge.model.Resolution
+import io.github.kingsword09.screenbridge.model.NetworkPath
 import io.github.kingsword09.screenbridge.model.TouchMode
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
@@ -191,6 +192,13 @@ fun SettingsTab(
             SettingsCenteredGroup {
                 SmallTitle(text = "声音与剪贴板")
                 Card(modifier = Modifier.fillMaxWidth()) {
+                    WindowDropdownPreference(
+                        title = "网络路径",
+                        summary = "与 ScreenBridge / RDP / Apple 屏幕共享协议选择相互独立",
+                        items = NetworkPath.entries.map { it.label },
+                        selectedIndex = NetworkPath.entries.indexOf(settings.networkPath).coerceAtLeast(0),
+                        onSelectedIndexChange = { idx -> engine.updateSettings { it.copy(networkPath = NetworkPath.entries[idx]) } },
+                    )
                     SwitchPreference(
                         title = "传输系统声音",
                         summary = "48 kHz 立体声低延迟音频流",

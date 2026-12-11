@@ -186,7 +186,7 @@ fun BoxScope.SessionStatsAndNotices(
                 .padding(horizontal = 10.dp, vertical = 5.dp),
         ) {
             Text(
-                text = "IP 直连 · ${if (session.reconnecting) "正在重连" else "已连接"} · $peerAddress",
+                text = "${when (session.info.networkPath) { "internet_direct" -> "互联网直连"; "self_hosted_relay" -> "自有中继"; else -> "IP 直连" }} · ${if (session.reconnecting) "正在重连" else "已连接"} · $peerAddress",
                 color = Color.White,
                 fontSize = 11.sp,
                 maxLines = 1,

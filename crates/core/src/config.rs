@@ -236,6 +236,7 @@ impl Settings {
             swap_ctrl_cmd: self.swap_ctrl_cmd,
             viewport: None,
             screen: None,
+            udp_proxy_addr: None,
         }
     }
 }

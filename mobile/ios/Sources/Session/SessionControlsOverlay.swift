@@ -589,6 +589,22 @@ struct SessionControlSidebar: View {
         ViewerCodecLabel.label(hevc: viewModel.info.hevc, chroma444: viewModel.info.chroma444)
     }
 
+    private var networkPathLabel: String? {
+        switch viewModel.info.networkPath {
+        case "internet_direct": return "互联网直连"
+        case "self_hosted_relay": return "自有中继"
+        default: return nil
+        }
+    }
+
+    private var connectionSubtitle: String {
+        let host = viewModel.info.hostName.isEmpty ? viewModel.info.peerIP : viewModel.info.hostName
+        if let path = networkPathLabel {
+            return "\(host) · \(codecDetailLabel) · \(path)"
+        }
+        return "\(host) · \(codecDetailLabel)"
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             // Header with explicit collapse button
@@ -597,7 +613,7 @@ struct SessionControlSidebar: View {
                     Text("控制面板")
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(.white)
-                    Text("\(viewModel.info.hostName.isEmpty ? viewModel.info.peerIP : viewModel.info.hostName) · \(codecDetailLabel)")
+                    Text(connectionSubtitle)
                         .font(.system(size: 11).monospacedDigit())
                         .foregroundStyle(Color.white.opacity(0.65))
                         .lineLimit(1)

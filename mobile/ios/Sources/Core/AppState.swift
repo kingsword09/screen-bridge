@@ -160,6 +160,9 @@ final class AppState: ObservableObject {
     @Published var isConnecting = false
     @Published var connectError: String?
     @Published var activeSession: SessionViewModel?
+    @Published var internetSignalURL = ""
+    @Published var internetInviteCode = ""
+    @Published var internetPassword = ""
     /// 检查更新（自己是 ObservableObject：看它的界面直接观察它）。
     let updates = UpdateChecker()
 
@@ -325,13 +328,20 @@ final class AppState: ObservableObject {
                 ?? host.displays.first
             return disp.map { ($0.width, $0.height) }
         }()
+        let signalURL = internetSignalURL.isEmpty ? nil : internetSignalURL
+        let inviteCode = internetInviteCode.isEmpty ? nil : internetInviteCode
         let params = settings.toViewerParams(
             host: parsed.host,
             port: parsed.port,
             password: password,
             displayId: displayId,
-            nativeSize: resolvedNative
+            nativeSize: resolvedNative,
+            signalURL: signalURL,
+            inviteCode: inviteCode
         )
+        // Invitations are single-use; never accidentally reuse them for a later LAN session.
+        internetSignalURL = ""
+        internetInviteCode = ""
 
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             do {

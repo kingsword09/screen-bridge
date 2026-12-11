@@ -102,6 +102,7 @@ struct DesktopConfigSettings: Equatable, Codable {
     var clipboard: Bool = true
     var cursorInVideo: Bool = false
     var swapCtrlCmd: Bool = true
+    var networkPath: String = "auto"
     var fullscreen: Bool = false
     var vsync: Bool = false
     var showStats: Bool = true
@@ -116,6 +117,7 @@ struct DesktopConfigSettings: Equatable, Codable {
         case audio, clipboard
         case cursorInVideo = "cursor_in_video"
         case swapCtrlCmd = "swap_ctrl_cmd"
+        case networkPath = "network_path"
         case fullscreen, vsync
         case showStats = "show_stats"
         case showToolbar = "show_toolbar"
@@ -136,6 +138,7 @@ struct DesktopConfigSettings: Equatable, Codable {
         clipboard = try c.decodeIfPresent(Bool.self, forKey: .clipboard) ?? true
         cursorInVideo = try c.decodeIfPresent(Bool.self, forKey: .cursorInVideo) ?? false
         swapCtrlCmd = try c.decodeIfPresent(Bool.self, forKey: .swapCtrlCmd) ?? true
+        networkPath = try c.decodeIfPresent(String.self, forKey: .networkPath) ?? "auto"
         fullscreen = try c.decodeIfPresent(Bool.self, forKey: .fullscreen) ?? false
         vsync = try c.decodeIfPresent(Bool.self, forKey: .vsync) ?? false
         showStats = try c.decodeIfPresent(Bool.self, forKey: .showStats) ?? true
@@ -155,6 +158,7 @@ struct DesktopConfigSettings: Equatable, Codable {
         s.clipboard = clipboard
         s.cursorInVideo = cursorInVideo
         s.swapCtrlCmd = swapCtrlCmd
+        s.networkPath = ScreenBridgeNetworkPath(rawValue: networkPath) ?? .auto
         return s
     }
 
@@ -169,6 +173,7 @@ struct DesktopConfigSettings: Equatable, Codable {
         clipboard = s.clipboard
         cursorInVideo = s.cursorInVideo
         swapCtrlCmd = s.swapCtrlCmd
+        networkPath = s.networkPath.rawValue
     }
 }
 

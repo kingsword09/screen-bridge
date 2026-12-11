@@ -15,6 +15,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use thiserror::Error;
 
 use crate::{HubError, PeerRole, SignalHub, SignalMessage, TurnCredentialIssuer};
+use screenbridge_core::signaling::TurnCredentials;
 
 const MAX_SIGNAL_MESSAGE_BYTES: usize = 64 * 1024;
 
@@ -128,7 +129,7 @@ async fn join_websocket(
     Ok(websocket
         .max_message_size(MAX_SIGNAL_MESSAGE_BYTES)
         .max_frame_size(MAX_SIGNAL_MESSAGE_BYTES)
-        .on_upgrade(move |socket| serve_socket(socket, state.hub, code, role)))
+        .on_upgrade(move |socket| serve_socket(socket, state.hub, state.turn, code, role)))
 }
 
 fn invite_from_bearer(headers: &HeaderMap) -> Result<String, ApiError> {
@@ -141,7 +142,13 @@ fn invite_from_bearer(headers: &HeaderMap) -> Result<String, ApiError> {
     Ok(authorization.to_owned())
 }
 
-async fn serve_socket(socket: WebSocket, hub: SignalHub, code: String, role: PeerRole) {
+async fn serve_socket(
+    socket: WebSocket,
+    hub: SignalHub,
+    turn: Option<TurnCredentialIssuer>,
+    code: String,
+    role: PeerRole,
+) {
     let participant = match hub.join(&code, role).await {
         Ok(participant) => participant,
         Err(error) => {
@@ -183,12 +190,38 @@ async fn serve_socket(socket: WebSocket, hub: SignalHub, code: String, role: Pee
             }
             peer_message = incoming.recv() => {
                 let Some(message) = peer_message else { break };
+                let message = match message {
+                    SignalMessage::PeerReady { .. } => {
+                        match turn_credentials_for_invite(turn.as_ref(), &code).await {
+                            Ok(turn) => SignalMessage::PeerReady { turn },
+                            Err(error) => {
+                                let _ = writer.send(Message::Text(serde_json::to_string(&SignalMessage::Error { reason: error.to_string() }).unwrap().into())).await;
+                                break;
+                            }
+                        }
+                    }
+                    message => message,
+                };
                 let Ok(text) = serde_json::to_string(&message) else { break };
                 if writer.send(Message::Text(text.into())).await.is_err() { break; }
             }
         }
     }
     sender.close().await;
+}
+
+async fn turn_credentials_for_invite(
+    issuer: Option<&TurnCredentialIssuer>,
+    invite_code: &str,
+) -> Result<Option<TurnCredentials>, ApiError> {
+    let Some(issuer) = issuer else {
+        return Ok(None);
+    };
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|_| ApiError::Clock)?
+        .as_secs();
+    Ok(Some(issuer.issue(invite_code, now)?))
 }
 
 async fn send_error(mut socket: WebSocket, reason: String) {
@@ -281,7 +314,7 @@ mod tests {
                 panic!("expected JSON signal")
             };
             let signal: SignalMessage = serde_json::from_str(&text).unwrap();
-            assert_eq!(signal, SignalMessage::PeerReady);
+            assert!(matches!(signal, SignalMessage::PeerReady { turn: None }));
         }
 
         let offer = SignalMessage::Offer {
@@ -331,6 +364,72 @@ mod tests {
             serde_json::from_str::<SignalMessage>(&text).unwrap(),
             SignalMessage::PeerLeft
         );
+        drop(viewer);
+        server.abort();
+    }
+
+    #[tokio::test]
+    async fn paired_websocket_receives_short_lived_turn_credentials() {
+        let hub = SignalHub::new(
+            4,
+            std::time::Duration::from_secs(120),
+            std::time::Duration::from_secs(120),
+            std::time::Duration::from_secs(600),
+        );
+        let invite = hub.create_invite().await.unwrap();
+        let turn = TurnCredentialIssuer::new(
+            vec!["turns:turn.example.test:5349?transport=tcp".into()],
+            vec![0xA5; 32],
+            std::time::Duration::from_secs(600),
+        )
+        .unwrap();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            axum::serve(listener, router(hub, Some(turn)))
+                .await
+                .unwrap()
+        });
+
+        let url = format!("ws://{address}/v1/ice/ws?role=host");
+        let mut request = url.into_client_request().unwrap();
+        request.headers_mut().insert(
+            axum::http::header::AUTHORIZATION,
+            format!("Bearer {}", invite.code).parse().unwrap(),
+        );
+        let (mut host, _) = tokio_tungstenite::connect_async(request).await.unwrap();
+
+        let url = format!("ws://{address}/v1/ice/ws?role=viewer");
+        let mut request = url.into_client_request().unwrap();
+        request.headers_mut().insert(
+            axum::http::header::AUTHORIZATION,
+            format!("Bearer {}", invite.code).parse().unwrap(),
+        );
+        let (mut viewer, _) = tokio_tungstenite::connect_async(request).await.unwrap();
+
+        for socket in [&mut host, &mut viewer] {
+            let message = tokio::time::timeout(std::time::Duration::from_secs(2), socket.next())
+                .await
+                .unwrap()
+                .unwrap()
+                .unwrap();
+            let ClientMessage::Text(text) = message else {
+                panic!("expected JSON signal")
+            };
+            let SignalMessage::PeerReady {
+                turn: Some(credentials),
+            } = serde_json::from_str(&text).unwrap()
+            else {
+                panic!("paired signaling peer must receive TURN credentials")
+            };
+            assert_eq!(
+                credentials.urls,
+                ["turns:turn.example.test:5349?transport=tcp"]
+            );
+            assert!(credentials.username.ends_with(&invite.code));
+            assert!(!credentials.credential.is_empty());
+        }
+        drop(host);
         drop(viewer);
         server.abort();
     }

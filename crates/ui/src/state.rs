@@ -5,11 +5,11 @@ use crate::update::InstallStage;
 use crate::{HostBackend, Launch, Permission, PermissionWarning, Platform};
 use futures::{channel::mpsc, StreamExt};
 use gpui_kit::*;
-use screenbridge_core::update::Update;
 use screenbridge_core::config::{new_password, unix_now, Config, SavedHost};
 use screenbridge_core::discovery::{self, Found};
 use screenbridge_core::proto::DEFAULT_PORT;
 use screenbridge_core::session::{SessionCtl, SessionEnd, SessionRequest};
+use screenbridge_core::update::Update;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -159,15 +159,23 @@ struct Scanner {
 
 impl Scanner {
     fn spawn(port: u16, tx: mpsc::UnboundedSender<Msg>) -> Scanner {
-        let s = Scanner { paused: Arc::default(), kick: Arc::default(), saved: Arc::default() };
+        let s = Scanner {
+            paused: Arc::default(),
+            kick: Arc::default(),
+            saved: Arc::default(),
+        };
         let (paused, kick, saved) = (s.paused.clone(), s.kick.clone(), s.saved.clone());
-        let _ = std::thread::Builder::new().name("discovery".into()).spawn(move || loop {
+        let _ = std::thread::Builder::new()
+            .name("discovery".into())
+            .spawn(move || loop {
             if !paused.load(Relaxed) {
                 let _ = tx.unbounded_send(Msg::Scanning(true));
                 let mut f = discovery::discover(port, Duration::from_millis(800));
                 let probes = saved.lock().unwrap().clone();
                 for (addr, port) in probes {
-                    if f.iter().any(|x| x.addr.to_string() == addr && x.port == port) {
+                        if f.iter()
+                            .any(|x| x.addr.to_string() == addr && x.port == port)
+                        {
                         continue;
                     }
                     if let Some(p) = discovery::probe(&addr, port, Duration::from_millis(450)) {
@@ -268,7 +276,8 @@ impl AppState {
         let (tx, rx_task) = Self::message_pump(cx);
         let cfg = Config::load();
         let scanner = Scanner::spawn(DEFAULT_PORT, tx.clone());
-        *scanner.saved.lock().unwrap() = cfg.hosts.iter().map(|h| (h.addr.clone(), h.port)).collect();
+        *scanner.saved.lock().unwrap() =
+            cfg.hosts.iter().map(|h| (h.addr.clone(), h.port)).collect();
         crate::update::spawn(crate::view::app_version(), tx.clone());
         AppState {
             platform,
@@ -295,9 +304,18 @@ impl AppState {
     }
 
     /// For the UI preview: a state that never touches the network.
-    pub fn new_offline(platform: Platform, cfg: Config, found: Vec<Found>, cx: &mut Context<Self>) -> Self {
+    pub fn new_offline(
+        platform: Platform,
+        cfg: Config,
+        found: Vec<Found>,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let (tx, rx_task) = Self::message_pump(cx);
-        let scanner = Scanner { paused: Arc::new(AtomicBool::new(true)), kick: Arc::default(), saved: Arc::default() };
+        let scanner = Scanner {
+            paused: Arc::new(AtomicBool::new(true)),
+            kick: Arc::default(),
+            saved: Arc::default(),
+        };
         AppState {
             platform,
             cfg,
@@ -328,7 +346,9 @@ impl AppState {
 
     pub fn startup(&mut self, launch: Launch, cx: &mut Context<Self>) {
         let (probe, tx) = (self.platform.hevc_available.clone(), self.tx.clone());
-        let _ = std::thread::Builder::new().name("hevc-probe".into()).spawn(move || {
+        let _ = std::thread::Builder::new()
+            .name("hevc-probe".into())
+            .spawn(move || {
             let _ = tx.unbounded_send(Msg::Hevc(probe()));
         });
         if self.cfg.host.enabled {
@@ -357,14 +377,17 @@ impl AppState {
             Msg::HostStatus(p) => self.host_peer = p,
             Msg::Tray(c) => self.tray(c, cx),
             Msg::Connect(req) if self.running.is_none() => self.start_session(req, true, cx),
-            Msg::Connect(req) => self.set_message(true, format!("已经有一个会话在进行，没有连接 {}", req.addr)),
+            Msg::Connect(req) => {
+                self.set_message(true, format!("已经有一个会话在进行，没有连接 {}", req.addr))
+            }
             Msg::UpdateChecked(r) => {
                 let u = &mut self.update;
                 u.checking = false;
                 u.checked_at = Some(std::time::Instant::now());
                 match r {
                     Ok(found) => {
-                        let changed = found.as_ref().map(|x| &x.version) != u.found.as_ref().map(|x| &x.version);
+                        let changed = found.as_ref().map(|x| &x.version)
+                            != u.found.as_ref().map(|x| &x.version);
                         u.found = found;
                         u.error = None;
                         if changed && !u.install.is_busy() {
@@ -406,7 +429,9 @@ impl AppState {
                 let on = !self.host_on;
                 self.set_host_enabled(on, cx);
             }
-            TrayCmd::CopyHostInfo => cx.write_to_clipboard(ClipboardItem::new_string(self.host_info_text())),
+            TrayCmd::CopyHostInfo => {
+                cx.write_to_clipboard(ClipboardItem::new_string(self.host_info_text()))
+            }
             TrayCmd::Disconnect => {
                 if let Some(r) = &self.running {
                     r.ctl.stop.store(true, Relaxed);
@@ -418,7 +443,12 @@ impl AppState {
                 }
             }
             TrayCmd::OpenUpdate => {
-                if self.update.found.as_ref().is_some_and(crate::update::can_auto_install) {
+                if self
+                    .update
+                    .found
+                    .as_ref()
+                    .is_some_and(crate::update::can_auto_install)
+                {
                     self.page = Page::About;
                     self.install_update(cx);
                     let state = cx.entity();
@@ -433,12 +463,16 @@ impl AppState {
 
     /// The newer version to offer: not one the user chose to skip.
     pub fn update_offer(&self) -> Option<&Update> {
-        self.update.found.as_ref().filter(|u| u.version != self.cfg.ui.skipped_update)
+        self.update
+            .found
+            .as_ref()
+            .filter(|u| u.version != self.cfg.ui.skipped_update)
     }
 
     /// The newer version for the banner on top of the window: offered and not closed (「稍后」).
     pub fn update_banner(&self) -> Option<&Update> {
-        self.update_offer().filter(|u| self.update.dismissed.as_deref() != Some(u.version.as_str()))
+        self.update_offer()
+            .filter(|u| self.update.dismissed.as_deref() != Some(u.version.as_str()))
     }
 
     /// 关于 → 检查更新.
@@ -448,8 +482,12 @@ impl AppState {
         }
         self.update.checking = true;
         let tx = self.tx.clone();
-        let spawned = std::thread::Builder::new().name("update-check-now".into()).spawn(move || {
-            let _ = tx.unbounded_send(Msg::UpdateChecked(crate::update::check_now(&crate::view::app_version())));
+        let spawned = std::thread::Builder::new()
+            .name("update-check-now".into())
+            .spawn(move || {
+                let _ = tx.unbounded_send(Msg::UpdateChecked(crate::update::check_now(
+                    &crate::view::app_version(),
+                )));
         });
         if let Err(e) = spawned {
             self.update.checking = false;
@@ -477,7 +515,9 @@ impl AppState {
         }
         self.update.install = InstallStage::Downloading;
         let tx = self.tx.clone();
-        let spawned = std::thread::Builder::new().name("update-install".into()).spawn(move || {
+        let spawned = std::thread::Builder::new()
+            .name("update-install".into())
+            .spawn(move || {
             let tx_stage = tx.clone();
             let res = crate::update::download_and_launch(&u, |stage| {
                 let _ = tx_stage.unbounded_send(Msg::UpdateInstall(stage));
@@ -532,24 +572,40 @@ impl AppState {
     }
 
     pub fn forget(&mut self, addr: &str, port: u16) {
-        self.cfg.hosts.retain(|h| !(h.addr == addr && h.port == port));
-        *self.scanner.saved.lock().unwrap() = self.cfg.hosts.iter().map(|h| (h.addr.clone(), h.port)).collect();
+        self.cfg
+            .hosts
+            .retain(|h| !(h.addr == addr && h.port == port));
+        *self.scanner.saved.lock().unwrap() = self
+            .cfg
+            .hosts
+            .iter()
+            .map(|h| (h.addr.clone(), h.port))
+            .collect();
         self.cfg.save();
     }
 
     pub fn found_for(&self, addr: &str, port: u16) -> Option<&Found> {
-        self.found.iter().find(|f| f.addr.to_string() == addr && f.port == port)
+        self.found
+            .iter()
+            .find(|f| f.addr.to_string() == addr && f.port == port)
     }
 
     /// Native size of the display that would be streamed from `target`, if known.
     pub fn native_size(&self, target: Option<&(String, u16)>) -> Option<(u32, u32)> {
         let f = target.and_then(|(a, p)| self.found_for(a, *p))?;
-        let d = f.displays.iter().find(|x| x.id == self.display_id).or_else(|| f.displays.iter().find(|x| x.main))?;
+        let d = f
+            .displays
+            .iter()
+            .find(|x| x.id == self.display_id)
+            .or_else(|| f.displays.iter().find(|x| x.main))?;
         Some((d.width as u32, d.height as u32))
     }
 
     pub fn set_message(&mut self, error: bool, text: impl Into<String>) {
-        self.message = Some(Message { error, text: text.into() });
+        self.message = Some(Message {
+            error,
+            text: text.into(),
+        });
     }
 
     /// 导出日志: packs the logs into a zip on a background thread, then shows it in Explorer /
@@ -561,7 +617,9 @@ impl AppState {
         self.log_export = LogExport::Running;
         let app = self.diagnostics_text();
         let (platform, tx) = (self.platform.clone(), self.tx.clone());
-        let spawned = std::thread::Builder::new().name("export-logs".into()).spawn(move || {
+        let spawned = std::thread::Builder::new()
+            .name("export-logs".into())
+            .spawn(move || {
             let r = crate::logs::export(&platform, &app).map_err(|e| format!("{e:#}"));
             let _ = tx.unbounded_send(Msg::LogsExported(r));
         });
@@ -605,7 +663,10 @@ impl AppState {
             return;
         };
         if password.is_empty() {
-            self.set_message(true, "请输入密码（被控端的「本机」页或菜单栏 / 托盘图标里可以看到）");
+            self.set_message(
+                true,
+                "请输入密码（被控端的「本机」页或菜单栏 / 托盘图标里可以看到）",
+            );
             return;
         }
         let native = self.native_size(Some(&(addr.clone(), port)));
@@ -620,6 +681,9 @@ impl AppState {
             size_override: None,
             bitrate_override: None,
             screen: None,
+            signal_url: None,
+            invite_code: None,
+            network_path: screenbridge_core::signaling::NetworkPathPolicy::Auto,
         };
         let remember = self.remember;
         self.start_session(req, remember, cx);
@@ -636,7 +700,9 @@ impl AppState {
         };
         let (c2, run) = (ctl.clone(), self.platform.run_session.clone());
         let (addr, port, password) = (req.addr.clone(), req.port, req.password.clone());
-        let spawned = std::thread::Builder::new().name("session".into()).spawn(move || {
+        let spawned = std::thread::Builder::new()
+            .name("session".into())
+            .spawn(move || {
             let end = run(req, c2);
             let _ = tx.unbounded_send(Msg::SessionDone(end));
         });
@@ -645,7 +711,13 @@ impl AppState {
                 self.cfg.save();
                 self.scanner.paused.store(true, Relaxed);
                 self.message = None;
-                self.running = Some(Running { ctl, addr, port, password, remember });
+                self.running = Some(Running {
+                    ctl,
+                    addr,
+                    port,
+                    password,
+                    remember,
+                });
             }
             Err(e) => self.set_message(true, format!("无法启动会话线程：{e}")),
         }
@@ -674,18 +746,33 @@ impl AppState {
                 addr: r.addr.clone(),
                 port: r.port,
                 name,
-                password: if r.remember { r.password.clone() } else { String::new() },
+                password: if r.remember {
+                    r.password.clone()
+                } else {
+                    String::new()
+                },
                 display_id: end.display_id,
                 last_used: unix_now(),
                 os: end.host_os,
             });
             self.display_id = end.display_id;
-            *self.scanner.saved.lock().unwrap() = self.cfg.hosts.iter().map(|h| (h.addr.clone(), h.port)).collect();
+            *self.scanner.saved.lock().unwrap() = self
+                .cfg
+                .hosts
+                .iter()
+                .map(|h| (h.addr.clone(), h.port))
+                .collect();
         }
         self.cfg.save();
         self.message = Some(match end.error {
-            Some(e) => Message { error: true, text: e },
-            None => Message { error: false, text: "会话已结束".into() },
+            Some(e) => Message {
+                error: true,
+                text: e,
+            },
+            None => Message {
+                error: false,
+                text: "会话已结束".into(),
+            },
         });
         self.session_epoch += 1;
         self.scanner.paused.store(false, Relaxed);
@@ -706,7 +793,10 @@ impl AppState {
     /// is missing: other devices can connect but see nothing, or can't type and click. The app
     /// then opens its window on 本机, which asks for them (also when started in the menu bar).
     pub fn permission_needed(&self) -> bool {
-        self.cfg.host.enabled && self.host().is_some_and(|h| h.permissions().iter().any(|p| p.required && !p.granted))
+        self.cfg.host.enabled
+            && self
+                .host()
+                .is_some_and(|h| h.permissions().iter().any(|p| p.required && !p.granted))
     }
 
     /// 允许被控 is on but the host lacks something that breaks everyday use (Permission::warning).
@@ -727,11 +817,15 @@ impl AppState {
         if perms.is_empty() {
             return;
         }
-        let snapshot = move |p: &[Permission]| (p.iter().map(|p| p.granted).collect::<Vec<_>>(), perm_warning(p));
+        let snapshot = move |p: &[Permission]| {
+            (
+                p.iter().map(|p| p.granted).collect::<Vec<_>>(),
+                perm_warning(p),
+            )
+        };
         let mut last = snapshot(&perms);
         self.perm_warning = last.1;
-        cx.spawn(async move |this, cx| {
-            loop {
+        cx.spawn(async move |this, cx| loop {
                 cx.background_executor().timer(Duration::from_secs(1)).await;
                 let now = snapshot(&h.permissions());
                 if now != last {
@@ -747,7 +841,6 @@ impl AppState {
                         break;
                     }
                 }
-            }
         })
         .detach();
     }
@@ -854,7 +947,18 @@ impl AppState {
     pub fn local_addresses(&self) -> Vec<(String, &'static str)> {
         discovery::local_links()
             .into_iter()
-            .map(|(ip, kind)| (ip.to_string(), if kind == 1 { "有线" } else if kind == 2 { "Wi-Fi" } else { "" }))
+            .map(|(ip, kind)| {
+                (
+                    ip.to_string(),
+                    if kind == 1 {
+                        "有线"
+                    } else if kind == 2 {
+                        "Wi-Fi"
+                    } else {
+                        ""
+                    },
+                )
+            })
             .collect()
     }
 
@@ -866,14 +970,18 @@ impl AppState {
             Some(a) => format!("{a}:{port}"),
             None => "（无网络）".into(),
         };
-        format!("ScreenBridge {}  地址 {}  密码 {}", self.platform.device_name, addr, self.cfg.host.password)
+        format!(
+            "ScreenBridge {}  地址 {}  密码 {}",
+            self.platform.device_name, addr, self.cfg.host.password
+        )
     }
 }
 
 #[cfg(test)]
 mod connection_status_tests {
     use super::{
-        discovery_state, host_state_label, reachability_label, session_state_label, DiscoveryState, CONNECTION_PATH_LABEL,
+        discovery_state, host_state_label, reachability_label, session_state_label, DiscoveryState,
+        CONNECTION_PATH_LABEL,
     };
 
     #[test]

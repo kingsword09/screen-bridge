@@ -179,10 +179,10 @@ impl SignalHub {
         if paired {
             state.paired = true;
             if let Some(host) = &state.host {
-                let _ = host.try_send(SignalMessage::PeerReady);
+                let _ = host.try_send(SignalMessage::PeerReady { turn: None });
             }
             if let Some(viewer) = &state.viewer {
-                let _ = viewer.try_send(SignalMessage::PeerReady);
+                let _ = viewer.try_send(SignalMessage::PeerReady { turn: None });
             }
         } else {
             // A connected host may wait for a viewer for this bounded interval.
@@ -343,8 +343,14 @@ mod tests {
             .await
             .unwrap()
             .into_parts();
-        assert_eq!(host_rx.recv().await, Some(SignalMessage::PeerReady));
-        assert_eq!(viewer_rx.recv().await, Some(SignalMessage::PeerReady));
+        assert_eq!(
+            host_rx.recv().await,
+            Some(SignalMessage::PeerReady { turn: None })
+        );
+        assert_eq!(
+            viewer_rx.recv().await,
+            Some(SignalMessage::PeerReady { turn: None })
+        );
         assert!(hub.is_paired(&invite.code).await);
 
         let offer = SignalMessage::Offer {
@@ -353,7 +359,9 @@ mod tests {
         host_sender.send(offer.clone()).await.unwrap();
         assert_eq!(viewer_rx.recv().await, Some(offer));
         assert_eq!(
-            host_sender.send(SignalMessage::PeerReady).await,
+            host_sender
+                .send(SignalMessage::PeerReady { turn: None })
+                .await,
             Err(HubError::InvalidMessage)
         );
         assert_eq!(

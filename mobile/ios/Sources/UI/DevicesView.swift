@@ -20,6 +20,9 @@ struct DevicesView: View {
     @State private var rememberManualPassword = true
     @State private var showManualPassword = false
     @State private var selectedTarget: ConnectTarget?
+    @State private var signalURL = ""
+    @State private var inviteCode = ""
+    @State private var internetPassword = ""
 
     private var currentPreset: ConnectionPreset? {
         let s = appState.connectionSettings
@@ -42,6 +45,7 @@ struct DevicesView: View {
         List {
             UpdateBannerSection(updates: appState.updates)
             manualConnectSection
+            internetInviteSection
             presetsSection
             discoveredSection
             if !appState.config.hosts.isEmpty {
@@ -146,6 +150,46 @@ struct DevicesView: View {
             Text("手动 IP 直连")
         } footer: {
             Text("路径：IP 直连。当前不提供公网打洞或中继；跨网络连接取决于网络可达性和防火墙设置。")
+        }
+    }
+
+    private var internetInviteSection: some View {
+        Section {
+            TextField("信令服务地址（wss://…）", text: $signalURL)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+            TextField("一次性邀请码", text: $inviteCode)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+            SecureField("被控端密码", text: $internetPassword)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+            Picker("网络路径", selection: Binding(
+                get: { appState.connectionSettings.networkPath },
+                set: { var next = appState.connectionSettings; next.networkPath = $0; appState.connectionSettings = next }
+            )) {
+                ForEach(ScreenBridgeNetworkPath.allCases) { path in
+                    Text(path.label).tag(path)
+                }
+            }
+            Button {
+                appState.internetSignalURL = signalURL.trimmingCharacters(in: .whitespacesAndNewlines)
+                appState.internetInviteCode = inviteCode.trimmingCharacters(in: .whitespacesAndNewlines)
+                appState.internetPassword = internetPassword
+                appState.connect(rawAddress: "127.0.0.1", password: internetPassword, rememberPassword: false)
+            } label: {
+                Label("使用公网邀请码连接", systemImage: "globe")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(signalURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                || inviteCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                || internetPassword.isEmpty
+                || appState.isConnecting)
+        } header: {
+            Text("自有公网连接")
+        } footer: {
+            Text("只交换短时协商信息；优先按上面的网络路径策略建立互联网直连，失败时可使用已配置的自有中继。")
         }
     }
 

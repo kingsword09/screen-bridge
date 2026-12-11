@@ -7498,6 +7498,7 @@ version = "0.5.0"
 dependencies = [
  "anyhow",
  "screenbridge-core",
+ "screenbridge-internet-transport",
  "screenbridge-mobile-ffi",
  "screenbridge-ui",
  "serde",
@@ -7547,6 +7548,7 @@ dependencies = [
  "tokio",
  "tokio-tungstenite 0.28.0",
  "turn",
+ "url",
  "webrtc",
  "webrtc-util",
 ]
@@ -7559,8 +7561,10 @@ dependencies = [
  "jni",
  "libc",
  "screenbridge-core",
+ "screenbridge-internet-transport",
  "serde",
  "serde_json",
+ "tokio",
  "zeroize",
 ]
 
