@@ -5,7 +5,7 @@ ScreenBridge 的目标是让 Windows、macOS、手机和平板互相连接控制
 ## 当前能力
 
 - Windows 和 macOS 桌面程序都可以作为控制端或被控端，代码覆盖 Windows↔Windows、Windows↔macOS、macOS↔Windows、macOS↔macOS 四种组合。上游项目主要验证了跨系统组合，同系统组合的实机验证较少。
-- iOS/iPadOS 和 Android controller 可连接桌面主机。Android Agent flavor 已有 MediaProjection → MediaCodec → v3 的仅观看 host 原型；真机采集、生命周期和性能尚未验收，远程输入、音频及文件传输仍不可用。iOS ReplayKit 仍是屏幕广播原型，不提供通用远程输入。
+- iOS/iPadOS 和 Android controller 可连接桌面主机。Android Agent flavor 已有 MediaProjection → MediaCodec → v3 的仅观看 host 原型；真机采集、生命周期和性能尚未验收，远程输入、音频及文件传输仍不可用（详见 [Android Agent 权限与生命周期](mobile/android/AGENT-PERMISSIONS.md)）。iOS ReplayKit 仍是屏幕广播原型，不提供通用远程输入。
 - 桌面会话包括实时屏幕、键鼠输入、音频、剪贴板、多显示器和文件传输。
 - 视频支持 H.264 和硬件兼容时的 HEVC（H.265）；macOS host 在首次 HEVC 编码会话创建失败或 5 秒内无压缩帧输出时会在握手前回退到 H.264。4K/高帧率的设备覆盖验收仍未完成；AV1 和 ProRes 尚未接入实时远控。
 - 网络支持局域网直连，以及用户自托管的 WSS 信令、ICE 互联网直连和 TURN 中继；公网部署、真实网络矩阵和运营配置仍需最终验收。项目不提供账号托管服务。

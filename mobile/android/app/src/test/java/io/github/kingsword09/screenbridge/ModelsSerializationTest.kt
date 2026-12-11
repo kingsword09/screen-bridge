@@ -47,9 +47,16 @@ class ModelsSerializationTest {
 
     @Test
     fun mobileHostTouchAndKeyboardAreIndependentCapabilities() {
-        val ids = MobileHostCapabilities.inputCapabilities(isAgent = true).associateBy { it.id }
-        assertEquals(MobileHostAvailability.Unsupported, ids["remote_touch"]?.availability)
-        assertEquals(MobileHostAvailability.Unsupported, ids["remote_keyboard"]?.availability)
+        for (isAgent in listOf(false, true)) {
+            val ids = MobileHostCapabilities.inputCapabilities(isAgent).associateBy { it.id }
+            val touch = ids.getValue("remote_touch")
+            val keyboard = ids.getValue("remote_keyboard")
+            assertEquals(MobileHostAvailability.Unsupported, touch.availability)
+            assertEquals(MobileHostAvailability.Unsupported, keyboard.availability)
+            assertTrue(touch.reason.isNotBlank())
+            assertTrue(keyboard.reason.isNotBlank())
+            assertTrue(touch.reason != keyboard.reason)
+        }
     }
     @Test
     fun connectionReachabilitySeparatesDiscoveryFromSessionConnection() {

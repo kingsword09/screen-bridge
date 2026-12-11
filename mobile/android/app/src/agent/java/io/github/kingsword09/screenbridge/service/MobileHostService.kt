@@ -27,6 +27,7 @@ import androidx.core.content.ContextCompat
 import io.github.kingsword09.screenbridge.R
 import io.github.kingsword09.screenbridge.core.ScreenBridgeNative
 import io.github.kingsword09.screenbridge.media.H264AnnexB
+import io.github.kingsword09.screenbridge.model.MobileHostLifecycle
 import io.github.kingsword09.screenbridge.model.MobileHostState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -107,10 +108,9 @@ class MobileHostService : Service() {
             captureHandler = handler
             capture.registerCallback(object : MediaProjection.Callback() {
                 override fun onStop() {
-                    if (!shuttingDown.get()) {
-                        _error.value = "系统已停止屏幕录制；请重新授权后再开始共享。"
-                    }
-                    updateState(MobileHostState.Stopped)
+                    val decision = MobileHostLifecycle.projectionStopped(shuttingDown.get())
+                    _error.value = decision.error
+                    updateState(decision.state)
                     stopSelf()
                 }
             }, handler)
@@ -373,8 +373,9 @@ class MobileHostService : Service() {
         }
 
         fun reportPermissionDenied() {
-            _error.value = "未授予系统屏幕录制权限；Android Agent 保持停止状态。"
-            _state.value = MobileHostState.Stopped
+            val decision = MobileHostLifecycle.permissionDenied()
+            _error.value = decision.error
+            _state.value = decision.state
         }
 
         fun stop(context: Context) {
