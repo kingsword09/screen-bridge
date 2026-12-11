@@ -1,0 +1,31 @@
+# Tasks
+
+## 1. 协议、许可证与安全 PoC
+
+- [ ] 1.1 在受控 Windows Pro/Server endpoint 上以 IronRDP 0.17.0 PoC 完成 NLA/CredSSP + TLS、桌面图像输出和键鼠输入；覆盖错误凭据、证书未信任和断线，并记录 MSRV、feature/license 清单与构建依赖。
+- [ ] 1.2 在受控 macOS Screen Sharing endpoint 上探测实际通告的 RFB/Apple 安全类型，分别验证 Apple ARD、Apple 原生 `vnc://` 客户端和 VNC compatibility-password 配置；抓包确认认证后 framebuffer/keyboard 是否加密，禁止记录真实凭据，产出安全类型/系统版本/客户端矩阵。
+- [ ] 1.3 依据两个 PoC 写出 connector 选择记录：RDP 内嵌方案、Apple 内嵌或系统 app 路径、每种模式允许的加密等级与网络可达要求；`cargo test -p screenbridge-core`、license 检查脚本和设计矩阵均通过后才继续实现。
+
+## 2. 共享协议选择与连接状态
+
+- [ ] 2.1 新增向后兼容的协议和 target 模型，旧配置缺少协议字段时默认为 ScreenBridge；用 Rust 序列化测试验证既有设备、网络路径和 ScreenBridge 凭据不变。
+- [ ] 2.2 定义 connector capability 与状态接口，统一连接中、已连接、失败、断开、frame/input、显示器和重连能力；以 fake connector 测试能力限制、失败原因保留和状态转换。
+- [ ] 2.3 在 Windows GPUI 与 macOS 主窗口增加独立的协议选择和目标字段，按目标类型显示 host/port/username/password 提示；跑 UI 测试、Swift parse 和桌面构建确认用户切协议时不会隐式改变 network path。
+
+## 3. Windows RDP connector
+
+- [ ] 3.1 将经 1.1 验证的 IronRDP 客户端接入共享 connector adapter，映射图像更新和 Set-1/HID 输入到 Windows 与 macOS desktop viewer；用本机测试 endpoint 验证认证后收到首帧、输入生效、缩放/断线状态正确。
+- [ ] 3.2 仅启用经验证的 NLA/CredSSP 与 TLS 配置，实施服务器证书信任提示、用户名/密码隔离和脱敏日志；对不支持 NLA/安全 TLS 的服务端 fail closed，并测试该拒绝路径。
+- [ ] 3.3 为 Windows Home、RDP 服务关闭/防火墙阻断、凭据错误和未信任证书添加中文说明与帮助文档；运行 Windows/macOS 单测和构建验证 UI 不声称 ScreenBridge 文件、剪贴板或隐私屏功能可用。
+
+## 4. Apple Screen Sharing connector
+
+- [ ] 4.1 实现基于 1.2 结果的 Apple connector：只使用经验证的全会话加密安全类型；若 macOS 目标只提供无法满足策略的 RFB type，显示明确的安全原因，并按设计启动系统 `vnc://` handler 或拒绝连接，不复用 type 30 未加密 framebuffer/input。
+- [ ] 4.2 把 framebuffer、键鼠、分辨率和连接状态映射到 ScreenBridge desktop viewer；在 macOS 与 Windows viewer 上跑受控 Mac endpoint 实测，覆盖授权账号、错误凭据、锁屏、服务未启用和会话断开。
+- [ ] 4.3 记录 Apple Silicon 高性能共享与普通 RFB 的独立能力，不把 HPS 承诺给 Windows viewer；更新隐私/安全说明并通过 Apple connector 自动化测试和桌面 CI。
+
+## 5. 网络边界与跨端验收
+
+- [ ] 5.1 为各 connector 声明可用路径；对当前没有兼容目标端 signaling/gateway 的 RDP 和 Apple 会话，选择自托管 ICE/TURN 时显示 unsupported，不误报互联网直连/中继；测试不发生 ScreenBridge 协议回退。
+- [ ] 5.2 完成协议选择、凭据隔离、会话能力和错误场景的 Windows/macOS 集成测试；重跑 ScreenBridge LAN v3、ICE direct、TURN relay、iOS/Android 控制端 CI 并验证默认 ScreenBridge 连接未回归。
+- [ ] 5.3 更新 README 和连接指南，列出 Windows/macOS host prerequisites、认证数据流、Apple/VNC 安全模式、直接可达性和本 change 实际支持矩阵；运行 OpenSpec strict 和 `git diff --check`，提交单独 change。
