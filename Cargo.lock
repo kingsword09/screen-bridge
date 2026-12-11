@@ -7504,6 +7504,7 @@ dependencies = [
  "serde",
  "serde_json",
  "socket2 0.5.10",
+ "tokio",
  "windows 0.58.0",
  "windows-core 0.58.0",
 ]
