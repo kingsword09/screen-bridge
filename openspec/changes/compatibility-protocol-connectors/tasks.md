@@ -2,8 +2,10 @@
 
 ## 1. 协议、许可证与安全 PoC
 
-- [ ] 1.1 在受控 Windows Pro/Server endpoint 上以 IronRDP 0.17.0 PoC 完成 NLA/CredSSP + TLS、桌面图像输出和键鼠输入；覆盖错误凭据、证书未信任和断线，并记录 MSRV、feature/license 清单与构建依赖。
+- [ ] 1.1 在受控 Windows Pro/Server endpoint 上以 IronRDP 0.17.0 所配套的 low-level 0.12 connector/session PoC 完成 CredSSP/NLA、TLS 和证书验证 callback、桌面图像输出及键鼠输入；确认禁用 TLS-only/legacy 安全协商；覆盖错误凭据、未信任证书和断线，并记录 MSRV、feature/license 清单与构建依赖。
+  - 已加入 `crates/rdp-connector` 和 `rdp-poc`：low-level connector/session、rustls strict certificate callback、CredSSP-only 协商、Set-1 输入映射、首帧输出及按需 PPM frame 导出；5 个安全/input 集成测试与 1 个凭据移交单测通过。MSRV 1.94；Windows、macOS target 依赖图 license checker 均通过；macOS target check 通过。真实 Windows Pro/Server endpoint 尚未提供，因此首帧、真实输入、错误密码和断线仍未验收；Windows 本地交叉检查另受缺少 MinGW GCC 限制，任务不勾选。
 - [ ] 1.2 在受控 macOS Screen Sharing endpoint 上探测实际通告的 RFB/Apple 安全类型，分别验证 Apple ARD、Apple 原生 `vnc://` 客户端和 VNC compatibility-password 配置；抓包确认认证后 framebuffer/keyboard 是否加密，禁止记录真实凭据，产出安全类型/系统版本/客户端矩阵。
+  - 已确认本机 macOS 13.7.8 为 Intel，系统 `com.apple.ScreenSharing` 注册 `vnc://`；本机 TCP 5900 当前无 listener，未改变系统共享设置。Apple 官方文档说明非 Apple VNC 会话的控制数据可能未加密；`vnc-rs` 的 type 30 是加密凭据认证，但认证后 RFB 流未加密。真实安全类型/抓包/互通仍待受控 Mac endpoint，任务不勾选。
 - [ ] 1.3 依据两个 PoC 写出 connector 选择记录：RDP 内嵌方案、Apple 内嵌或系统 app 路径、每种模式允许的加密等级与网络可达要求；`cargo test -p screenbridge-core`、license 检查脚本和设计矩阵均通过后才继续实现。
 
 ## 2. 共享协议选择与连接状态
@@ -15,7 +17,7 @@
 ## 3. Windows RDP connector
 
 - [ ] 3.1 将经 1.1 验证的 IronRDP 客户端接入共享 connector adapter，映射图像更新和 Set-1/HID 输入到 Windows 与 macOS desktop viewer；用本机测试 endpoint 验证认证后收到首帧、输入生效、缩放/断线状态正确。
-- [ ] 3.2 仅启用经验证的 NLA/CredSSP 与 TLS 配置，实施服务器证书信任提示、用户名/密码隔离和脱敏日志；对不支持 NLA/安全 TLS 的服务端 fail closed，并测试该拒绝路径。
+- [ ] 3.2 仅启用经验证的 CredSSP/NLA 握手（禁用 RDP legacy TLS-only/Standard security negotiation），使用 rustls strict 校验与 endpoint-scoped 证书确认，实施凭据隔离和脱敏日志；对不支持该握手或不能验证证书的服务端 fail closed，并测试该拒绝路径。
 - [ ] 3.3 为 Windows Home、RDP 服务关闭/防火墙阻断、凭据错误和未信任证书添加中文说明与帮助文档；运行 Windows/macOS 单测和构建验证 UI 不声称 ScreenBridge 文件、剪贴板或隐私屏功能可用。
 
 ## 4. Apple Screen Sharing connector
