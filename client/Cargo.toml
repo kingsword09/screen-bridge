@@ -20,6 +20,7 @@ serde_json = "1"
 screenbridge-core = { path = "../crates/core" }
 screenbridge-internet-transport = { path = "../crates/internet-transport" }
 screenbridge-ui = { path = "../crates/ui" }
+tokio = { version = "1", features = ["rt-multi-thread"] }
 
 [build-dependencies]
 serde_json = "1"
