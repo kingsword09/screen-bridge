@@ -14,8 +14,8 @@
   - `MobileHostService` 只接受 Activity 返回的 MediaProjection 授权，使用 mediaProjection 前台服务和 VirtualDisplay；系统撤权会回报停止原因，显式停止会清理资源，并拒绝重复启动。真实设备的授权撤销、后台和旋转生命周期仍待验收。
 - [ ] 2.2 将 Android 实验采集帧/音频适配到现有 v3 host adapter 的最小接口，限制原型分辨率/帧率并记录 CPU、内存、电量和端到端延迟；运行真机或模拟器实验记录和协议回环测试。
   - 已实现独立 Android Agent flavor 的 MediaProjection→MediaCodec H.264 Annex-B→v3 host adapter。Rust loopback 覆盖 PAKE/HelloAck、分片视频、UDP ping/pong、view-only notice、错误密码拒绝，以及人为丢弃视频分片后的加密 NACK 修复。音频采集/转发仍未实现；真机采集/编码、CPU、内存、电量和端到端延迟尚未测量，因此任务仍未完成。
-- [ ] 2.3 将 Android `remote_touch` 与 `remote_keyboard` 分开探测；当前构建未集成 AccessibilityService 时触控保持 `unsupported`，普通非 root 通用硬件键盘保持 unsupported；覆盖无权限/用户撤销场景的 Android 单测和权限文档。
-  - Agent 探针把触控和键盘分别报告为 unsupported，并分别说明原因；现有及新增模型测试覆盖 Agent/controller 两种输入边界。`MobileHostLifecycle` 将拒绝授权、系统撤权和用户显式停止分别映射到停止状态，新增对应单测；[Android Agent 权限与生命周期说明](../../../mobile/android/AGENT-PERMISSIONS.md) 记录 flavor manifest、前台服务和平台限制。GitHub Actions 上的 Android unit test 与两个 flavor 构建待验证，验证完成前暂不勾选。
+- [x] 2.3 将 Android `remote_touch` 与 `remote_keyboard` 分开探测；当前构建未集成 AccessibilityService 时触控保持 `unsupported`，普通非 root 通用硬件键盘保持 unsupported；覆盖无权限/用户撤销场景的 Android 单测和权限文档。
+  - Agent 探针把触控和键盘分别报告为 unsupported，并分别说明原因；模型测试覆盖 Agent/controller 两种输入边界。`MobileHostLifecycle` 将拒绝授权、系统撤权和用户显式停止分别映射到停止状态，相关单测通过。权限说明见 [Android Agent 权限与生命周期](../../../mobile/android/AGENT-PERMISSIONS.md)。GitHub Actions run [48813831337](https://github.com/kingsword09/screen-bridge/actions/runs/48813831337) 通过 controller/agent 单测、两个 flavor APK 构建和合并 manifest 权限检查。
 
 ## 3. iOS/iPadOS 广播可行性原型
 
