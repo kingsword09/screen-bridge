@@ -418,7 +418,7 @@ final class Session {
             return
         }
 
-        let hevc = codec == 1
+        let requestedHevc = codec == 1
         let negotiatedFps = max(10, min(opts.maxFps, Int(reqFps)))
         let negotiatedKbps = max(2_000, min(opts.maxBitrateKbps, Int(reqKbps)))
         var granted = flags & (P.flagCursorInVideo | P.flagAudio | P.flagClipboard | P.flagTelemetry)
@@ -470,12 +470,12 @@ final class Session {
         }
 
         let want444 = (flags & P.flagChroma444) != 0
-        let result: (width: Int, height: Int, activeFps: Int, activeKbps: Int, chroma444: Bool, revision: UInt32, cursorScale: Double)
+        let result: (width: Int, height: Int, activeFps: Int, activeKbps: Int, hevc: Bool, codecFallback: Bool, chroma444: Bool, revision: UInt32, cursorScale: Double)
         do {
             result = try startPipeline(
                 display: chosen, reqW: Int(reqW), reqH: Int(reqH),
                 reqFps: Int(reqFps), negotiatedFps: negotiatedFps, negotiatedKbps: negotiatedKbps,
-                hevc: hevc, chroma444: want444, flags: granted, telemetryEnabled: telemEnabled
+                hevc: requestedHevc, chroma444: want444, flags: granted, telemetryEnabled: telemEnabled
             )
         } catch {
             log("failed to start: \(error)")
@@ -483,6 +483,7 @@ final class Session {
             return
         }
         if result.chroma444 { granted |= P.flagChroma444 }
+        let hevc = result.hevc
 
         var w = Writer()
         w.u8(0); w.u32(token); w.u16(udp.port)
@@ -494,6 +495,9 @@ final class Session {
         w.str8(computerName())
         w.u8(P.osMac)   // trailer: host OS (older clients stop reading before it)
         send(P.helloAck, w.bytes)
+        if result.codecFallback {
+            send(P.hostNotice, Array("HEVC 编码器未输出视频帧，已自动回退到 H.264。".utf8))
+        }
         if telemEnabled {
             send(P.streamTargets, StreamTargetsPacket.encode(
                 reason: P.reasonInit, fps: UInt16(result.activeFps),
@@ -548,8 +552,9 @@ final class Session {
     private func startPipeline(
         display info: DisplayInfo, reqW: Int, reqH: Int,
         reqFps: Int, negotiatedFps: Int, negotiatedKbps: Int,
-        hevc: Bool, chroma444: Bool, flags: UInt8, telemetryEnabled: Bool
-    ) throws -> (width: Int, height: Int, activeFps: Int, activeKbps: Int, chroma444: Bool, revision: UInt32, cursorScale: Double) {
+        hevc: Bool, chroma444: Bool, flags: UInt8, telemetryEnabled: Bool,
+        codecFallback: Bool = false
+    ) throws -> (width: Int, height: Int, activeFps: Int, activeKbps: Int, hevc: Bool, codecFallback: Bool, chroma444: Bool, revision: UInt32, cursorScale: Double) {
         // Right after a wake ScreenCaptureKit can take a moment to list the display again.
         var displays = try ScreenCapture.shareableDisplays()
         for _ in 0..<15 where !displays.contains(where: { $0.displayID == info.id }) {
@@ -600,10 +605,26 @@ final class Session {
             udp.sendFrame(data, key: key, captureUs: cap, encodeDoneUs: encDone, frameId: fid, token: sessionToken)
         }
         self.encoderOutput = output
-        let enc = try VideoEncoder(
-            width: w, height: h, fps: activeFps, bitrateKbps: activeKbps,
-            hevc: hevc, chroma444: hevc && chroma444, output: output
-        )
+        let enc: VideoEncoder
+        do {
+            enc = try VideoEncoder(
+                width: w, height: h, fps: activeFps, bitrateKbps: activeKbps,
+                hevc: hevc, chroma444: hevc && chroma444, output: output
+            )
+        } catch {
+            guard hevc else {
+                udp.endSession(token: sessionToken)
+                throw error
+            }
+            log("HEVC encoder creation failed; retrying the initial session with H.264: \(error)")
+            udp.endSession(token: sessionToken)
+            return try startPipeline(
+                display: info, reqW: reqW, reqH: reqH,
+                reqFps: reqFps, negotiatedFps: negotiatedFps, negotiatedKbps: negotiatedKbps,
+                hevc: false, chroma444: false, flags: flags, telemetryEnabled: telemetryEnabled,
+                codecFallback: true
+            )
+        }
         let actual444 = enc.chroma444
         self.sessionChroma444 = actual444
         enc.sendBacklogUs = { [udp] in udp.videoBacklogUs() }
@@ -648,6 +669,20 @@ final class Session {
             throw error
         }
 
+        if hevc && !enc.waitForFirstOutput(timeout: 5) {
+            log("HEVC encoder produced no access unit within 5 s; retrying the initial session with H.264")
+            cap.stop()
+            encoderSink.set(nil)
+            enc.invalidate()
+            udp.endSession(token: sessionToken)
+            return try startPipeline(
+                display: info, reqW: reqW, reqH: reqH,
+                reqFps: reqFps, negotiatedFps: negotiatedFps, negotiatedKbps: negotiatedKbps,
+                hevc: false, chroma444: false, flags: flags, telemetryEnabled: telemetryEnabled,
+                codecFallback: true
+            )
+        }
+
         stateLock.lock()
         let alreadyStopped = stopped
         if !alreadyStopped {
@@ -664,7 +699,7 @@ final class Session {
         }
 
         let cursorScale = Double(w) / Double(display.width)
-        return (w, h, activeFps, activeKbps, actual444, ctrl.revision, cursorScale)
+        return (w, h, activeFps, activeKbps, hevc, codecFallback, actual444, ctrl.revision, cursorScale)
     }
 
     private func startSessionServices(cursorScale: Double, flags: UInt8) {

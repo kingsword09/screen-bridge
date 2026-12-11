@@ -19,6 +19,8 @@ final class VideoEncoder {
     private let output: Output
 
     private let lock = NSLock()
+    private let firstOutputSemaphore = DispatchSemaphore(value: 0)
+    private var firstOutputSignaled = false
     private var inFlight = 0
     private var forceKeyGen: UInt64 = 1
     private var inFlightKeyGen: UInt64 = 0
@@ -77,6 +79,17 @@ final class VideoEncoder {
     var nextId: UInt32 {
         lock.lock(); defer { lock.unlock() }
         return nextFrameId
+    }
+
+    /// Confirms the encoder emitted a compressed access unit instead of only creating a session.
+    func waitForFirstOutput(timeout: TimeInterval) -> Bool {
+        lock.lock()
+        if statEncoded > 0 {
+            lock.unlock()
+            return true
+        }
+        lock.unlock()
+        return firstOutputSemaphore.wait(timeout: .now() + timeout) == .success
     }
 
     init(width: Int, height: Int, fps: Int, bitrateKbps: Int, hevc: Bool, chroma444: Bool = false, firstFrameId: UInt32 = 1,
@@ -411,6 +424,14 @@ final class VideoEncoder {
             nalLenSize = appendParameterSets(fmt, into: &out, includeSets: isKey)
         }
         appendAnnexB(from: block, length: length, nalLenSize: nalLenSize, into: &out)
+        guard !out.isEmpty else {
+            lock.lock()
+            statDropped += 1
+            if requestedKey && inFlightKeyGen == reqKeyGen { inFlightKeyGen = 0 }
+            lock.unlock()
+            log("VideoToolbox returned an empty \(hevc ? "HEVC" : "H.264") access unit")
+            return
+        }
 
         let handoffUs = Clock.nowUs()
         let encUs = vtDoneUs > submitUs ? vtDoneUs - submitUs : 0
@@ -427,11 +448,14 @@ final class VideoEncoder {
         let fid = nextFrameId
         nextFrameId &+= 1
         statEncoded += 1
+        let signalFirstOutput = !firstOutputSignaled
+        firstOutputSignaled = true
         if isKey { statKeyframes += 1 }
         encodeSampler.record(encUs)
         pipelineSampler.record(pipeUs)
         lock.unlock()
 
+        if signalFirstOutput { firstOutputSemaphore.signal() }
         output(out, isKey, captureUs, handoffUs, fid)
     }
 

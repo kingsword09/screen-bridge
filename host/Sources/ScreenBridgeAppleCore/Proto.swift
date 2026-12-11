@@ -57,6 +57,8 @@ public enum P {
     public static let privacyImage: UInt8 = 0x25
     /// Host -> client: chroma subsampling changed mid-session (u8 0 = 4:2:0, 1 = 4:4:4).
     public static let chroma: UInt8 = 0x26
+    /// Host -> viewer: a non-fatal capability/session note.
+    public static let hostNotice: UInt8 = 0x27
     /// First message of a file connection (u32 session token) instead of `hello`. The rest of
     /// that connection is handled in Rust (crates/core/src/files.rs). Reply: u8 0 ok,
     /// 1 no such session, 2 file transfer not available in this host.
