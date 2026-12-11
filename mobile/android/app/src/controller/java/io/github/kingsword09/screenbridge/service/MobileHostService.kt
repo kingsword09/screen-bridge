@@ -11,8 +11,14 @@ import kotlinx.coroutines.flow.asStateFlow
 object MobileHostService {
     private val _state = MutableStateFlow(MobileHostState.Stopped)
     val state: StateFlow<MobileHostState> = _state.asStateFlow()
+    private val _error = MutableStateFlow<String?>(null)
+    val error: StateFlow<String?> = _error.asStateFlow()
 
     fun start(context: Context, resultCode: Int, data: Intent, password: String, port: Int = 47800) = Unit
+    fun reportPermissionDenied() {
+        _error.value = "当前 Android controller 安装包不包含被控端能力。"
+        _state.value = MobileHostState.Stopped
+    }
     fun stop(context: Context) = Unit
     fun hasViewer(): Boolean = false
     fun localIpv4Addresses(): List<String> = emptyList()
