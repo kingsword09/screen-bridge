@@ -163,6 +163,7 @@ final class AppState: ObservableObject {
     @Published var internetSignalURL = ""
     @Published var internetInviteCode = ""
     @Published var internetPassword = ""
+    @Published var mobileHostCapabilities = MobileHostCapabilities.probe()
     /// 检查更新（自己是 ObservableObject：看它的界面直接观察它）。
     let updates = UpdateChecker()
 

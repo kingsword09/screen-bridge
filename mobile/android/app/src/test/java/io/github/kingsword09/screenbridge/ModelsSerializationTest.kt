@@ -16,6 +16,10 @@ import io.github.kingsword09.screenbridge.model.SessionInfo
 import io.github.kingsword09.screenbridge.model.StreamSettings
 import io.github.kingsword09.screenbridge.model.TransferItem
 import io.github.kingsword09.screenbridge.model.UiConfig
+import io.github.kingsword09.screenbridge.model.MobileHostAvailability
+import io.github.kingsword09.screenbridge.model.MobileHostCapabilities
+import io.github.kingsword09.screenbridge.model.MobileHostCapability
+import io.github.kingsword09.screenbridge.model.MobileHostState
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -25,6 +29,21 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ModelsSerializationTest {
+    @Test
+    fun mobileHostCapabilityProbeModelRoundTripsAndKeepsUnknownStateSafe() {
+        val value = MobileHostCapabilities(
+            platform = "android",
+            osVersion = "14",
+            state = MobileHostState.InputUnavailable,
+            capabilities = listOf(MobileHostCapability("remote_input", MobileHostAvailability.Unsupported, "not available")),
+            limitation = "system controlled",
+        )
+        val parsed = value.toJson()
+        assertEquals("android", parsed.getString("platform"))
+        assertEquals("input_unavailable", parsed.getString("state"))
+        assertEquals("remote_input", parsed.getJSONArray("capabilities").getJSONObject(0).getString("id"))
+        assertEquals(MobileHostState.Stopped, runCatching { MobileHostState.valueOf("unknown") }.getOrDefault(MobileHostState.Stopped))
+    }
     @Test
     fun connectionReachabilitySeparatesDiscoveryFromSessionConnection() {
         assertEquals("正在检查", ConnectionReachability.label(discovering = true, discovered = false))

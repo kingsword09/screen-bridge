@@ -2,6 +2,8 @@ package io.github.kingsword09.screenbridge.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import android.media.projection.MediaProjectionManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +34,8 @@ import io.github.kingsword09.screenbridge.model.FPS_CHOICES
 import io.github.kingsword09.screenbridge.model.Quality
 import io.github.kingsword09.screenbridge.model.Resolution
 import io.github.kingsword09.screenbridge.model.NetworkPath
+import io.github.kingsword09.screenbridge.model.MobileHostAvailability
+import io.github.kingsword09.screenbridge.service.MobileHostService
 import io.github.kingsword09.screenbridge.model.TouchMode
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
@@ -56,6 +60,14 @@ fun SettingsTab(
     val settings = uiState.config.settings
     val mobile = uiState.mobilePrefs
     val appearance = uiState.config.ui.appearance
+    val context = LocalContext.current
+    val projectionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK && result.data != null) {
+            MobileHostService.start(context, result.resultCode, result.data!!)
+        }
+    }
     val privacyImagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent(),
     ) { uri ->
@@ -81,6 +93,44 @@ fun SettingsTab(
         ),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        item(key = "mobile_host") {
+            SettingsCenteredGroup {
+                SmallTitle(text = "允许被控（实验）")
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    val host = uiState.mobileHostCapabilities
+                    if (host == null) {
+                        Text("正在检查系统能力…", modifier = Modifier.padding(16.dp))
+                    } else {
+                        Text(
+                            text = host.limitation,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                            fontSize = 12.sp,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                        host.capabilities.forEach { capability ->
+                            val available = capability.availability == MobileHostAvailability.Available
+                            val needsPermission = capability.availability == MobileHostAvailability.RequiresPermission
+                            Text(
+                                text = "${capability.id}: ${capability.reason}",
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp),
+                                fontSize = 13.sp,
+                                color = if (available) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                            if (capability.id == "screen_capture" && needsPermission) {
+                                top.yukonga.miuix.kmp.basic.TextButton(
+                                    text = "授权屏幕录制",
+                                    onClick = {
+                                        val manager = context.getSystemService(MediaProjectionManager::class.java)
+                                        projectionLauncher.launch(manager.createScreenCaptureIntent())
+                                    },
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
         item(key = "video_quality") {
             SettingsCenteredGroup {
                 SmallTitle(text = "画质与编码")

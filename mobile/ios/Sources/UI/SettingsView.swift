@@ -17,6 +17,36 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            Section("允许被控（实验）") {
+                Text(appState.mobileHostCapabilities.limitation)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                ForEach(appState.mobileHostCapabilities.capabilities) { capability in
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack {
+                            Text(capability.id)
+                                .font(.subheadline.weight(.medium))
+                            Spacer()
+                            Text(capability.availability == .unsupported ? "不支持" : capability.availability == .requiresPermission ? "需授权" : "可用")
+                                .font(.caption)
+                                .foregroundStyle(capability.availability == .available ? .green : .secondary)
+                        }
+                        Text(capability.reason)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Text("iOS 需要 ReplayKit Broadcast Extension 和系统录屏确认；系统不允许对任意 App 注入远程键盘鼠标。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                HStack {
+                    Text("广播状态")
+                    Spacer()
+                    Text(MobileHostCapabilities.currentState().rawValue)
+                        .font(.caption.monospaced())
+                        .foregroundStyle(.secondary)
+                }
+            }
             Section {
                 Picker("默认分辨率", selection: settingsBinding.resolution) {
                     ForEach(ScreenBridgeResolution.allCases) { r in

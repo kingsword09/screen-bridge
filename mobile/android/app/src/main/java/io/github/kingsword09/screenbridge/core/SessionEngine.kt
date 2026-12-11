@@ -23,6 +23,7 @@ import io.github.kingsword09.screenbridge.model.AddressParser
 import io.github.kingsword09.screenbridge.model.AppConfig
 import io.github.kingsword09.screenbridge.model.DiscoveredHost
 import io.github.kingsword09.screenbridge.model.MobileControlPrefs
+import io.github.kingsword09.screenbridge.model.MobileHostCapabilities
 import io.github.kingsword09.screenbridge.model.MobilePrefsStore
 import io.github.kingsword09.screenbridge.model.RemoteCombo
 import io.github.kingsword09.screenbridge.model.RemoteDirListing
@@ -93,6 +94,7 @@ data class MainUiState(
     val hasPrivacyImage: Boolean = false,
     val privacyImageMessage: String? = null,
     val update: UpdateUiState = UpdateUiState(),
+    val mobileHostCapabilities: MobileHostCapabilities? = null,
 )
 
 class SessionEngine private constructor(context: Context) {
@@ -121,6 +123,7 @@ class SessionEngine private constructor(context: Context) {
     private val _state = MutableStateFlow(
         MainUiState(
             mobilePrefs = mobileStore.load(),
+            mobileHostCapabilities = MobileHostCapabilities.probe(appContext),
             update = updateStore.load(),
         ),
     )

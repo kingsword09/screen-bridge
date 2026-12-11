@@ -22,6 +22,7 @@ targets:
         product: ScreenBridgeAppleCore
       - framework: Frameworks/ScreenBridgeMobileFFI.xcframework
         embed: false
+      - target: ScreenBridgeBroadcast
       - sdk: AVFoundation.framework
       - sdk: CoreMedia.framework
       - sdk: CoreVideo.framework
@@ -42,6 +43,7 @@ targets:
         SWIFT_VERSION: "5.9"
         INFOPLIST_FILE: Info.plist
         GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: ScreenBridgeIOS.entitlements
         SUPPORTS_MACCATALYST: NO
         ENABLE_BITCODE: NO
         CODE_SIGN_IDENTITY: ""
@@ -54,6 +56,28 @@ targets:
         OTHER_LDFLAGS:
           - "$(inherited)"
           - "-lresolv"
+
+  ScreenBridgeBroadcast:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: Broadcast
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.kingsword09.screenbridge.broadcast
+        PRODUCT_NAME: ScreenBridgeBroadcast
+        INFOPLIST_FILE: Broadcast/Info.plist
+        SWIFT_VERSION: "5.9"
+        CODE_SIGN_IDENTITY: ""
+        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGNING_ALLOWED: NO
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: Broadcast/ScreenBridgeBroadcast.entitlements
+        TARGETED_DEVICE_FAMILY: "1,2"
+      configs:
+        Release:
+          SWIFT_OPTIMIZATION_LEVEL: "-O"
 schemes:
   ScreenBridgeIOS:
     build:
