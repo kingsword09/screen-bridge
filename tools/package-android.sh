@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
-# Builds the signed release APK: dist/screenbridge-android-<version>.apk (version from
-# mobile/android/version.properties).
-#   tools/package-android.sh             Rust library, then the APK
-#   tools/package-android.sh --skip-ffi  the APK only (tools/build-android-ffi.sh already ran)
+# Builds signed controller and agent APKs from isolated Android flavors.
+#   tools/package-android.sh             Rust library, then both APKs
+#   tools/package-android.sh --skip-ffi  APKs only (tools/build-android-ffi.sh already ran)
 #
 # Every Android release must be signed with the same key, or installed copies can't update.
 # The key comes from SCREENBRIDGE_ANDROID_KEYSTORE* (legacy UULAN_ANDROID_KEYSTORE* is still
 # accepted; CI maps the ANDROID_KEYSTORE* secrets), else
 # mobile/android/keystore.properties, else ~/screenbridge-android-release.properties (see
-# mobile/android/app/build.gradle.kts). Fails without one, and when the APK's certificate isn't
+# mobile/android/app/build.gradle.kts). Fails without one, and when either APK's certificate isn't
 # the established ScreenBridge release certificate (RELEASE_CERT_SHA256 below).
 set -euo pipefail
 
@@ -26,23 +25,30 @@ if [[ ${1:-} != --skip-ffi ]]; then
 fi
 
 printf 'sdk.dir=%s\n' "$ANDROID_HOME" > "$ANDROID_DIR/local.properties"
-out="$ANDROID_DIR/app/build/outputs/apk/release"
-rm -rf "$out"
-(cd "$ANDROID_DIR" && ./gradlew -q :app:assembleRelease)
-apk="$out/app-release.apk"
-if [[ ! -f $apk ]]; then
-  echo "no signed APK in $out: no release key (see the top of this script)" >&2
-  exit 1
-fi
+controller_apk="$ANDROID_DIR/app/build/outputs/apk/controller/release/app-controller-release.apk"
+agent_apk="$ANDROID_DIR/app/build/outputs/apk/agent/release/app-agent-release.apk"
+rm -rf "$ANDROID_DIR/app/build/outputs/apk/controller/release" "$ANDROID_DIR/app/build/outputs/apk/agent/release"
+(cd "$ANDROID_DIR" && ./gradlew -q :app:assembleControllerRelease :app:assembleAgentRelease)
+for apk in "$controller_apk" "$agent_apk"; do
+  if [[ ! -f $apk ]]; then
+    echo "no signed flavor APK at $apk: no release key (see the top of this script)" >&2
+    exit 1
+  fi
+done
 
 apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
-cert=$("$apksigner" verify --print-certs "$apk" | sed -n 's/^.*Signer.* certificate SHA-256 digest: //p' | head -1)
-if [[ $cert != "$RELEASE_CERT_SHA256" ]]; then
-  echo "$apk is signed with certificate $cert, not the configured release certificate" >&2
-  exit 1
-fi
+for apk in "$controller_apk" "$agent_apk"; do
+  cert=$("$apksigner" verify --print-certs "$apk" | sed -n 's/^.*Signer.* certificate SHA-256 digest: //p' | head -1)
+  if [[ $cert != "$RELEASE_CERT_SHA256" ]]; then
+    echo "$apk is signed with certificate $cert, not the configured release certificate" >&2
+    exit 1
+  fi
+done
 
 mkdir -p "$ROOT/dist"
-cp "$apk" "$ROOT/dist/.screenbridge-android.apk.tmp"
+cp "$controller_apk" "$ROOT/dist/.screenbridge-android.apk.tmp"
 mv -f "$ROOT/dist/.screenbridge-android.apk.tmp" "$ROOT/dist/screenbridge-android-$version.apk"
-echo "dist/screenbridge-android-$version.apk (versionName $version, signed with the release key)"
+cp "$agent_apk" "$ROOT/dist/.screenbridge-android-agent.apk.tmp"
+mv -f "$ROOT/dist/.screenbridge-android-agent.apk.tmp" "$ROOT/dist/screenbridge-android-agent-$version.apk"
+echo "dist/screenbridge-android-$version.apk (controller, signed with the established release key)"
+echo "dist/screenbridge-android-agent-$version.apk (agent, signed with the established release key)"

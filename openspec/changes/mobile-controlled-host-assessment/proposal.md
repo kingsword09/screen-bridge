@@ -10,6 +10,7 @@ ScreenBridge 当前把 Android/iOS 作为控制端，尚未定义手机或平板
 - 记录 iOS/iPadOS 作为被控端的 ReplayKit Broadcast Extension、屏幕录制提示、输入注入限制、后台和 App Store 约束。
 - 定义“可实现的移动被控能力”与“平台明确不支持的能力”，在 UI 和产品文档中避免展示不可用的双向控制选项。
 - 为后续可行的 Android 被控原型和 iOS 屏幕广播原型提供权限、生命周期、协议适配和验收边界；本 change 不把评估结果伪装成已完成的移动被控实现。
+- 将 `KUkuvm/kuku-remote` 的公开实现纳入只读技术参考，比较 Android MediaProjection/Accessibility 与 iOS ReplayKit 的边界；不复制其 AGPL-3.0-only 代码。
 
 ## Capabilities
 

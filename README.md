@@ -1,11 +1,11 @@
 # ScreenBridge
 
-ScreenBridge 的目标是让 Windows、macOS、手机和平板互相连接控制。当前仓库以 MIT 许可的 uulan 为功能起点，已经包含 Windows/macOS 桌面端和 iOS/Android 控制端代码。上游来源与当前限制见 [UPSTREAM.md](UPSTREAM.md)。
+ScreenBridge 的目标是让 Windows、macOS、手机和平板互相连接控制。当前仓库以 MIT 许可的 uulan 为功能起点，已经包含 Windows/macOS 桌面端和 iOS/Android 控制端；Android 被控能力在独立 Agent flavor 中评估，不进入原有 controller 包。上游来源与当前限制见 [UPSTREAM.md](UPSTREAM.md)。
 
 ## 当前能力
 
 - Windows 和 macOS 桌面程序都可以作为控制端或被控端，代码覆盖 Windows↔Windows、Windows↔macOS、macOS↔Windows、macOS↔macOS 四种组合。上游项目主要验证了跨系统组合，同系统组合的实机验证较少。
-- iOS/iPadOS 和 Android 目前是控制端，可连接桌面主机；手机作为被控端还没有实现。
+- iOS/iPadOS 和 Android controller 可连接桌面主机。Android Agent flavor 是 MediaProjection 屏幕共享实验，尚未接入 v3 host 会话或远程输入；iOS ReplayKit 扩展也只是样本采集原型。
 - 桌面会话包括实时屏幕、键鼠输入、音频、剪贴板、多显示器和文件传输。
 - 视频支持 H.264 和硬件兼容时的 HEVC（H.265）；AV1 和 ProRes 尚未接入实时远控。
 - 当前连接方式是局域网设备发现与直接连接。没有账号服务、互联网打洞、公网信令或中继。

@@ -1,5 +1,5 @@
 import Foundation
-import ReplayKit
+import UIKit
 
 public enum MobileHostAvailability: String, Codable, CaseIterable, Sendable {
     case available
@@ -36,6 +36,12 @@ public struct MobileHostCapabilities: Codable, Equatable, Sendable {
     public let capabilities: [MobileHostCapability]
     public let limitation: String
 
+    private enum CodingKeys: String, CodingKey {
+        case platform
+        case osVersion = "os_version"
+        case state, capabilities, limitation
+    }
+
     public static func probe() -> MobileHostCapabilities {
         let capture = MobileHostCapability(
             id: "screen_capture",
@@ -50,8 +56,8 @@ public struct MobileHostCapabilities: Codable, Equatable, Sendable {
         )
         let audio = MobileHostCapability(
             id: "audio_capture",
-            availability: .requiresPermission,
-            reason: "音频是否可用取决于 ReplayKit 广播设置和用户选择"
+            availability: .unsupported,
+            reason: "当前 Broadcast Extension 原型只处理视频样本，尚未捕获或传输系统音频"
         )
         let background = MobileHostCapability(
             id: "background_session",
@@ -68,7 +74,6 @@ public struct MobileHostCapabilities: Codable, Equatable, Sendable {
     }
 
     public static func currentState() -> MobileHostState {
-        let raw = UserDefaults(suiteName: "group.io.github.kingsword09.screenbridge")?.string(forKey: "mobileHostState")
-        return MobileHostState(rawValue: raw ?? "stopped") ?? .stopped
+        UIScreen.screens.contains(where: \.isCaptured) ? .streaming : .stopped
     }
 }

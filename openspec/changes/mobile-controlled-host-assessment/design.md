@@ -22,13 +22,19 @@ See proposal.md - Why. 当前 Android App 已有控制端会话、文件传输�
 
 ## Decisions
 
+### 参考外部实现，但不复制其代码
+
+已只读审阅 [`KUkuvm/kuku-remote`](https://github.com/KUkuvm/kuku-remote) 默认分支提交 `261b42e`（README 标记 Android 10+；仓库根许可证为 AGPL-3.0-only）。该项目把 Android controller 与 agent/full 拆成 flavor，agent/full 的 manifest 才包含 MediaProjection 前台服务和 AccessibilityService；capture 使用专用 HandlerThread、MediaCodec surface 编码，并在旋转时重配已有 projection。`AccessibilitySlotSynthesizer` 通过系统 Accessibility gesture API 合成多点触控，但其 agent host 对普通非 root 设备的通用硬件键盘注入明确返回 unsupported。这个区分应体现在 ScreenBridge 能力模型中：Android 触控与硬件键盘是不同能力，完整远控不能由“录屏成功”推出。ScreenBridge 当前能力探针因此把触控标为本版本未实现，把通用键盘注入标为 unsupported；未来要实现触控需显式申请 Accessibility 权限并单独审查 Play 分发政策。
+
+该项目的 iOS Broadcast Upload Extension 将 ReplayKit 视频样本交给独立的 VideoToolbox 编码与共享内存环形缓冲；其发布能力矩阵未列 iOS agent flavor，且本次检查的 iOS `dispatch_input` 路径没有实际事件注入实现，虽然其权限状态方法返回了 input 可用。此处源码证据有矛盾，因此本 change 不依赖其 iOS 输入能力声明；ScreenBridge 把 iOS 远程输入标为 unsupported，只把 ReplayKit 作为屏幕广播通路参考。其 AGPL-3.0-only 代码不复制或链接；ScreenBridge 仅采用公开平台 API 的独立实现并保留 MIT 代码边界。
+
 ### 先做能力声明和平台探针，再实现媒体 host
 
 能力状态由平台探针生成：`screen_capture`、`remote_input`、`audio_capture`、`background_session` 和 `distribution_constraints` 分开报告。选择这一模型，是因为 iOS 能够通过 ReplayKit 共享屏幕但不能提供通用远程输入；把它们合并成一个布尔值会导致 UI 和产品文档错误。
 
 ### Android 使用 MediaProjection + 前台服务作为可行路径
 
-Android 原型只验证用户明确同意的 MediaProjection、前台服务生命周期和受支持的输入注入边界。采集由独立 host adapter 转换为现有视频/音频帧接口；当系统撤销授权或服务停止时，adapter 发出 host error 并关闭会话。输入能力先标记为待探测，不把 AccessibilityService 自动启用或 root 作为默认依赖。
+Android 原型只验证用户明确同意的 MediaProjection、前台服务生命周期和受支持的输入注入边界。触控能力只在显式启用并连接 AccessibilityService 后才可声明；通用非 root 硬件键盘注入默认保持 unsupported。采集由独立 host adapter 转换为现有视频/音频帧接口；当系统撤销授权或服务停止时，adapter 发出 host error 并关闭会话。Accessibility 只作为用户可选择的系统权限，不自动启用，也不将其扩大为任意设备上的键盘注入。
 
 ### iOS 使用 ReplayKit Broadcast Extension 作为屏幕共享边界
 

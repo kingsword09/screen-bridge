@@ -17,12 +17,31 @@ if [[ -x "$ROOT_DIR/tools/build-android-ffi.sh" ]]; then
     "$ROOT_DIR/tools/build-android-ffi.sh"
 fi
 
-echo "==> 执行 Android 单元测试与 Debug APK 构建..."
+echo "==> 执行 Android 单元测试并构建 controller / agent Debug APK..."
 cd "$ANDROID_DIR"
-./gradlew :app:testDebugUnitTest :app:assembleDebug
+./gradlew \
+    :app:testControllerDebugUnitTest \
+    :app:testAgentDebugUnitTest \
+    :app:assembleControllerDebug \
+    :app:assembleAgentDebug
 
-APK_PATH="$ANDROID_DIR/app/build/outputs/apk/debug/app-debug.apk"
-if [[ -f "$APK_PATH" ]]; then
-    echo "==> APK 构建完成: $APK_PATH"
-    unzip -l "$APK_PATH" | grep -E "lib/.*/libscreenbridge_mobile\.so" || true
+CONTROLLER_APK="$ANDROID_DIR/app/build/outputs/apk/controller/debug/app-controller-debug.apk"
+AGENT_APK="$ANDROID_DIR/app/build/outputs/apk/agent/debug/app-agent-debug.apk"
+[[ -f "$CONTROLLER_APK" && -f "$AGENT_APK" ]] || { echo "controller/agent Debug APK 缺失" >&2; exit 1; }
+
+BUILD_TOOLS="$ANDROID_HOME/build-tools"
+AAPT2="$(find "$BUILD_TOOLS" -type f -name aapt2 | sort -V | tail -1)"
+[[ -x "$AAPT2" ]] || { echo "Android build-tools aapt2 not found" >&2; exit 1; }
+if "$AAPT2" dump permissions "$CONTROLLER_APK" | rg -q 'FOREGROUND_SERVICE_MEDIA_PROJECTION'; then
+    echo "error: controller APK unexpectedly declares MediaProjection foreground-service permission" >&2
+    exit 1
 fi
+"$AAPT2" dump permissions "$AGENT_APK" | rg -q 'FOREGROUND_SERVICE_MEDIA_PROJECTION' || {
+    echo "error: agent APK is missing MediaProjection foreground-service permission" >&2
+    exit 1
+}
+
+for apk in "$CONTROLLER_APK" "$AGENT_APK"; do
+    echo "==> APK 构建完成: $apk"
+    unzip -l "$apk" | grep -E "lib/.*/libscreenbridge_mobile\.so" || true
+done

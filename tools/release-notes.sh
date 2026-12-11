@@ -115,6 +115,7 @@ android)
 
 - \`screenbridge-android-$version.apk\`：Android 8.0 及以上的手机和平板。下载后打开安装，第一次要允许浏览器或文件管理器「安装未知应用」。
   以后的版本直接安装新的 APK 覆盖更新，设置和连接过的电脑都保留（每个版本都用同一个签名，所以能覆盖安装）。
+- \`screenbridge-android-agent-$version.apk\`：独立安装的 Android 被控端实验版；通过系统 MediaProjection 授权共享屏幕，当前不支持通用远程键盘/触控输入。
 EOF
   ;;
 ios)

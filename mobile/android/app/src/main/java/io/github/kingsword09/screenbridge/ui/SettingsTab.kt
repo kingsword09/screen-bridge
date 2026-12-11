@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -97,6 +99,7 @@ fun SettingsTab(
             SettingsCenteredGroup {
                 SmallTitle(text = "允许被控（实验）")
                 Card(modifier = Modifier.fillMaxWidth()) {
+                    val captureState by MobileHostService.state.collectAsState()
                     val host = uiState.mobileHostCapabilities
                     if (host == null) {
                         Text("正在检查系统能力…", modifier = Modifier.padding(16.dp))
@@ -126,6 +129,21 @@ fun SettingsTab(
                                     modifier = Modifier.padding(horizontal = 16.dp),
                                 )
                             }
+                        }
+                        Text(
+                            text = "会话状态：${captureState.id}",
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                            fontSize = 13.sp,
+                            color = MiuixTheme.colorScheme.primary,
+                        )
+                        if (captureState == io.github.kingsword09.screenbridge.model.MobileHostState.Streaming ||
+                            captureState == io.github.kingsword09.screenbridge.model.MobileHostState.Starting
+                        ) {
+                            top.yukonga.miuix.kmp.basic.TextButton(
+                                text = "停止屏幕共享",
+                                onClick = { MobileHostService.stop(context) },
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                            )
                         }
                     }
                 }

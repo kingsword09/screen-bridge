@@ -42,7 +42,14 @@ class ModelsSerializationTest {
         assertEquals("android", parsed.getString("platform"))
         assertEquals("input_unavailable", parsed.getString("state"))
         assertEquals("remote_input", parsed.getJSONArray("capabilities").getJSONObject(0).getString("id"))
-        assertEquals(MobileHostState.Stopped, runCatching { MobileHostState.valueOf("unknown") }.getOrDefault(MobileHostState.Stopped))
+        assertEquals(MobileHostState.Stopped, MobileHostState.fromId("unknown"))
+    }
+
+    @Test
+    fun mobileHostTouchAndKeyboardAreIndependentCapabilities() {
+        val ids = MobileHostCapabilities.inputCapabilities(isAgent = true).associateBy { it.id }
+        assertEquals(MobileHostAvailability.Unsupported, ids["remote_touch"]?.availability)
+        assertEquals(MobileHostAvailability.Unsupported, ids["remote_keyboard"]?.availability)
     }
     @Test
     fun connectionReachabilitySeparatesDiscoveryFromSessionConnection() {

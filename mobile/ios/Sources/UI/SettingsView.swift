@@ -1,5 +1,7 @@
 import PhotosUI
+import ReplayKit
 import SwiftUI
+import UIKit
 import ScreenBridgeAppleCore
 
 struct SettingsView: View {
@@ -7,6 +9,7 @@ struct SettingsView: View {
     @State private var pickedPrivacyPhoto: PhotosPickerItem?
     @State private var hasPrivacyImage = MobileBridge.hasPrivacyImage()
     @State private var privacyImageMessage: String?
+    @State private var mobileHostState = MobileHostCapabilities.currentState()
 
     private var settingsBinding: Binding<ScreenBridgeConnectionSettings> {
         Binding(
@@ -40,12 +43,17 @@ struct SettingsView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 HStack {
-                    Text("广播状态")
+                    Text("系统屏幕捕获")
                     Spacer()
-                    Text(MobileHostCapabilities.currentState().rawValue)
+                    Text(mobileHostState.rawValue)
                         .font(.caption.monospaced())
                         .foregroundStyle(.secondary)
                 }
+                ReplayKitBroadcastPicker(extensionBundleIdentifier: "io.github.kingsword09.screenbridge.broadcast")
+                    .frame(height: 48)
+                Text("使用系统广播按钮开始或停止。状态通过系统捕获指示探测；扩展当前只验证视频样本与生命周期，不执行远程输入或网络传输。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
             Section {
                 Picker("默认分辨率", selection: settingsBinding.resolution) {
@@ -194,6 +202,12 @@ struct SettingsView: View {
             .onAppear {
                 hasPrivacyImage = MobileBridge.hasPrivacyImage()
             }
+            .task {
+                while !Task.isCancelled {
+                    mobileHostState = MobileHostCapabilities.currentState()
+                    try? await Task.sleep(nanoseconds: 750_000_000)
+                }
+            }
 
             Section {
                 Picker("默认操控模式", selection: $appState.mobilePrefs.defaultInputMode) {
@@ -236,5 +250,20 @@ struct SettingsView: View {
             }
         }
         .navigationTitle("设置")
+    }
+}
+
+private struct ReplayKitBroadcastPicker: UIViewRepresentable {
+    let extensionBundleIdentifier: String
+
+    func makeUIView(context: Context) -> RPSystemBroadcastPickerView {
+        let picker = RPSystemBroadcastPickerView(frame: .zero)
+        picker.preferredExtension = extensionBundleIdentifier
+        picker.showsMicrophoneButton = false
+        return picker
+    }
+
+    func updateUIView(_ uiView: RPSystemBroadcastPickerView, context: Context) {
+        uiView.preferredExtension = extensionBundleIdentifier
     }
 }

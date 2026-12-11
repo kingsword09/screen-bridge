@@ -23,9 +23,12 @@ targets:
       - framework: Frameworks/ScreenBridgeMobileFFI.xcframework
         embed: false
       - target: ScreenBridgeBroadcast
+        embed: true
+        link: false
       - sdk: AVFoundation.framework
       - sdk: CoreMedia.framework
       - sdk: CoreVideo.framework
+      - sdk: ReplayKit.framework
       - sdk: VideoToolbox.framework
       - sdk: UniformTypeIdentifiers.framework
     settings:
@@ -43,7 +46,6 @@ targets:
         SWIFT_VERSION: "5.9"
         INFOPLIST_FILE: Info.plist
         GENERATE_INFOPLIST_FILE: NO
-        CODE_SIGN_ENTITLEMENTS: ScreenBridgeIOS.entitlements
         SUPPORTS_MACCATALYST: NO
         ENABLE_BITCODE: NO
         CODE_SIGN_IDENTITY: ""
@@ -63,17 +65,22 @@ targets:
     deploymentTarget: "16.0"
     sources:
       - path: Broadcast
+    dependencies:
+      - sdk: ReplayKit.framework
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.kingsword09.screenbridge.broadcast
         PRODUCT_NAME: ScreenBridgeBroadcast
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
         INFOPLIST_FILE: Broadcast/Info.plist
         SWIFT_VERSION: "5.9"
         CODE_SIGN_IDENTITY: ""
         CODE_SIGNING_REQUIRED: NO
         CODE_SIGNING_ALLOWED: NO
         GENERATE_INFOPLIST_FILE: NO
-        CODE_SIGN_ENTITLEMENTS: Broadcast/ScreenBridgeBroadcast.entitlements
         TARGETED_DEVICE_FAMILY: "1,2"
       configs:
         Release:

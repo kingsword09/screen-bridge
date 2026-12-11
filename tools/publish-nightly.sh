@@ -25,7 +25,7 @@ commit_md = f"[`{short}`](https://github.com/{repo}/commit/{sha})"
 
 labels = {
     "desktop": ("桌面端 (macOS / Windows)", "`screenbridge-macos-arm64-nightly.pkg`、`screenbridge-windows-x64-nightly-setup.exe`"),
-    "android": ("Android", "`screenbridge-android-nightly.apk`"),
+    "android": ("Android", "`screenbridge-android-nightly.apk`、`screenbridge-android-agent-nightly.apk`"),
     "ios": ("iOS (未签名 IPA)", "`screenbridge-ios-nightly-unsigned.ipa`"),
 }
 if channel not in labels:

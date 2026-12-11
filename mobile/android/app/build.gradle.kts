@@ -68,6 +68,22 @@ android {
         }
     }
 
+    flavorDimensions += "role"
+    productFlavors {
+        create("controller") {
+            dimension = "role"
+            // Preserve the existing application identity and signing lineage for controller updates.
+            applicationId = "io.github.kingsword09.screenbridge"
+        }
+        create("agent") {
+            dimension = "role"
+            // Install the explicitly authorized screen-sharing edition alongside the controller.
+            minSdk = 29
+            applicationIdSuffix = ".agent"
+            versionNameSuffix = "-agent"
+        }
+    }
+
     signingConfigs {
         if (releaseKey != null) {
             create("release") {

@@ -6,6 +6,17 @@
 
 ## ADDED Requirements
 
+### Requirement: Android controller 与被控端权限必须隔离
+Android controller edition SHALL 不包含 MediaProjection 被控服务或其专用前台服务权限；被控实验能力 SHALL 仅出现在独立 agent edition，并在用户明确授予系统录屏权限后启动。
+
+#### Scenario: 用户安装 Android controller edition
+- **WHEN** controller APK 被安装并检查合并后的 manifest
+- **THEN** APK SHALL 保留现有 application ID，且 SHALL 不声明 MediaProjection 前台服务权限或被控服务
+
+#### Scenario: 用户安装 Android agent edition
+- **WHEN** agent APK 被安装并启用“允许被控”实验
+- **THEN** APK SHALL 使用独立 application ID，并 SHALL 仅在用户通过系统授权后运行 MediaProjection 前台服务
+
 ### Requirement: 移动被控能力必须按平台和系统状态声明
 ScreenBridge SHALL 为 Android 与 iOS/iPadOS 分别声明屏幕共享、远程输入、音频、后台会话和分发限制；未通过平台权限或系统能力检查的项目 SHALL 显示为不可用或需要授权。
 
@@ -29,15 +40,15 @@ ScreenBridge SHALL 在移动平台进入后台、锁屏、系统撤销录屏授�
 - **THEN** ScreenBridge SHALL 结束屏幕流并显示广播已停止，控制端 SHALL 不继续显示已连接的活动画面
 
 ### Requirement: 移动平台不得伪造桌面级输入能力
-ScreenBridge SHALL 只宣布平台实际允许的输入控制；iOS/iPadOS 在系统不允许远程键鼠注入时 SHALL 将其标为不支持，Android 只有在明确获得可用的输入注入能力时才能宣布远程触控或键盘控制。
+ScreenBridge SHALL 分开声明移动端远程触控与远程键盘能力；系统未授权或当前构建未实现时 SHALL 标为不可用，不得据屏幕采集授权推断输入能力。
 
 #### Scenario: iOS 没有系统输入注入权限
 - **WHEN** iOS 被控能力检查完成
-- **THEN** ScreenBridge SHALL 将屏幕广播与远程输入分开显示，并明确输入能力不可用
+- **THEN** ScreenBridge SHALL 将屏幕广播与远程输入分开显示，并明确远程触控和键盘均不可用
 
-#### Scenario: Android 输入注入能力未满足
-- **WHEN** Android 没有可用的受支持输入注入服务或权限
-- **THEN** ScreenBridge SHALL 允许继续评估屏幕共享，但不得将远程触控/键盘报告为可用
+#### Scenario: Android 没有 Accessibility 手势服务
+- **WHEN** Android 没有当前构建集成且由用户显式启用的 AccessibilityService
+- **THEN** ScreenBridge SHALL 将远程触控标记为不可用，并 SHALL 将普通非 root 通用硬件键盘注入单独标为 unsupported
 
 ### Requirement: 移动被控能力必须提供分发和隐私限制说明
 ScreenBridge SHALL 在启用移动被控原型前说明系统录屏指示、用户可见的前台/广播通知、后台限制、应用商店政策和会话中可能暴露的屏幕内容；说明 SHALL 与实际平台行为一致。
