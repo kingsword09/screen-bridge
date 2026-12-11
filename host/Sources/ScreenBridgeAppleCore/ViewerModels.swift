@@ -486,9 +486,9 @@ public struct ScreenBridgeConnectionSettings: Equatable, Codable, Sendable {
             displayId: displayId,
             cursorInVideo: cursorInVideo,
             viewport: viewport,
-            networkPath: networkPath.rawValue,
             signalURL: signalURL,
-            inviteCode: inviteCode
+            inviteCode: inviteCode,
+            networkPath: networkPath.rawValue
         )
     }
 }
