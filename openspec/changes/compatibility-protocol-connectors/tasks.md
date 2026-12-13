@@ -31,7 +31,8 @@
 
 - [ ] 5.1 为各 connector 声明可用路径；对当前没有兼容目标端 signaling/gateway 的 RDP 和 Apple 会话，选择自托管 ICE/TURN 时显示 unsupported，不误报互联网直连/中继；测试不发生 ScreenBridge 协议回退。
 - [ ] 5.2 完成协议选择、凭据隔离、会话能力和错误场景的 Windows/macOS 集成测试；重跑 ScreenBridge LAN v3、ICE direct、TURN relay、iOS/Android 控制端 CI 并验证默认 ScreenBridge 连接未回归。
-- [ ] 5.3 更新 README 和连接指南，列出 Windows/macOS host prerequisites、认证数据流、Apple/VNC 安全模式、直接可达性和本 change 实际支持矩阵；运行 OpenSpec strict 和 `git diff --check`，提交单独 change。
+- [x] 5.3 更新 README 和连接指南，列出 Windows/macOS host prerequisites、认证数据流、Apple/VNC 安全模式、直接可达性和本 change 实际支持矩阵；运行 OpenSpec strict 和 `git diff --check`，提交单独 change。
+  - [兼容协议连接指南](../../../docs/compatibility-connection-guide.md)已从README路线图链接，覆盖 Windows edition/服务/账户/TLS 前置条件、协议独立的认证流、Apple RFB 安全类型与系统 viewer 边界、HPS 与普通 RFB 差异、直接可达性要求和当前支持矩阵。2026-12-13 快照区分了已实现的 RDP adapter/独立平台 viewer 候选与尚未接入产品工厂的状态；Apple 仍只有无凭据 URL/外部交接计划；两者入口继续关闭。通过OpenSpec strict、本地链接检查及 `git diff --check`，文档与边界证据单独提交；真实 endpoint 验收仍由 1.1/1.2/3.1/4.2 记录，不把本地候选测试当作实机支持。
 
 ## Handoff
 

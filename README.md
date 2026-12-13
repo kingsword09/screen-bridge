@@ -32,6 +32,8 @@ Mac 主机可用 `tools/selftest-mac.sh` 检查本机采集、编码、解码和
 
 项目按 OpenSpec change 推进：每项功能先写 proposal、spec、design 和 tasks，再逐项实现、验证，并为每个完成的 change 单独创建 Git commit。规格位于 `openspec/`，上游来源与许可证记录在 [UPSTREAM.md](UPSTREAM.md)。
 
+Windows RDP 与 Apple Screen Sharing 的服务端准备、安全模式和当前支持矩阵见[桌面兼容协议连接指南](docs/compatibility-connection-guide.md)；真实 endpoint 未通过验收前，相关产品入口保持关闭。
+
 ## 完整路线图
 
 1. **跨平台基础与网络**：桌面双向互控、手机控制桌面、统一产品身份、连接状态、安全局域网和自建公网 ICE/TURN 已实现并通过对应 CI/协议测试。
