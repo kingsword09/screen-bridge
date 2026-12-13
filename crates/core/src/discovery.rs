@@ -1,7 +1,10 @@
 //! Finds uulan hosts on the LAN by UDP broadcast (port = control port + 2).
 
 use crate::proto::*;
+use serde::Deserialize;
+use std::collections::HashMap;
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4, UdpSocket};
+use std::process::Command;
 use std::time::{Duration, Instant};
 
 #[derive(Clone, Debug)]
@@ -300,7 +303,7 @@ pub fn discover(port: u16, wait: Duration) -> Vec<Found> {
 pub fn discover_with_hosts(port: u16, saved_hosts: &[(&str, u16)], wait: Duration) -> Vec<Found> {
     use std::net::ToSocketAddrs;
     let mut found: Vec<Found> = Vec::new();
-    let Ok(sock) = UdpSocket::bind("0.0.0.0:0") else { return found };
+    let Ok(sock) = UdpSocket::bind("0.0.0.0:0") else { return tailscale_peers(port) };
     let _ = sock.set_broadcast(true);
     let _ = sock.set_read_timeout(Some(Duration::from_millis(50)));
     let req = request();
@@ -362,6 +365,11 @@ pub fn discover_with_hosts(port: u16, saved_hosts: &[(&str, u16)], wait: Duratio
         }
     }
     finish(&mut found);
+    for peer in tailscale_peers(port) {
+        if !found.iter().any(|known| known.addr == peer.addr && known.port == peer.port) {
+            found.push(peer);
+        }
+    }
     found
 }
 
@@ -371,7 +379,9 @@ pub fn finish(found: &mut Vec<Found>) {
     // This computer answers too when it is a host itself: not a device to connect to.
     found.retain(|f| !f.addr.is_loopback() && !nets.iter().any(|n| n.ip == u32::from(f.addr)));
     for f in found.iter_mut() {
-        f.via = link_kind(f.addr, &nets);
+        if f.via != "Tailscale" {
+            f.via = link_kind(f.addr, &nets);
+        }
     }
     // Wired on both ends first: it is the low-latency path when a Mac is reachable several ways.
     let rank = |v: &str| match v {
@@ -381,4 +391,123 @@ pub fn finish(found: &mut Vec<Found>) {
     };
     let score = |f: &Found| rank(f.via) + rank(f.mac_via);
     found.sort_by(|a, b| a.name.cmp(&b.name).then(score(a).cmp(&score(b))).then(a.addr.cmp(&b.addr)));
+}
+
+#[derive(Debug, Deserialize, Default)]
+#[serde(default)]
+struct TailscaleStatus {
+    #[serde(rename = "Peer")]
+    peers: HashMap<String, TailscalePeer>,
+}
+
+#[derive(Debug, Deserialize, Default)]
+#[serde(default)]
+struct TailscalePeer {
+    #[serde(rename = "HostName")]
+    host_name: String,
+    #[serde(rename = "DNSName")]
+    dns_name: String,
+    #[serde(rename = "Online")]
+    online: bool,
+    #[serde(rename = "OS")]
+    os: String,
+    #[serde(rename = "TailscaleIPs")]
+    ips: Vec<String>,
+}
+
+/// Reads online Tailscale peers when the optional `tailscale` CLI is installed and logged in.
+/// A missing CLI, a logged-out client, or malformed output simply leaves LAN discovery unchanged.
+pub fn tailscale_peers(port: u16) -> Vec<Found> {
+    let Ok(output) = Command::new("tailscale").args(["status", "--json"]).output() else {
+        return Vec::new();
+    };
+    if !output.status.success() {
+        return Vec::new();
+    }
+    let Ok(status) = serde_json::from_slice::<TailscaleStatus>(&output.stdout) else {
+        return Vec::new();
+    };
+    parse_tailscale_peers(status, port)
+}
+
+fn parse_tailscale_peers(status: TailscaleStatus, port: u16) -> Vec<Found> {
+    let mut peers = Vec::new();
+    for peer in status.peers.into_values() {
+        if !peer.online {
+            continue;
+        }
+        let Some(addr) = peer.ips.iter().find_map(|ip| ip.parse::<Ipv4Addr>().ok()) else {
+            continue;
+        };
+        let name = peer
+            .dns_name
+            .trim_end_matches('.')
+            .split('.')
+            .next()
+            .filter(|name| !name.is_empty())
+            .unwrap_or(&peer.host_name)
+            .to_string();
+        if name.is_empty() {
+            continue;
+        }
+        let os = match peer.os.to_ascii_lowercase().as_str() {
+            "windows" => OS_WINDOWS,
+            "darwin" | "macos" | "ios" => OS_MAC,
+            _ => 0,
+        };
+        peers.push(Found {
+            addr,
+            port,
+            version: VERSION,
+            name,
+            displays: Vec::new(),
+            via: "Tailscale",
+            mac_via: "",
+            os,
+        });
+    }
+    peers.sort_by_key(|peer| peer.addr);
+    peers.dedup_by_key(|peer| peer.addr);
+    peers
+}
+
+#[cfg(test)]
+mod tailscale_tests {
+    use super::*;
+
+    #[test]
+    fn parses_online_ipv4_peers_and_ignores_offline_or_ipv6_only_peers() {
+        let status: TailscaleStatus = serde_json::from_str(
+            r#"{
+                "Peer": {
+                    "node-a": {
+                        "HostName": "studio-mac",
+                        "DNSName": "studio-mac.tailnet.ts.net.",
+                        "Online": true,
+                        "OS": "darwin",
+                        "TailscaleIPs": ["fd7a:115c:a1e0::1", "100.64.0.10"]
+                    },
+                    "node-b": {
+                        "HostName": "old-pc",
+                        "Online": false,
+                        "OS": "windows",
+                        "TailscaleIPs": ["100.64.0.11"]
+                    },
+                    "node-c": {
+                        "HostName": "v6-only",
+                        "Online": true,
+                        "OS": "linux",
+                        "TailscaleIPs": ["fd7a:115c:a1e0::3"]
+                    }
+                }
+            }"#,
+        )
+        .unwrap();
+        let peers = parse_tailscale_peers(status, 47800);
+        assert_eq!(peers.len(), 1);
+        assert_eq!(peers[0].addr, Ipv4Addr::new(100, 64, 0, 10));
+        assert_eq!(peers[0].name, "studio-mac");
+        assert_eq!(peers[0].via, "Tailscale");
+        assert_eq!(peers[0].os, OS_MAC);
+    }
 }

@@ -636,6 +636,7 @@ impl MainView {
         let theme = cx.theme().clone();
         let addr = f.addr.to_string();
         let shown = match (f.via, f.mac_via) {
+            ("Tailscale", "") => format!("{addr}  ·  Tailscale"),
             ("", "") => addr.clone(),
             (l, "") => format!("{addr}  ·  本机{l}"),
             ("", m) => format!("{addr}  ·  对方{m}"),
