@@ -22,6 +22,8 @@ ScreenBridge 的目标是让 Windows、macOS、手机和平板互相连接控制
 
 开发需要 Rust stable。macOS 还需要 Xcode/Swift 工具链；移动端需要相应的 Xcode 或 Android SDK/NDK。仓库里的 `tools/` 和 `mobile/` 目录包含各平台构建脚本。
 
+Cloudflare TURN 凭据服务与部署方式见 [Cloudflare TURN connectivity](docs/connectivity/cloudflare-turn.md)。
+
 ```sh
 cargo test -p uulan-core
 ```
