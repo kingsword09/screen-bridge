@@ -1,0 +1,28 @@
+{
+  "scope": "historical_nightly_asset_identity_only",
+  "release_tag": "nightly",
+  "published_at_utc": "2026-12-10T11:37:03Z",
+  "source": "GitHub nightly release asset and its SHA256SUMS-desktop",
+  "windows_asset": {
+    "file_name": "screenbridge-windows-x64-nightly-setup.exe",
+    "sha256": "35e8a474d56ac23ad480c195d3b4c95e631555cfe0c1b37f1253b20eaae7b4f1",
+    "api_sha256": "35e8a474d56ac23ad480c195d3b4c95e631555cfe0c1b37f1253b20eaae7b4f1",
+    "sha256sum_matches": true,
+    "nsis_launcher_architecture": "x86",
+    "embedded_application_filename": "uulan.exe",
+    "embedded_application_architecture": "x64",
+    "embedded_application_sha256": "70a12b196a24bbda99817e70cb71275a0d2742de989f33f6d086991e36de9a44",
+    "current_screenbridge_setup_name_matches": false,
+    "current_screenbridge_application_filename_matches": false
+  },
+  "macos_asset": {
+    "file_name": "screenbridge-macos-arm64-nightly.pkg",
+    "sha256": "6042eda21ad65eb36f5024a15b8f4b450bee87d4ee22bcaadcdf169535d485eb",
+    "api_sha256": "6042eda21ad65eb36f5024a15b8f4b450bee87d4ee22bcaadcdf169535d485eb",
+    "sha256sum_matches": true,
+    "current_identity_inspector_result": "passed",
+    "application_signing": "adhoc",
+    "pkg_signing": "unsigned"
+  },
+  "current_release_acceptance": "historical_nightly_only_not_current_dirty_worktree"
+}

@@ -141,4 +141,26 @@ impl screenbridge_ui::HostBackend for WinHost {
             }
         });
     }
+
+    fn rdp_start(
+        &self,
+        username: &str,
+        password: &str,
+        port: u16,
+        lan_bind: Option<&str>,
+    ) -> anyhow::Result<String> {
+        crate::win::rdp_host::start(username, password, port, lan_bind)
+    }
+
+    fn rdp_stop(&self) {
+        crate::win::rdp_host::stop();
+    }
+
+    fn rdp_status(&self) -> Option<String> {
+        crate::win::rdp_host::status()
+    }
+
+    fn rdp_supported(&self) -> bool {
+        true
+    }
 }

@@ -1,0 +1,22 @@
+{
+  "schema": "screenbridge.android-device-readonly-followup.v1",
+  "observed_at_utc": "2026-12-14T13:50:35Z",
+  "scope": "仅执行只读 ADB 设备/包/Activity/MediaProjection 状态查询；未读取 serial。",
+  "adb_device_entries_connected": 6,
+  "device": {
+    "model": "HUAWEI BKL-AL20",
+    "api_level": 29,
+    "agent_package_installed": true,
+    "agent_activity_resumed": true,
+    "active_media_projection": false,
+    "installed_version_and_apk_hash": "本次未查询"
+  },
+  "device_actions": {
+    "install_or_replace_apk": false,
+    "launch_or_stop_app": false,
+    "request_or_grant_media_projection": false,
+    "capture_or_transmit_screen": false
+  },
+  "acceptance_scope": "当前活动 Agent 前台会话保持原状；本结果只更新设备可用状态，不构成 Android 采集、v3 收流、remote input、功耗、FPS 或应用可见验收。",
+  "limitation": "设备存在当前 resumed 的 Agent Activity；在取得明确授权前不打断该前台会话。iOS Development identity/profile 与获准 macOS ScreenBridge bundle 门槛另行保留。"
+}

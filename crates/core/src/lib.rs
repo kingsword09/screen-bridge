@@ -3,7 +3,9 @@
 
 #![cfg_attr(not(windows), allow(dead_code))]
 
+pub mod apple_screen_sharing;
 pub mod config;
+pub mod connector;
 pub mod discovery;
 pub mod files;
 pub mod headless;

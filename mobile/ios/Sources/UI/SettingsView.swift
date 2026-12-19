@@ -9,7 +9,8 @@ struct SettingsView: View {
     @State private var pickedPrivacyPhoto: PhotosPickerItem?
     @State private var hasPrivacyImage = MobileBridge.hasPrivacyImage()
     @State private var privacyImageMessage: String?
-    @State private var mobileHostState = MobileHostCapabilities.currentState()
+    @StateObject private var broadcastHost = BroadcastHostController()
+    @State private var broadcastPassword = ""
 
     private var settingsBinding: Binding<ScreenBridgeConnectionSettings> {
         Binding(
@@ -43,15 +44,31 @@ struct SettingsView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 HStack {
-                    Text("系统屏幕捕获")
+                    Text("ScreenBridge 屏幕广播")
                     Spacer()
-                    Text(mobileHostState.rawValue)
+                    Text(broadcastHost.stateLabel)
                         .font(.caption.monospaced())
                         .foregroundStyle(.secondary)
                 }
-                ReplayKitBroadcastPicker(extensionBundleIdentifier: "io.github.kingsword09.screenbridge.broadcast")
-                    .frame(height: 48)
-                Text("使用系统广播按钮开始或停止。状态通过系统捕获指示探测；扩展当前只验证视频样本与生命周期，不执行远程输入或网络传输。")
+                SecureField("本次广播密码（至少 8 字节）", text: $broadcastPassword)
+                    .textContentType(.newPassword)
+                    .disabled(broadcastHost.isActive)
+                Button("准备屏幕广播") {
+                    broadcastHost.prepare(password: broadcastPassword)
+                    broadcastPassword = ""
+                }
+                .disabled(broadcastHost.isActive || broadcastPassword.utf8.count < 8)
+                if broadcastHost.prepared || broadcastHost.isActive {
+                    ReplayKitBroadcastPicker(extensionBundleIdentifier: "io.github.kingsword09.screenbridge.broadcast")
+                        .frame(height: 48)
+                    Button("停止屏幕广播", role: .destructive) { broadcastHost.stop() }
+                }
+                if let message = broadcastHost.message { Text(message).font(.caption).foregroundStyle(.secondary) }
+                if let sample = broadcastHost.snapshot, sample.encodedFrames > 0 {
+                    Text("H.264 \(sample.width)×\(sample.height) · 本地编码 \(sample.encodedFrames) 帧 · 发送接受 \(sample.acceptedFrames) 帧")
+                        .font(.caption.monospacedDigit())
+                }
+                Text("实验视频共享：长边不超过 1280、短边不超过 720，最高 30 fps、4 Mbit/s。系统会显示录屏指示；屏幕内容可能包含个人信息。音频、远程输入和完整端到端延迟尚未实现或验证，后台、锁屏与功耗仍待真机验收。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -204,7 +221,7 @@ struct SettingsView: View {
             }
             .task {
                 while !Task.isCancelled {
-                    mobileHostState = MobileHostCapabilities.currentState()
+                    broadcastHost.refresh()
                     try? await Task.sleep(nanoseconds: 750_000_000)
                 }
             }

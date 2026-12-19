@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "archive_task_date": "2026-12-13",
+  "evidence_collected_at_utc": "2026-12-12T23:57:10Z",
+  "scope": "targeted_known_mac_android_lan_path_diagnostic_only",
+  "overall_status": "icmp_passed_udp_bidirectional_receive_timeout",
+  "source_binding": {
+    "runner": "deploy/connectivity/android_udp_probe.py",
+    "runner_sha256": "57a3a3b183a2012d150c96152d1296c1162d9e5367d725a50c80721227434eec",
+    "helper": "deploy/connectivity/android_udp_probe.c",
+    "helper_source_sha256": "5111dcc78205579e6da9c2fa0ed887a68b6f6f938f176c27468d0c4cdcfbe650",
+    "helper_binary_sha256": "3983f50119b79de4e99dcbdefeb15b50734ab42574c6ca1bef8d85a608dd89d2"
+  },
+  "prechecks": {
+    "mac_nonloopback_ipv4_interface_count": 1,
+    "android_nonloopback_ipv4_interface_count": 1,
+    "mac_default_route_matches_nonloopback_ipv4_interface": true,
+    "mac_configured_dns_resolver_entry_count": 2,
+    "dns_resolution_or_external_reachability": "not_checked",
+    "unique_connected_target_model": "BKL-AL20",
+    "api_level": 29,
+    "same_ipv4_subnet": true,
+    "android_route_to_mac_success": true,
+    "android_shell_udp_tool_available": false
+  },
+  "targeted_icmp": {
+    "android_to_mac": {"exit_code": 0, "transmitted": 2, "received": 2},
+    "mac_to_android": {"exit_code": 0, "transmitted": 2, "received": 2},
+    "network_scan": "not_performed"
+  },
+  "final_udp_result": {
+    "scope": "targeted_mac_android_lan_udp_synthetic_echo_only",
+    "ready": false,
+    "target_model": "BKL-AL20",
+    "api_level": 29,
+    "same_ipv4_subnet": true,
+    "ndk_version": "27.2.12479018",
+    "compiler_target": "aarch64-linux-android29",
+    "helper_source_sha256": "5111dcc78205579e6da9c2fa0ed887a68b6f6f938f176c27468d0c4cdcfbe650",
+    "helper_binary_sha256": "3983f50119b79de4e99dcbdefeb15b50734ab42574c6ca1bef8d85a608dd89d2",
+    "mac_socket_bound": true,
+    "android_socket_bound": true,
+    "both_bind_addresses_are_enumerated_nonloopback_local_interfaces": true,
+    "forward_android": {
+      "stage": "android_to_mac_echo",
+      "send_succeeded": true,
+      "receive_seen": false,
+      "source_matches": false,
+      "payload_matches": false,
+      "receive_status": "receive_timeout"
+    },
+    "forward_mac": {
+      "send_succeeded": false,
+      "receive_seen": false,
+      "source_matches": false,
+      "payload_matches": false,
+      "receive_status": "receive_timeout"
+    },
+    "reverse_mac": {
+      "send_succeeded": true,
+      "receive_seen": false,
+      "source_matches": false,
+      "payload_matches": false,
+      "receive_status": "receive_timeout"
+    },
+    "reverse_android": {
+      "stage": "mac_to_android_echo",
+      "send_succeeded": false,
+      "receive_seen": false,
+      "source_matches": false,
+      "payload_matches": false,
+      "receive_status": "receive_timeout"
+    },
+    "android_to_mac_echo_verified": false,
+    "mac_to_android_echo_verified": false,
+    "helper_exited": true,
+    "cleanup": "completed",
+    "ice_pake_media_ui_performance": "not_checked"
+  },
+  "earlier_compound_echo_attempt": {
+    "helper_source_sha256": "3d15aa1bc489dd80fcb48a65477604bc51e79ff6567064e73bdb9895704ee1b0",
+    "helper_binary_sha256": "7c3a06fa18477a8c34a1c7439b3b11b31abea045fa1270e6fd2ca8005155c595",
+    "android_to_mac_echo_verified": false,
+    "mac_to_android_echo_verified": false,
+    "helper_exited": true,
+    "cleanup": "completed"
+  },
+  "boundary": {
+    "payload": "fixed_synthetic_bytes_only",
+    "network_scan": "not_performed",
+    "screen_recording": "not_started",
+    "permissions_signing_firewall_network_settings": "not_changed",
+    "addresses_ports_device_serial_and_raw_errors": "not_reported",
+    "same_screenbridge_app_process_identity": "not_checked"
+  },
+  "not_checked": [
+    "cause_of_udp_loss", "tcc_or_firewall_cause", "access_point_policy_cause",
+    "internet_nat", "ice", "pake", "screenbridge_application_session", "real_media", "performance"
+  ]
+}

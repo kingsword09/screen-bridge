@@ -1,0 +1,11 @@
+{
+  "schema": "screenbridge.rdp-endpoint-readonly-probe",
+  "schema_version": 1,
+  "observed_at_utc": "2026-12-15T01:14:13.665800+00:00",
+  "target_id": "registered-windows-rdp-host",
+  "result": "TimeoutError",
+  "data_sent": false,
+  "rdp_negotiation_started": false,
+  "credentials_sent": false,
+  "scope": "TCP connect only; no protocol data"
+}

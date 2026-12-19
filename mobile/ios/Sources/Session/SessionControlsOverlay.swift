@@ -689,6 +689,28 @@ struct SessionControlSidebar: View {
         }
     }
 
+    private var macGestureControls: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle("Mac 多指手势", isOn: $viewModel.mobilePrefs.macGestures.enabled)
+                .onChange(of: viewModel.mobilePrefs.macGestures.enabled) { on in
+                    if on { viewModel.onResetZoom?() }
+                }
+            Text("双指捏合、旋转和双击作用于远端应用。三指轻点查词，三指或四指滑动管理窗口与空间。")
+                .font(.caption).foregroundStyle(.secondary)
+            if viewModel.mobilePrefs.macGestures.enabled {
+                Toggle("三指拖移", isOn: $viewModel.mobilePrefs.macGestures.threeFingerDrag)
+                Text("开启后用四指切换空间和窗口")
+                    .font(.caption).foregroundStyle(.secondary)
+                Toggle("双指横扫翻页", isOn: $viewModel.mobilePrefs.macGestures.swipePages)
+                Text("用 ⌘[ 和 ⌘] 前后导航，关闭时横向滚动")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .font(.system(size: 13))
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+    }
+
     private var quickSection: some View {
         sidebarGroup("快速操作") {
             Picker("操控模式", selection: $viewModel.inputMode) {
@@ -713,6 +735,10 @@ struct SessionControlSidebar: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
+
+            if viewModel.info.macTrackpad && viewModel.inputMode == .trackpad && !viewModel.gameMode {
+                macGestureControls
+            }
 
             Toggle("自然滚轮", isOn: $viewModel.mobilePrefs.naturalScroll)
                 .font(.system(size: 13))

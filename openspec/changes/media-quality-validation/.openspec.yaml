@@ -1,0 +1,4 @@
+schema: spec-driven
+created: 2026-12-12
+goal: 完成跨平台真实设备性能基线与下一代 codec go/no-go 评估；已实现的 HEVC 回退保持既有，不重复实现
+skip_specs: true

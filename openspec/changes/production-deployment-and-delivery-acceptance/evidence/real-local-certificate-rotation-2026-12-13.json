@@ -1,0 +1,63 @@
+{
+  "scope": "local_internal_real_caddy_coturn_signaling_certificate_rotation",
+  "ready": true,
+  "signaling_binary_sha256": "46f043c29746e484fe9f72905bfe6788086d1051407c9f0d0c4c65944f49e5ec",
+  "runner_sha256": "d915a5fc34e96dafcfff00d19a8b37d152ae601d03a9a772782a37e21377f986",
+  "executed_at_utc": "2026-12-12T19:27:18+00:00",
+  "network_scope": "internal_only_no_published_ports",
+  "test_services": [
+    "real_screenbridge_signaling",
+    "caddy_2.10",
+    "coturn_4.6.3"
+  ],
+  "certificate_artifacts": "temporary_ca_signed_two_day_and_sixty_day_leaf_pair",
+  "expiry_warning_and_future_expiry_preflight": "tested_against_same_leaf_files",
+  "public_dns_acme_external_clients_and_alert_delivery": "not_checked",
+  "cleanup": "completed",
+  "checks": [
+    {
+      "check": "old_leaf_emits_warning_and_future_expiry_fails_readiness",
+      "status": "pass",
+      "https_turn_independent": true,
+      "sanitized": true
+    },
+    {
+      "check": "old_certificate_real_signaling_wss_coturn_tls_allocate",
+      "status": "pass",
+      "chain_san_time_validated": true,
+      "signaling_invite_two_peer_101_validated": true,
+      "coturn_allocate_message_integrity_validated": true,
+      "all_live_leaf_fingerprints_match_staged_certificate": true
+    },
+    {
+      "check": "renewed_certificate_real_signaling_wss_coturn_tls_allocate",
+      "status": "pass",
+      "chain_san_time_validated": true,
+      "signaling_invite_two_peer_101_validated": true,
+      "coturn_allocate_message_integrity_validated": true,
+      "all_live_leaf_fingerprints_match_staged_certificate": true
+    },
+    {
+      "check": "new_certificate_leaf_changed_and_tls_services_recreated",
+      "status": "pass",
+      "caddy_recreated": true,
+      "coturn_recreated": true,
+      "signaling_container_not_recreated": true
+    },
+    {
+      "check": "rollback_certificate_real_signaling_wss_coturn_tls_allocate",
+      "status": "pass",
+      "chain_san_time_validated": true,
+      "signaling_invite_two_peer_101_validated": true,
+      "coturn_allocate_message_integrity_validated": true,
+      "all_live_leaf_fingerprints_match_staged_certificate": true
+    },
+    {
+      "check": "rollback_restored_original_certificate_identity",
+      "status": "pass",
+      "caddy_recreated": true,
+      "coturn_recreated": true,
+      "live_leaf_hash_restored": true
+    }
+  ]
+}

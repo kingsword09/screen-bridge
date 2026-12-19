@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "archive_task_date": "2026-12-13",
+  "evidence_collected_at_utc": "2026-12-13T01:41:13.280824+00:00",
+  "source_state": "uncommitted_current_worktree",
+  "scope": "internal_real_coturn_relay_pake_with_random_opaque_turn_username",
+  "source_sha256": {
+    "Cargo.lock": "97fa1f7c2abc22d51286c2061e75611fb67bbd6c655619eecedc4d2e199fa91f",
+    "crates/signaling/src/turn.rs": "127f284e13167c8ab0ffe3c071b6724133502440f83e20ecc97efd9e16019495",
+    "crates/signaling/src/web.rs": "457675e5a00ef133e887a9840a96f66b08f8ebf9c2a01ae5d8485f19ebc75d08",
+    "crates/internet-transport/src/peer.rs": "7cad393e81fea794ecad479bf30e28d36d432d5e9de595bf2009fab6640541e5",
+    "crates/internet-transport/examples/coturn_relay_probe.rs": "8631a60431dcbfa59f3294061f2f23a187a00f4d8c6f3a323f697118ba795f4e",
+    "deploy/connectivity/coturn_relay_probe.py": "81cb73c63626fb50aa01cb4cb31079d6c0f250d3392ef88cac31a616c2f2c742",
+    "deploy/connectivity/test_coturn_relay_probe.py": "9328e6cced48849d6935f3fc916dc634f1246c48a31726afc59ab7e606527b2f"
+  },
+  "result": {
+    "scope": "internal_real_coturn_selected_relay_pake_synthetic_payload",
+    "ready": true,
+    "network": "docker_internal_no_published_ports",
+    "signaling": "production_binary_loopback_only_ws_in_probe_container",
+    "signaling_binary_sha256": "37530f298d6bdc7db53f0bdc2efc409c5d1761d7abb719d5ceed00f1358da470",
+    "probe_binary_sha256": "1082e3d0f929c80389d6ce4e65add35468df32ec10673723c8f39d476c45afb0",
+    "runner_sha256": "81cb73c63626fb50aa01cb4cb31079d6c0f250d3392ef88cac31a616c2f2c742",
+    "public_dns_wss_nat_physical_device_and_ui": "not_checked",
+    "cleanup": "completed",
+    "relay_pake": {
+      "bidirectional_control_verified": true,
+      "bidirectional_media_verified": true,
+      "fresh_wrong_pake_rejected_by_both_peers": true,
+      "host": {
+        "local_candidate_counts": {
+          "host": 0,
+          "prflx": 0,
+          "relay": 2,
+          "srflx": 0,
+          "unknown": 0
+        },
+        "remote_candidate_counts": {
+          "host": 0,
+          "prflx": 0,
+          "relay": 2,
+          "srflx": 0,
+          "unknown": 0
+        },
+        "selected_local_type": "relay",
+        "selected_remote_type": "relay"
+      },
+      "large_control_fragmentation_verified": true,
+      "pake_confirmed": true,
+      "public_network_nat_device_media_and_ui": "not_checked",
+      "ready": true,
+      "scope": "internal_real_coturn_relay_pake_synthetic_payload",
+      "viewer": {
+        "local_candidate_counts": {
+          "host": 0,
+          "prflx": 0,
+          "relay": 2,
+          "srflx": 0,
+          "unknown": 0
+        },
+        "remote_candidate_counts": {
+          "host": 0,
+          "prflx": 0,
+          "relay": 2,
+          "srflx": 0,
+          "unknown": 0
+        },
+        "selected_local_type": "relay",
+        "selected_remote_type": "relay"
+      }
+    }
+  },
+  "username_privacy": "Current Rust issuer includes the expiry timestamp and 128-bit random opaque id; the invite bearer is not present in username. The report deliberately omits username and credential. Coturn accepted the current credential in the selected relay-only session.",
+  "not_checked": [
+    "public_dns",
+    "public_wss_trust",
+    "external_nat_or_firewall",
+    "credential_rotation_after_this_username_change",
+    "physical_device",
+    "ui",
+    "performance"
+  ]
+}

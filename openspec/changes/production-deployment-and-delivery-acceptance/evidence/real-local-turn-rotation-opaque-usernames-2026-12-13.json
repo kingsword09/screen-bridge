@@ -1,0 +1,227 @@
+{
+  "schema": "screenbridge.turn-rotation.local.v2",
+  "scope": "local_test_deployment_real_signaling_coturn_rotation",
+  "evidence_collected_at_utc": "2026-12-13T03:03:02Z",
+  "source": {
+    "commit": "829ea1a7fd872d705d9794ce0bc5ec7f8b9e9eadfb7b76e29b52635fbd3f9b46",
+    "git_worktree_dirty": true,
+    "tracked_diff_sha256_at_recording": "03e7c5f514fb261f02663b7c14f97e41950e0594924fc0a3d6683432ffc697e9",
+    "tracked_diff_sha256_scope": "git diff --binary HEAD; untracked files are excluded; each relevant source/build artifact is hashed separately",
+    "files_sha256": {
+      "Cargo.lock": "97fa1f7c2abc22d51286c2061e75611fb67bbd6c655619eecedc4d2e199fa91f",
+      "crates/signaling/src/turn.rs": "127f284e13167c8ab0ffe3c071b6724133502440f83e20ecc97efd9e16019495",
+      "crates/signaling/src/web.rs": "457675e5a00ef133e887a9840a96f66b08f8ebf9c2a01ae5d8485f19ebc75d08",
+      "target/connectivity-smoke/release/screenbridge-signal": "37530f298d6bdc7db53f0bdc2efc409c5d1761d7abb719d5ceed00f1358da470",
+      "deploy/connectivity/turn_rotation_signaling.py": "758efeb0b8b199b6fbc34440066a7ec35b66d79480afdb1cfb78d84122fbc2c7",
+      "deploy/connectivity/turn_rotation.py": "845536414f8b0398ec740c74efe1e3c7557603af30a982544d06f80b6c255c16",
+      "deploy/connectivity/test_turn_rotation_signaling.py": "10c9cf800943e8045f25ac6f91782b3045bbf061cb19c5d368c355aa681e86a9"
+    },
+    "signal_build": "prebuilt production Rust signaling executable from current worktree source; no clean tagged release claim",
+    "tagged_release": false
+  },
+  "runtime": {
+    "docker_server": "27.5.1",
+    "docker_context": "local Unix socket",
+    "coturn_image": "coturn/coturn:4.6.3",
+    "coturn_image_id": "sha256:6f60790b4fdf16628d0e1f722b316773234ae243a34766f7f3b3fb7e79431d8f",
+    "probe_image": "python:3.12-slim-bookworm",
+    "probe_image_id": "sha256:f4a31709c79ea38eafccf1234211e87d36625b5f9752d3df28319b43b48c0f23",
+    "signal_runtime_image": "debian:bookworm-slim",
+    "signal_runtime_image_id": "sha256:c59f6dfd26567827bcebbcfcf10ee0c255d63f93153b1f27256309d2c4db8de5",
+    "network": "unique internal Docker network",
+    "host_published_ports": false,
+    "services": [
+      "production Rust signaling binary",
+      "coturn",
+      "probe client"
+    ],
+    "signaling_tls": "not_checked; local direct HTTP/WebSocket only inside the disposable network"
+  },
+  "credential_issuer": "production Rust signaling binary via actual invite API, host/viewer WebSocket pairing and separate PeerReady TURN credentials; current per-issue opaque usernames remained independently allocated",
+  "credential_lifetime_seconds": 600,
+  "current_run_result": {
+    "scope": "local_test_deployment_real_signaling_coturn_rotation",
+    "ready": true,
+    "credential_issuer": "production_rust_signaling_binary",
+    "production_credential_lifetime_seconds": 600,
+    "signaling_binary_sha256": "37530f298d6bdc7db53f0bdc2efc409c5d1761d7abb719d5ceed00f1358da470",
+    "credential_expiry_clock": "actual_wall_clock_no_clock_changes",
+    "public_network_and_ice_pake": "not_checked",
+    "permissions_channel_binding_and_relay_payload": "not_checked",
+    "cleanup": "completed",
+    "checks": [
+      {
+        "check": "real_old_signaling_host_allocation",
+        "status": "pass",
+        "allocated": true,
+        "reason": "allocation_success_integrity_verified",
+        "response_integrity": "verified"
+      },
+      {
+        "check": "real_old_signaling_viewer_allocation",
+        "status": "pass",
+        "allocated": true,
+        "reason": "allocation_success_integrity_verified",
+        "response_integrity": "verified"
+      },
+      {
+        "check": "real_old_issuer_new_coturn_host_half_sync_rejected",
+        "status": "pass",
+        "allocated": false,
+        "reason": "credential_rejected_401",
+        "response_integrity": "unavailable_on_auth_rejection"
+      },
+      {
+        "check": "real_old_issuer_new_coturn_viewer_half_sync_rejected",
+        "status": "pass",
+        "allocated": false,
+        "reason": "credential_rejected_401",
+        "response_integrity": "unavailable_on_auth_rejection"
+      },
+      {
+        "check": "real_new_signaling_host_allocation",
+        "status": "pass",
+        "allocated": true,
+        "reason": "allocation_success_integrity_verified",
+        "response_integrity": "verified"
+      },
+      {
+        "check": "real_new_signaling_viewer_allocation",
+        "status": "pass",
+        "allocated": true,
+        "reason": "allocation_success_integrity_verified",
+        "response_integrity": "verified"
+      },
+      {
+        "check": "real_new_coturn_rejects_old_host_credential",
+        "status": "pass",
+        "allocated": false,
+        "reason": "credential_rejected_401",
+        "response_integrity": "unavailable_on_auth_rejection"
+      },
+      {
+        "check": "real_new_coturn_rejects_old_viewer_credential",
+        "status": "pass",
+        "allocated": false,
+        "reason": "credential_rejected_401",
+        "response_integrity": "unavailable_on_auth_rejection"
+      },
+      {
+        "check": "real_rollback_signal_first_half_sync_host_rejected",
+        "status": "pass",
+        "allocated": false,
+        "reason": "credential_rejected_401",
+        "response_integrity": "unavailable_on_auth_rejection"
+      },
+      {
+        "check": "real_rollback_signal_first_half_sync_viewer_rejected",
+        "status": "pass",
+        "allocated": false,
+        "reason": "credential_rejected_401",
+        "response_integrity": "unavailable_on_auth_rejection"
+      },
+      {
+        "check": "real_rollback_host_allocation",
+        "status": "pass",
+        "allocated": true,
+        "reason": "allocation_success_integrity_verified",
+        "response_integrity": "verified"
+      },
+      {
+        "check": "real_rollback_viewer_allocation",
+        "status": "pass",
+        "allocated": true,
+        "reason": "allocation_success_integrity_verified",
+        "response_integrity": "verified"
+      },
+      {
+        "check": "real_rollback_rejects_new_host_credential",
+        "status": "pass",
+        "allocated": false,
+        "reason": "credential_rejected_401",
+        "response_integrity": "unavailable_on_auth_rejection"
+      },
+      {
+        "check": "real_rollback_rejects_new_viewer_credential",
+        "status": "pass",
+        "allocated": false,
+        "reason": "credential_rejected_401",
+        "response_integrity": "unavailable_on_auth_rejection"
+      },
+      {
+        "check": "private_test_deployment_isolation",
+        "status": "pass"
+      },
+      {
+        "check": "real_default_600_second_host_credential_expired",
+        "status": "pass",
+        "allocated": false,
+        "reason": "credential_rejected_401",
+        "response_integrity": "unavailable_on_auth_rejection"
+      },
+      {
+        "check": "real_default_600_second_viewer_credential_expired",
+        "status": "pass",
+        "allocated": false,
+        "reason": "credential_rejected_401",
+        "response_integrity": "unavailable_on_auth_rejection"
+      },
+      {
+        "check": "default_lifetime_elapsed",
+        "status": "pass",
+        "elapsed_seconds": 599.847,
+        "issued_to_check_seconds": 603.531,
+        "credential_expiry_unix_by_role": {
+          "host": 1797130979,
+          "viewer": 1797130979
+        },
+        "post_check_unix": 1797130982
+      },
+      {
+        "check": "real_fresh_host_credential_after_expiry_allocation",
+        "status": "pass",
+        "allocated": true,
+        "reason": "allocation_success_integrity_verified",
+        "response_integrity": "verified"
+      },
+      {
+        "check": "real_fresh_viewer_credential_after_expiry_allocation",
+        "status": "pass",
+        "allocated": true,
+        "reason": "allocation_success_integrity_verified",
+        "response_integrity": "verified"
+      }
+    ]
+  },
+  "secrets": {
+    "values_recorded": false,
+    "typed_into_shell_or_history": false,
+    "present_in_container_create_environment_or_command_arguments": false,
+    "temporary_directory_mode": "0700",
+    "temporary_credential_and_startup_config_files_mode": "0600",
+    "raw_logs_or_packets_saved": false,
+    "container_logging": "disabled",
+    "secret_visible_to_service_process_environment_during_runtime": true
+  },
+  "scope_limits": [
+    "public DNS, certificates, Internet ingress or firewall",
+    "ScreenBridge PAKE, ICE nomination, peer permissions, channel binding or relay payload",
+    "real device or production/preproduction deployment",
+    "independent security review"
+  ],
+  "cleanup": "completed; runner confirmed its labeled containers and internal network absent, and docker ps showed no residual containers",
+  "run_window_utc": {
+    "credentials_issued_at": "2026-12-13T02:52:59Z",
+    "credential_expiry_at": "2026-12-13T03:02:59Z",
+    "expired_credentials_checked_at": "2026-12-13T03:03:02Z",
+    "elapsed_wait_seconds": 599.847,
+    "issued_to_expired_check_seconds": 603.531
+  },
+  "validation": {
+    "credential_pair_allocation_checks": 20,
+    "connectivity_unittest_count": 52,
+    "openspec_strict_items_passed": 9,
+    "git_diff_check": "pass",
+    "python_compile": "pass"
+  }
+}

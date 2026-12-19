@@ -1,0 +1,24 @@
+{
+  "schema": "screenbridge.pinned-action-license-text-observation.v1",
+  "observed_at_utc": "2026-12-14T14:47:20Z",
+  "action_reference": "actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880",
+  "license_file": {
+    "url": "https://raw.githubusercontent.com/actions/setup-java/d1374f8ac74474200d16ef8ecee22c7ae7a51880/LICENSE",
+    "bytes": 1096,
+    "sha256": "7d070f6b64d9bcc530fe99cc21eaaa4b3c364e0b2d367d7735671fa202a03b32",
+    "first_nonempty_line": "The MIT License (MIT)",
+    "spdx_identifier_in_file": "not_present"
+  },
+  "inventory_binding": {
+    "report_path": "openspec/changes/production-deployment-and-delivery-acceptance/evidence/ci-supply-chain-reference-inventory-2026-12-14.json",
+    "report_sha256": "3d8d9d3846e5b17ba1dbbe1320398b520af94640a0863cf1ebea9b724e761f60",
+    "reported_status": "text_file_present_identifier_not_declared",
+    "reported_spdx_id": "NOASSERTION",
+    "approved": false
+  },
+  "limitations": [
+    "This records text at the pinned commit; it is not legal advice, a compatibility decision, or an approval.",
+    "It does not inventory setup-java transitive dependencies or prove the complete GitHub Actions runner image or shipped application composition.",
+    "Independent license/security review remains pending."
+  ]
+}

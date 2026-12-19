@@ -68,14 +68,14 @@ fn rejects_server_downgrade_to_standard_or_tls_only_protocols() {
 
 #[test]
 fn default_poc_certificate_policy_rejects_untrusted_certificates() {
-    let decision = pinned_certificate_decision(None);
+    let decision = pinned_certificate_decision("rdp.test:3389".into(), None);
     assert!(!decision(
         b"self-signed test certificate",
         "rdp.test:3389",
         "unknown issuer"
     ));
     let expected = screenbridge_rdp_connector::certificate_sha256(b"self-signed test certificate");
-    let pinned = pinned_certificate_decision(Some(expected));
+    let pinned = pinned_certificate_decision("rdp.test:3389".into(), Some(expected));
     assert!(pinned(
         b"self-signed test certificate",
         "rdp.test:3389",
@@ -86,6 +86,41 @@ fn default_poc_certificate_policy_rejects_untrusted_certificates() {
         "rdp.test:3389",
         "unknown issuer"
     ));
+    // Reusing a certificate at another host or port must require a new confirmation.
+    for endpoint in [
+        "other.test:3389",
+        "rdp.test:3390",
+        "RDP.test:3389",
+        "rdp.test:3389@other.test",
+    ] {
+        assert!(!pinned(
+            b"self-signed test certificate",
+            endpoint,
+            "unknown issuer"
+        ));
+    }
+}
+
+#[test]
+fn certificate_confirmation_is_exactly_scoped_to_ipv6_host_port_and_valid_fingerprint() {
+    let der = b"same certificate offered at multiple endpoints";
+    let hash = screenbridge_rdp_connector::certificate_sha256(der);
+    let pinned =
+        pinned_certificate_decision("[2001:db8::1]:3389".into(), Some(hash.to_uppercase()));
+    assert!(pinned(der, "[2001:db8::1]:3389", "untrusted"));
+    assert!(!pinned(der, "[2001:db8::2]:3389", "untrusted"));
+    assert!(!pinned(der, "[2001:db8::1]:3390", "untrusted"));
+    for malformed in [
+        String::new(),
+        format!(" {hash}"),
+        format!("{hash} "),
+        "g".repeat(64),
+    ] {
+        assert!(!pinned_certificate_decision(
+            "host:3389".into(),
+            Some(malformed)
+        )(der, "host:3389", "untrusted"));
+    }
 }
 
 #[test]
@@ -137,6 +172,7 @@ fn refuses_input_when_rdp_server_did_not_negotiate_input_support() {
     assert!(encode_input(RdpInput::MouseMove { x: 1, y: 2 }, false,).is_err());
 }
 
+#[allow(deprecated)] // Test values include the compatibility field required by IronRDP's public Config struct.
 fn test_config(enable_tls: bool, enable_credssp: bool) -> Config {
     Config {
         desktop_size: DesktopSize {
@@ -179,6 +215,7 @@ fn test_config(enable_tls: bool, enable_credssp: bool) -> Config {
         autologon: false,
         enable_audio_playback: false,
         enable_audio_capture: false,
+        audio_playback_mode: Some(ironrdp_connector::AudioPlaybackMode::Disabled),
         performance_flags: PerformanceFlags::default(),
         license_cache: None,
         timezone_info: TimezoneInfo::default(),
@@ -187,5 +224,6 @@ fn test_config(enable_tls: bool, enable_credssp: bool) -> Config {
         pointer_software_rendering: false,
         multitransport_flags: None,
         support_dyn_vc_gfx_protocol: false,
+        rdp_version: ironrdp_pdu::gcc::RdpVersion::V5_PLUS,
     }
 }

@@ -10,6 +10,7 @@ description = "ScreenBridge main window, settings and tray (GPUI), shared by mac
 [dependencies]
 screenbridge-core = { path = "../core" }
 anyhow = "1"
+zeroize = "1"
 # 导出日志: local time for the file name, and the zip (both already in the tree through GPUI).
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 crc32fast = "1"

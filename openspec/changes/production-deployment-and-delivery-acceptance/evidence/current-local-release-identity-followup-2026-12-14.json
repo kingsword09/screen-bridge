@@ -1,0 +1,189 @@
+{
+  "schema": "screenbridge.current-local-release-identity-followup.v1",
+  "observed_at_utc": "2026-12-14T14:04:06Z",
+  "scope": "当前源码身份配置与磁盘上现存的本机发布候选；不安装、不签名、不启动设备或应用。",
+  "source_configuration": {
+    "tool_sha256": "711baddfffee213ec81ca437e76d1e6a2952ec6a432f1c9a8500fa063af9b3d4",
+    "configuration_valid": true,
+    "scope": "source_configuration_only",
+    "checks_by_status": {
+      "pass": 36
+    },
+    "platforms": [
+      "android",
+      "ios",
+      "macos",
+      "windows"
+    ],
+    "release_signature_fingerprints": "not_checked",
+    "installer_and_ipa_artifacts": "not_checked",
+    "installed_upgrade_behavior": "not_checked",
+    "ios_provisioned_app_groups_and_signed_entitlements": "not_checked"
+  },
+  "macos": {
+    "inspection_exit_code": 0,
+    "artifacts_valid": true,
+    "scope": "local_desktop_artifact_metadata_only",
+    "artifacts": [
+      {
+        "platform": "macos",
+        "variant": "app_bundle",
+        "version": "0.5.0",
+        "build": "202612121741",
+        "executable": "ScreenBridge",
+        "architectures": [
+          "arm64"
+        ],
+        "signature_status": "adhoc",
+        "sha256": "9b3f02a27013796e8427d95c442305baad22a8f1d5d60830e44567be10ed3411",
+        "bytes": 22732768
+      },
+      {
+        "platform": "macos",
+        "variant": "installer_pkg",
+        "version": "0.5.0",
+        "install_location": "/Applications",
+        "payload_version": "0.5.0",
+        "payload_executable_sha256": "9b3f02a27013796e8427d95c442305baad22a8f1d5d60830e44567be10ed3411",
+        "payload_signature_status": "adhoc",
+        "payload_architectures": [
+          "arm64"
+        ],
+        "signature_status": "unsigned",
+        "sha256": "58020c116563945d871f230252bd92902ab35530892e5c5c5c5371669434ec14",
+        "bytes": 10246273
+      }
+    ],
+    "release_signing_lineage": "not_checked",
+    "installed_upgrade_behavior": "not_checked",
+    "identity_inspection_report_path": "current-macos-artifact-identity-2026-12-14.json",
+    "identity_inspection_report_sha256": "589c9890a1e4644c700dc3103521edf879eeb85d09d6c4d4c61d05722682a0f4"
+  },
+  "android": {
+    "debug_inspection_exit_code": 0,
+    "debug_artifacts_valid": true,
+    "debug_artifacts": [
+      {
+        "status": "pass",
+        "platform": "android",
+        "variant": "controller",
+        "sha256": "423e821531644dfc029bcf0ace7afd34c2537dc9469eb53fa1a765fbfc669fb4",
+        "version": "0.1.0",
+        "build": 100,
+        "metadata_status": "matches_source",
+        "debuggable": true,
+        "signature_status": "verified",
+        "signer_scope": "debug_artifact_only",
+        "established_release_signer": "not_checked",
+        "installed_upgrade_behavior": "not_checked"
+      },
+      {
+        "status": "pass",
+        "platform": "android",
+        "variant": "agent",
+        "sha256": "4e20f2a21da694d692200227260c96639617805b351b8051c5789c42a189aec9",
+        "version": "0.1.0-agent",
+        "build": 100,
+        "metadata_status": "matches_source",
+        "debuggable": true,
+        "signature_status": "verified",
+        "signer_scope": "debug_artifact_only",
+        "established_release_signer": "not_checked",
+        "installed_upgrade_behavior": "not_checked"
+      }
+    ],
+    "release_inspection_exit_code": 1,
+    "release_artifacts_valid": false,
+    "release_artifacts": [
+      {
+        "platform": "android",
+        "variant": "controller",
+        "status": "fail",
+        "reason": "apk_signature_missing"
+      },
+      {
+        "platform": "android",
+        "variant": "agent",
+        "status": "fail",
+        "reason": "apk_signature_missing"
+      }
+    ],
+    "release_readiness": "Controller/Agent APK metadata is inspectable but the actual packages are unsigned; inspector reports apk_signature_missing.",
+    "device_install_upgrade": "not_checked",
+    "media_acceptance": "not_checked"
+  },
+  "ios": {
+    "inspection_exit_code": 0,
+    "artifacts_valid": true,
+    "artifacts": [
+      {
+        "status": "pass",
+        "platform": "ios",
+        "variant": "iphone_ipad_unsigned",
+        "sha256": "502ab689cf57114f3b916638088426b2d44eff22cf760d85789feded60d9a14e",
+        "version": "0.1.0",
+        "build": "100",
+        "metadata_status": "matches_source",
+        "signature_status": "unsigned",
+        "signature_evidence": "no_embedded_macho_code_signature_or_signature_resource",
+        "macho_binaries_inspected": 2,
+        "provisioning_profile_present": false,
+        "provisioned_app_groups_and_keychain": "not_checked",
+        "installed_upgrade_behavior": "not_checked"
+      }
+    ],
+    "device_install_upgrade": "not_checked",
+    "replaykit_or_media_acceptance": "not_checked"
+  },
+  "windows": {
+    "expected_current_dist_outputs": [
+      {
+        "path": "dist/screenbridge.exe",
+        "present": false
+      },
+      {
+        "path": "dist/screenbridge-setup.exe",
+        "present": false
+      }
+    ],
+    "current_screenbridge_windows_pe_or_installer": "not_present_in_package_script_dist_outputs"
+  },
+  "artifact_file_hashes": {
+    "mobile/android/app/build/outputs/apk/controller/debug/app-controller-debug.apk": {
+      "bytes": 32380460,
+      "sha256": "423e821531644dfc029bcf0ace7afd34c2537dc9469eb53fa1a765fbfc669fb4"
+    },
+    "mobile/android/app/build/outputs/apk/agent/debug/app-agent-debug.apk": {
+      "bytes": 52090412,
+      "sha256": "4e20f2a21da694d692200227260c96639617805b351b8051c5789c42a189aec9"
+    },
+    "mobile/android/app/build/outputs/apk/controller/release/app-controller-release-unsigned.apk": {
+      "bytes": 22390873,
+      "sha256": "f8362c42529387320c75d7a4d3ef49dfdb8311c31dd594c1be8c42460de22418"
+    },
+    "mobile/android/app/build/outputs/apk/agent/release/app-agent-release-unsigned.apk": {
+      "bytes": 38283129,
+      "sha256": "6c055a8764475e89cff1229ce83e1c0ddc40c47e3299710c3cc2b05f7cd0f05b"
+    },
+    "dist/screenbridge-ios-0.1.0-unsigned.ipa": {
+      "bytes": 3568744,
+      "sha256": "502ab689cf57114f3b916638088426b2d44eff22cf760d85789feded60d9a14e"
+    },
+    "dist/screenbridge-macos-arm64.pkg": {
+      "bytes": 10246273,
+      "sha256": "58020c116563945d871f230252bd92902ab35530892e5c5c5c5371669434ec14"
+    }
+  },
+  "validation": {
+    "release_identity_fixture_tests": "15 项通过",
+    "mobile_artifact_inspector_tests": "17 项通过",
+    "desktop_artifact_inspector_tests": "10 项通过"
+  },
+  "limitations": [
+    "macOS 应用仅 ad-hoc 签名，PKG unsigned；未验证 Developer ID 发布血缘或升级。",
+    "Android Debug signer 只代表 Debug artifact；Release APK unsigned，未验证正式签名或升级。",
+    "iOS IPA unsigned 且无 provisioning profile；未安装或运行 ReplayKit。",
+    "本机预期 dist 路径没有当前 ScreenBridge Windows EXE/setup；历史 Windows artifact 不计入本次候选。",
+    "源配置检查通过与上述只读包元数据检查均不证明远端 CI、真实设备、受支持版本升级或独立安全审阅。"
+  ]
+}

@@ -2,6 +2,7 @@
 
 use crate::net::Params;
 use serde::{Deserialize, Serialize};
+use std::io::Write;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
@@ -254,6 +255,155 @@ pub struct SavedHost {
     pub os: Option<u8>,
 }
 
+/// Protocol selected for a desktop connection. This is independent of the ScreenBridge v3 network
+/// path policy: RDP and Apple Screen Sharing targets do not participate in ScreenBridge ICE/TURN.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ConnectionProtocol {
+    #[default]
+    #[serde(rename = "screenbridge")]
+    ScreenBridge,
+    WindowsRdp,
+    AppleScreenSharing,
+}
+
+impl ConnectionProtocol {
+    pub const ALL: [Self; 3] = [Self::ScreenBridge, Self::WindowsRdp, Self::AppleScreenSharing];
+
+    pub const fn default_port(self) -> u16 {
+        match self {
+            Self::ScreenBridge => crate::proto::DEFAULT_PORT,
+            Self::WindowsRdp => 3389,
+            Self::AppleScreenSharing => 5900,
+        }
+    }
+}
+
+/// Persistable, non-secret destination fields for a desktop connector.
+///
+/// Compatibility usernames and passwords deliberately do not belong here. They are supplied to
+/// the selected connector through [`ProtocolCredentials`] for the lifetime of that connection.
+/// `network_path` is also deliberately absent: it applies only to ScreenBridge signaling and is
+/// never inferred from the selected protocol.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ConnectionTarget {
+    pub protocol: ConnectionProtocol,
+    pub endpoint: String,
+    /// None selects the protocol's standard port.
+    pub port: Option<u16>,
+    /// ScreenBridge display selection; compatibility connectors may ignore it.
+    pub display_id: u32,
+}
+
+impl Default for ConnectionTarget {
+    fn default() -> Self {
+        Self {
+            protocol: ConnectionProtocol::ScreenBridge,
+            endpoint: String::new(),
+            port: None,
+            display_id: 0,
+        }
+    }
+}
+
+impl ConnectionTarget {
+    pub fn effective_port(&self) -> u16 {
+        self.port.unwrap_or_else(|| self.protocol.default_port())
+    }
+
+    pub fn validate(&self) -> Result<(), &'static str> {
+        if self.endpoint.trim().is_empty() {
+            return Err("连接地址不能为空");
+        }
+        if self.port == Some(0) {
+            return Err("连接端口必须大于 0");
+        }
+        if !valid_connection_host(&self.endpoint) {
+            return Err("请输入主机名或 IP；地址不能包含 URL、凭据或路径");
+        }
+        Ok(())
+    }
+}
+
+/// Parse a bare host/IP with an optional port, never a URI or userinfo-bearing URL.
+/// Keeping this boundary shared with persisted targets prevents pasted credentials from
+/// entering config while the user is editing a connection form.
+pub fn parse_connection_endpoint(input: &str, default_port: u16) -> Option<(String, u16)> {
+    if default_port == 0 || input.chars().any(char::is_control) {
+        return None;
+    }
+    let input = input.trim();
+    if input.is_empty() {
+        return None;
+    }
+    let (host, port) = if let Some(rest) = input.strip_prefix('[') {
+        let (host, tail) = rest.split_once(']')?;
+        host.parse::<std::net::Ipv6Addr>().ok()?;
+        let port = if tail.is_empty() {
+            default_port
+        } else {
+            tail.strip_prefix(':')?.parse::<u16>().ok()?
+        };
+        (host, port)
+    } else if input.matches(':').count() > 1 {
+        // A bare IPv6 address has no unambiguous appended port; brackets are required for one.
+        input.parse::<std::net::Ipv6Addr>().ok()?;
+        (input, default_port)
+    } else if let Some((host, port)) = input.rsplit_once(':') {
+        (host.trim(), port.parse::<u16>().ok()?)
+    } else {
+        (input, default_port)
+    };
+    (port > 0 && valid_connection_host(host)).then(|| (host.to_string(), port))
+}
+
+fn valid_connection_host(host: &str) -> bool {
+    if host.is_empty() || host.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return false;
+    }
+    if host.parse::<std::net::IpAddr>().is_ok() {
+        return true;
+    }
+    let name = host.strip_suffix('.').unwrap_or(host);
+    if name.is_empty() || name.len() > 253 || name.bytes().all(|c| c.is_ascii_digit() || c == b'.') {
+        return false;
+    }
+    name.split('.').all(|label| {
+        !label.is_empty()
+            && label.len() <= 63
+            && label.as_bytes()[0].is_ascii_alphanumeric()
+            && label.as_bytes()[label.len() - 1].is_ascii_alphanumeric()
+            && label.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')
+    })
+}
+
+/// Short-lived credentials passed only to the selected protocol connector.
+///
+/// This type intentionally does not implement `Serialize`, `Deserialize`, `Debug`, or `Clone`, so
+/// it cannot accidentally enter config JSON, diagnostics, or a second connector's auth flow.
+pub struct ProtocolCredentials {
+    username: Option<zeroize::Zeroizing<String>>,
+    password: zeroize::Zeroizing<String>,
+}
+
+impl ProtocolCredentials {
+    pub fn new(username: Option<String>, password: String) -> Self {
+        Self {
+            username: username.map(zeroize::Zeroizing::new),
+            password: zeroize::Zeroizing::new(password),
+        }
+    }
+
+    pub fn username(&self) -> Option<&str> {
+        self.username.as_deref().map(String::as_str)
+    }
+
+    pub fn password(&self) -> &str {
+        self.password.as_str()
+    }
+}
+
 /// This computer as a host ("允许被控").
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
@@ -346,6 +496,9 @@ pub struct Config {
     pub settings: Settings,
     /// Recently used hosts, newest first.
     pub hosts: Vec<SavedHost>,
+    /// Current non-secret protocol/endpoint selection. Missing in older configs, which means the
+    /// existing ScreenBridge saved-host and password flow remains the default.
+    pub connection_target: ConnectionTarget,
     pub host: HostConfig,
     pub ui: UiConfig,
 }
@@ -402,18 +555,56 @@ pub fn privacy_image_bytes() -> Option<Vec<u8>> {
 
 fn write_atomic(dst: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
     static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
-    if let Some(dir) = dst.parent() {
-        let _ = std::fs::create_dir_all(dir);
-    }
-    let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+    write_atomic_with(dst, &TMP_SEQ, |file| file.write_all(bytes))
+}
+
+fn atomic_temp_path(dst: &std::path::Path, seq: u64) -> PathBuf {
     let name = dst.file_name().and_then(|n| n.to_str()).unwrap_or("tmp");
-    let tmp = dst.with_file_name(format!(".{name}.{}.{seq}.tmp", std::process::id()));
-    std::fs::write(&tmp, bytes)?;
-    if let Err(e) = std::fs::rename(&tmp, dst) {
-        let _ = std::fs::remove_file(&tmp);
-        return Err(e);
+    dst.with_file_name(format!(".{name}.{}.{seq}.tmp", std::process::id()))
+}
+
+fn write_atomic_with(
+    dst: &std::path::Path,
+    sequence: &AtomicU64,
+    write: impl FnOnce(&mut std::fs::File) -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    if let Some(dir) = dst.parent().filter(|dir| !dir.as_os_str().is_empty()) {
+        std::fs::create_dir_all(dir)?;
     }
-    Ok(())
+    // The caller's data directory remains the trust boundary. create_new atomically rejects
+    // existing files and symlinks. Never truncate or clean up a colliding path: it was not
+    // created by this write. Keep retries bounded.
+    for _ in 0..64 {
+        let tmp = atomic_temp_path(dst, sequence.fetch_add(1, Ordering::Relaxed));
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        // Config contains saved passwords. Apply Unix permissions at creation, before bytes
+        // are written; rename preserves these permissions even for an older, broader file.
+        // Windows uses the existing parent directory's inherited ACL; no custom ACL is set.
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let mut file = match options.open(&tmp) {
+            Ok(file) => file,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => return Err(error),
+        };
+        let result = write(&mut file);
+        // Release the handle before rename/removal for Windows. The temporary file is in the
+        // destination directory, so a successful rename commits the complete replacement.
+        drop(file);
+        let result = result.and_then(|()| std::fs::rename(&tmp, dst));
+        if result.is_err() {
+            let _ = std::fs::remove_file(&tmp);
+        }
+        return result;
+    }
+    Err(std::io::Error::new(
+        std::io::ErrorKind::AlreadyExists,
+        "could not create a fresh temporary settings file",
+    ))
 }
 
 /// Saves `bytes` as the viewer's privacy-screen picture (or removes it when None).
@@ -570,6 +761,189 @@ mod tests {
         ))
     }
 
+    struct AtomicWriteFixture(PathBuf);
+
+    impl AtomicWriteFixture {
+        fn new(tag: &str) -> Self {
+            for _ in 0..64 {
+                let path = temp_dir(tag);
+                #[cfg(unix)]
+                let created = {
+                    use std::os::unix::fs::DirBuilderExt;
+                    let mut builder = std::fs::DirBuilder::new();
+                    builder.mode(0o700);
+                    builder.create(&path)
+                };
+                #[cfg(not(unix))]
+                let created = std::fs::create_dir(&path);
+                match created {
+                    Ok(()) => return Self(path),
+                    Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                    Err(error) => panic!("cannot create isolated config fixture: {error}"),
+                }
+            }
+            panic!("cannot create a fresh isolated config fixture");
+        }
+    }
+
+    impl Drop for AtomicWriteFixture {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn atomic_write_preserves_config_and_remembered_hosts() {
+        let fixture = AtomicWriteFixture::new("atomic-round-trip");
+        let dst = fixture.0.join("settings/config.json");
+        let mut config = Config::default();
+        config.host.password = "synthetic local host secret".into();
+        config.settings.fps = 60;
+        config.remember(SavedHost {
+            addr: "192.0.2.10".into(),
+            port: 47800,
+            name: "before".into(),
+            password: "synthetic old secret".into(),
+            ..SavedHost::default()
+        });
+        write_atomic(&dst, &serde_json::to_vec(&config).unwrap()).unwrap();
+        config.remember(SavedHost {
+            addr: "192.0.2.10".into(),
+            port: 47800,
+            name: "after".into(),
+            password: "synthetic remembered secret".into(),
+            display_id: 2,
+            last_used: 42,
+            ..SavedHost::default()
+        });
+        write_atomic(&dst, &serde_json::to_vec_pretty(&config).unwrap()).unwrap();
+        let loaded: Config = serde_json::from_slice(&std::fs::read(&dst).unwrap()).unwrap();
+        assert_eq!(loaded.hosts.len(), 1);
+        assert_eq!(
+            serde_json::to_value(loaded).unwrap(),
+            serde_json::to_value(config).unwrap()
+        );
+        assert_eq!(std::fs::read_dir(dst.parent().unwrap()).unwrap().count(), 1);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn atomic_write_creates_private_temp_and_replacement_before_writing() {
+        use std::os::unix::fs::PermissionsExt;
+        let fixture = AtomicWriteFixture::new("atomic-private");
+        let dst = fixture.0.join("config.json");
+        std::fs::write(&dst, b"old config").unwrap();
+        std::fs::set_permissions(&dst, std::fs::Permissions::from_mode(0o644)).unwrap();
+        write_atomic_with(&dst, &AtomicU64::new(0), |file| {
+            assert_eq!(file.metadata()?.permissions().mode() & 0o777, 0o600);
+            file.write_all(b"private replacement")
+        })
+        .unwrap();
+        assert_eq!(
+            std::fs::metadata(&dst).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+        assert_eq!(std::fs::read(&dst).unwrap(), b"private replacement");
+    }
+
+    #[test]
+    fn atomic_write_skips_existing_files_without_modifying_them() {
+        let fixture = AtomicWriteFixture::new("atomic-collisions");
+        let dst = fixture.0.join("config.json");
+        let collision_file = atomic_temp_path(&dst, 0);
+        let second_collision = atomic_temp_path(&dst, 1);
+        std::fs::write(&collision_file, b"do not truncate").unwrap();
+        std::fs::write(&second_collision, b"keep second collision").unwrap();
+        write_atomic_with(&dst, &AtomicU64::new(0), |file| file.write_all(b"new config")).unwrap();
+        assert_eq!(std::fs::read(&collision_file).unwrap(), b"do not truncate");
+        assert_eq!(std::fs::read(&second_collision).unwrap(), b"keep second collision");
+        assert_eq!(std::fs::read(&dst).unwrap(), b"new config");
+        assert_eq!(std::fs::read_dir(&fixture.0).unwrap().count(), 3);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn atomic_write_never_follows_preexisting_temp_or_destination_symlinks() {
+        use std::os::unix::fs::symlink;
+        let fixture = AtomicWriteFixture::new("atomic-symlinks");
+        let dst = fixture.0.join("config.json");
+        let other = fixture.0.join("other-file");
+        let missing = fixture.0.join("must-stay-missing");
+        let collision = atomic_temp_path(&dst, 0);
+        let dangling_collision = atomic_temp_path(&dst, 1);
+        std::fs::write(&other, b"do not overwrite").unwrap();
+        symlink(&other, &collision).unwrap();
+        symlink(&missing, &dangling_collision).unwrap();
+        symlink(&other, &dst).unwrap();
+        write_atomic_with(&dst, &AtomicU64::new(0), |file| file.write_all(b"new config")).unwrap();
+        assert_eq!(std::fs::read(&other).unwrap(), b"do not overwrite");
+        assert!(!missing.exists());
+        assert_eq!(std::fs::read_link(&collision).unwrap(), other);
+        assert_eq!(std::fs::read_link(&dangling_collision).unwrap(), missing);
+        assert!(std::fs::symlink_metadata(&dst).unwrap().is_file());
+        assert_eq!(std::fs::read(&dst).unwrap(), b"new config");
+    }
+
+    #[test]
+    fn atomic_write_failure_keeps_old_config_and_cleans_only_its_temp() {
+        let fixture = AtomicWriteFixture::new("atomic-write-error");
+        let dst = fixture.0.join("config.json");
+        let collision = atomic_temp_path(&dst, 0);
+        std::fs::write(&dst, b"old config").unwrap();
+        std::fs::write(&collision, b"keep collision").unwrap();
+        let error = write_atomic_with(&dst, &AtomicU64::new(0), |file| {
+            file.write_all(b"partial new config")?;
+            Err(std::io::Error::new(
+                std::io::ErrorKind::Other,
+                "injected fixture write failure",
+            ))
+        })
+        .unwrap_err();
+        assert_eq!(error.kind(), std::io::ErrorKind::Other);
+        assert_eq!(std::fs::read(&dst).unwrap(), b"old config");
+        assert_eq!(std::fs::read(&collision).unwrap(), b"keep collision");
+        assert!(!atomic_temp_path(&dst, 1).exists());
+        assert_eq!(std::fs::read_dir(&fixture.0).unwrap().count(), 2);
+    }
+
+    #[test]
+    fn atomic_write_rename_failure_keeps_destination_and_cleans_only_its_temp() {
+        let fixture = AtomicWriteFixture::new("atomic-rename-error");
+        let dst = fixture.0.join("config.json");
+        let collision = atomic_temp_path(&dst, 0);
+        std::fs::create_dir(&dst).unwrap();
+        std::fs::write(dst.join("keep"), b"existing destination").unwrap();
+        std::fs::write(&collision, b"keep collision").unwrap();
+        assert!(write_atomic_with(&dst, &AtomicU64::new(0), |file| {
+            file.write_all(b"new config")
+        })
+        .is_err());
+        assert_eq!(std::fs::read(dst.join("keep")).unwrap(), b"existing destination");
+        assert_eq!(std::fs::read(&collision).unwrap(), b"keep collision");
+        assert!(!atomic_temp_path(&dst, 1).exists());
+        assert_eq!(std::fs::read_dir(&fixture.0).unwrap().count(), 2);
+    }
+
+    #[test]
+    fn atomic_write_collision_limit_leaves_every_existing_path_untouched() {
+        let fixture = AtomicWriteFixture::new("atomic-collision-limit");
+        let dst = fixture.0.join("config.json");
+        std::fs::write(&dst, b"old config").unwrap();
+        for seq in 0..64 {
+            std::fs::write(atomic_temp_path(&dst, seq), b"keep collision").unwrap();
+        }
+        let error = write_atomic_with(&dst, &AtomicU64::new(0), |_| {
+            panic!("a colliding path must never be opened for writing");
+        })
+        .unwrap_err();
+        assert_eq!(error.kind(), std::io::ErrorKind::AlreadyExists);
+        assert_eq!(std::fs::read(&dst).unwrap(), b"old config");
+        for seq in 0..64 {
+            assert_eq!(std::fs::read(atomic_temp_path(&dst, seq)).unwrap(), b"keep collision");
+        }
+        assert_eq!(std::fs::read_dir(&fixture.0).unwrap().count(), 65);
+    }
+
     #[test]
     fn migrates_legacy_data_directory_without_overwriting_current_data() {
         let base = temp_dir("migration");
@@ -637,6 +1011,110 @@ mod tests {
         let cfg: Config = serde_json::from_str(r#"{"settings":{"fps":60}}"#).unwrap();
         assert_eq!(cfg.settings.fps, 60);
         assert!(!cfg.settings.chroma_444);
+    }
+
+    #[test]
+    fn legacy_config_without_protocol_keeps_screenbridge_hosts_and_credentials() {
+        let cfg: Config = serde_json::from_str(
+            r#"{"settings":{"fps":60},"hosts":[{"addr":"192.0.2.10","port":47800,"name":"desk","password":"legacy-secret","display_id":2,"last_used":42,"os":1}]}"#,
+        )
+        .unwrap();
+
+        assert_eq!(cfg.connection_target.protocol, ConnectionProtocol::ScreenBridge);
+        assert_eq!(cfg.connection_target.effective_port(), crate::proto::DEFAULT_PORT);
+        assert_eq!(cfg.hosts.len(), 1);
+        assert_eq!(cfg.hosts[0].addr, "192.0.2.10");
+        assert_eq!(cfg.hosts[0].port, 47800);
+        assert_eq!(cfg.hosts[0].password, "legacy-secret");
+        assert_eq!(cfg.hosts[0].display_id, 2);
+        assert_eq!(cfg.settings.fps, 60);
+        assert_eq!(crate::signaling::NetworkPathPolicy::default(), crate::signaling::NetworkPathPolicy::Auto);
+    }
+
+    #[test]
+    fn connection_targets_round_trip_without_network_policy_or_credentials() {
+        for (protocol, endpoint, port) in [
+            (ConnectionProtocol::ScreenBridge, "192.0.2.10", 47800),
+            (ConnectionProtocol::WindowsRdp, "rdp.example.test", 3389),
+            (ConnectionProtocol::AppleScreenSharing, "mac.example.test", 5900),
+        ] {
+            let target = ConnectionTarget {
+                protocol,
+                endpoint: endpoint.into(),
+                port: None,
+                display_id: 0,
+            };
+            let encoded = serde_json::to_value(&target).unwrap();
+            assert_eq!(encoded["protocol"], serde_json::to_value(protocol).unwrap());
+            assert!(encoded.get("network_path").is_none());
+            assert!(encoded.get("password").is_none());
+            assert_eq!(serde_json::from_value::<ConnectionTarget>(encoded).unwrap(), target);
+            assert_eq!(target.effective_port(), port);
+        }
+
+        let legacy_target: ConnectionTarget =
+            serde_json::from_str(r#"{"endpoint":"192.0.2.10"}"#).unwrap();
+        assert_eq!(legacy_target.protocol, ConnectionProtocol::ScreenBridge);
+        assert_eq!(legacy_target.effective_port(), crate::proto::DEFAULT_PORT);
+    }
+
+    #[test]
+    fn protocol_credentials_are_ephemeral_and_target_validation_is_protocol_neutral() {
+        let credentials = ProtocolCredentials::new(Some("DOMAIN\\user".into()), "secret".into());
+        assert_eq!(credentials.username(), Some("DOMAIN\\user"));
+        assert_eq!(credentials.password(), "secret");
+
+        assert_eq!(ConnectionTarget::default().validate(), Err("连接地址不能为空"));
+        let mut target = ConnectionTarget {
+            protocol: ConnectionProtocol::WindowsRdp,
+            endpoint: "rdp.example.test".into(),
+            port: Some(0),
+            display_id: 0,
+        };
+        assert_eq!(target.validate(), Err("连接端口必须大于 0"));
+        target.port = Some(3389);
+        assert_eq!(target.validate(), Ok(()));
+    }
+
+    #[test]
+    fn connection_endpoint_parser_accepts_only_bare_hosts_and_unambiguous_ports() {
+        for (input, host, port) in [
+            (" desk.example.test ", "desk.example.test", 3389),
+            ("desk.local:5900", "desk.local", 5900),
+            ("localhost:47800", "localhost", 47800),
+            ("192.0.2.7", "192.0.2.7", 3389),
+            ("[2001:db8::7]:5900", "2001:db8::7", 5900),
+            ("[2001:db8::7]", "2001:db8::7", 3389),
+            ("2001:db8::7", "2001:db8::7", 3389),
+        ] {
+            assert_eq!(parse_connection_endpoint(input, 3389), Some((host.into(), port)));
+        }
+    }
+
+    #[test]
+    fn connection_endpoint_parser_rejects_credentials_uris_and_incomplete_input() {
+        for input in [
+            "", " ", ":5900", "host:", "host:0", "host:65536", "host:notaport",
+            "vnc://alice:secret@host:5900", "rdp://host", "alice:secret@host:5900",
+            "alice@host", "host/path", "host?token=secret", "host#secret", "host%40secret",
+            "host\\path", "host\n", "\thost", "host name", "a:b:c", "[host]:5900",
+            "[::1]:", "[::1]:0", "[::1]extra", "[::1", "::1]", "999.1.2.3",
+        ] {
+            assert_eq!(parse_connection_endpoint(input, 3389), None, "invalid endpoint accepted");
+        }
+        assert_eq!(parse_connection_endpoint("host", 0), None);
+    }
+
+    #[test]
+    fn persisted_connection_target_rejects_embedded_credentials_and_ports() {
+        for endpoint in ["vnc://alice:secret@host:5900", "alice@host", "host:5900", "host/path", "host\n"] {
+            let target = ConnectionTarget {
+                protocol: ConnectionProtocol::AppleScreenSharing,
+                endpoint: endpoint.into(),
+                ..ConnectionTarget::default()
+            };
+            assert!(target.validate().is_err());
+        }
     }
 
     #[test]

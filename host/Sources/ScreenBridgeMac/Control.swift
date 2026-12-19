@@ -494,6 +494,7 @@ final class Session {
         DisplayInfo.encode(displays, into: &w)
         w.str8(computerName())
         w.u8(P.osMac)   // trailer: host OS (older clients stop reading before it)
+        if MacTrackpad.available { w.u8(0x54); w.u8(0x50); w.u8(1) }
         send(P.helloAck, w.bytes)
         if result.codecFallback {
             send(P.hostNotice, Array("HEVC 编码器未输出视频帧，已自动回退到 H.264。".utf8))
@@ -1296,6 +1297,10 @@ final class Session {
         case P.mouseButton:
             guard let b = r.u8(), let d = r.u8(), let x = r.u16(), let y = r.u16() else { return }
             inj?.mouseButton(b, down: d & 1 != 0, x: x, y: y, atCurrent: d & 2 != 0)
+        case P.trackpad:
+            if MacTrackpad.available, let packet = MacTrackpad.Packet(payload) {
+                inj?.trackpad(packet)
+            }
         case P.scroll:
             guard let dx = r.i16(), let dy = r.i16() else { return }
             inj?.scroll(dx: dx, dy: dy)

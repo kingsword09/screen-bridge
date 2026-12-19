@@ -614,7 +614,7 @@ fun SessionControlSidebar(
     val hevc444Supported = uiState.codecSummary?.hevc444Available == true
     val settings = session.settings
     val differentOs = session.info.hostOs == ScreenBridgeNative.OS_MAC
-    val viewOnly = session.info.hostOs == ScreenBridgeNative.OS_ANDROID
+    val viewOnly = session.info.isViewOnly
     val privacyImagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent(),
     ) { uri ->
@@ -714,7 +714,7 @@ fun SessionControlSidebar(
                             SmallTitle(text = "只读屏幕共享")
                             Card(modifier = Modifier.fillMaxWidth()) {
                                 Text(
-                                    text = "Android Agent 当前只发送屏幕画面。系统没有授予或当前版本没有实现远程触控、键盘、音频和文件控制。",
+                                    text = "移动屏幕共享端当前只发送屏幕画面。系统没有授予或当前版本没有实现远程触控、键盘、音频和文件控制。",
                                     modifier = Modifier.padding(14.dp),
                                     fontSize = 13.sp,
                                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -765,6 +765,31 @@ fun SessionControlSidebar(
                                         engine.updateMobilePrefs { it.copy(sensitivity = snapped) }
                                     },
                                 )
+                            }
+                            if (session.info.macTrackpad && mobilePrefs.touchMode == TouchMode.Trackpad && !session.gameMode) {
+                                SwitchPreference(
+                                    title = "Mac 多指手势",
+                                    summary = "双指捏合、旋转和双击作用于远端应用。三指轻点查词，三指或四指滑动管理窗口与空间。",
+                                    checked = mobilePrefs.macGestures,
+                                    onCheckedChange = { on ->
+                                        if (on) onResetZoom()
+                                        engine.updateMobilePrefs { it.copy(macGestures = on) }
+                                    },
+                                )
+                                if (mobilePrefs.macGestures) {
+                                    SwitchPreference(
+                                        title = "三指拖移",
+                                        summary = "开启后用四指切换空间和窗口",
+                                        checked = mobilePrefs.macThreeFingerDrag,
+                                        onCheckedChange = { on -> engine.updateMobilePrefs { it.copy(macThreeFingerDrag = on) } },
+                                    )
+                                    SwitchPreference(
+                                        title = "双指横扫翻页",
+                                        summary = "用 ⌘[ 和 ⌘] 前后导航，关闭时横向滚动",
+                                        checked = mobilePrefs.macSwipePages,
+                                        onCheckedChange = { on -> engine.updateMobilePrefs { it.copy(macSwipePages = on) } },
+                                    )
+                                }
                             }
                             SwitchPreference(
                                 title = "键盘与修饰条",

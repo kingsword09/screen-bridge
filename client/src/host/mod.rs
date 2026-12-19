@@ -6,14 +6,14 @@
 
 mod adapt;
 mod audio;
-mod capture;
+pub(crate) mod capture;
 mod clipboard;
 mod cursor;
 mod desktop;
 pub(crate) mod display_off;
-mod displays;
+pub(crate) mod displays;
 mod encoder;
-mod input;
+pub(crate) mod input;
 pub(crate) use input::self_elevated;
 mod nvenc;
 mod power;

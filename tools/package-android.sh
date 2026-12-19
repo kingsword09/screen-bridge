@@ -28,7 +28,7 @@ printf 'sdk.dir=%s\n' "$ANDROID_HOME" > "$ANDROID_DIR/local.properties"
 controller_apk="$ANDROID_DIR/app/build/outputs/apk/controller/release/app-controller-release.apk"
 agent_apk="$ANDROID_DIR/app/build/outputs/apk/agent/release/app-agent-release.apk"
 rm -rf "$ANDROID_DIR/app/build/outputs/apk/controller/release" "$ANDROID_DIR/app/build/outputs/apk/agent/release"
-(cd "$ANDROID_DIR" && ./gradlew -q :app:assembleControllerRelease :app:assembleAgentRelease)
+(cd "$ANDROID_DIR" && ./gradlew -q :app:assembleControllerRelease :app:assembleAgentRelease --dependency-verification=strict)
 for apk in "$controller_apk" "$agent_apk"; do
   if [[ ! -f $apk ]]; then
     echo "no signed flavor APK at $apk: no release key (see the top of this script)" >&2
@@ -50,5 +50,24 @@ cp "$controller_apk" "$ROOT/dist/.screenbridge-android.apk.tmp"
 mv -f "$ROOT/dist/.screenbridge-android.apk.tmp" "$ROOT/dist/screenbridge-android-$version.apk"
 cp "$agent_apk" "$ROOT/dist/.screenbridge-android-agent.apk.tmp"
 mv -f "$ROOT/dist/.screenbridge-android-agent.apk.tmp" "$ROOT/dist/screenbridge-android-agent-$version.apk"
+
+report_dir="$ANDROID_DIR/app/build/reports"
+mkdir -p "$report_dir"
+python3 "$ROOT/tools/inventory_android_runtime.py" \
+  --offline-license-metadata \
+  --output "$report_dir/android-runtime-dependencies.json"
+python3 "$ROOT/tools/map_android_dex_classes.py" \
+  --variant controller \
+  --build-type release \
+  --apk "$ROOT/dist/screenbridge-android-$version.apk" \
+  --runtime-inventory "$report_dir/android-runtime-dependencies.json" \
+  --output "$report_dir/android-release-controller-dex-class-attribution.json"
+python3 "$ROOT/tools/map_android_dex_classes.py" \
+  --variant agent \
+  --build-type release \
+  --apk "$ROOT/dist/screenbridge-android-agent-$version.apk" \
+  --runtime-inventory "$report_dir/android-runtime-dependencies.json" \
+  --output "$report_dir/android-release-agent-dex-class-attribution.json"
+
 echo "dist/screenbridge-android-$version.apk (controller, signed with the established release key)"
 echo "dist/screenbridge-android-agent-$version.apk (agent, signed with the established release key)"

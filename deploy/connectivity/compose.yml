@@ -14,7 +14,7 @@ services:
       - screenbridge
 
   caddy:
-    image: caddy:2.10-alpine
+    image: caddy:2.10-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d
     restart: unless-stopped
     environment:
       SCREENBRIDGE_SIGNAL_DOMAIN: ${SCREENBRIDGE_SIGNAL_DOMAIN:?set the public signaling DNS name}
@@ -32,7 +32,7 @@ services:
       - screenbridge
 
   coturn:
-    image: coturn/coturn:4.6.3
+    image: coturn/coturn:4.6.3@sha256:71c3c990283385567f11794ee692e3a47b66fd9b0bb39e42afbe776e331dd888
     restart: unless-stopped
     network_mode: host
     command:
@@ -50,7 +50,6 @@ services:
       - --pkey=/etc/coturn/privkey.pem
       - --no-cli
       - --no-multicast-peers
-      - --no-loopback-peers
       - --fingerprint
     volumes:
       - ./certs:/etc/coturn:ro

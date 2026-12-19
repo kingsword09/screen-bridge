@@ -1,0 +1,25 @@
+{
+  "schema": "screenbridge.rex-host-availability-followup.v1",
+  "observed_at_utc": "2026-12-14T14:27:51Z",
+  "scope": "只查询已登记Rex主机状态；未认证远程Shell、未启动远程任务或连接RDP/RFB应用协议。",
+  "hosts": [
+    {
+      "label": "BFS-windows",
+      "status": "unreachable_from_here",
+      "ssh_transport_reached_server": true,
+      "authentication": "failed_publickey_password_or_keyboard_interactive",
+      "credentials_supplied_or_prompted": false,
+      "remote_command_executed": false,
+      "ssh_transport_warning": "server negotiation did not select a post-quantum key exchange algorithm",
+      "implication": "不能运行Windows原生CI/测试；不代表RDP endpoint可达或不可达。"
+    },
+    {
+      "label": "server-node",
+      "status": "down",
+      "reason": "rex executable not found in the non-interactive remote PATH",
+      "remote_install_attempted": false,
+      "remote_command_executed": false
+    }
+  ],
+  "result": "No host state changed; Windows-native runner acceptance remains pending."
+}

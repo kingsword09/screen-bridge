@@ -1,0 +1,43 @@
+{
+  "schema": "screenbridge.android-agent-metrics-wording-review",
+  "schema_version": 1,
+  "observed_at_utc": "2026-12-14T03:49:35Z",
+  "git_head": "abc37f2",
+  "dirty_worktree_path_count": 200,
+  "scope": "current dirty-worktree UI metric labels and model semantics; no device measurement",
+  "source_sha256": {
+    "metrics_model": "de848d00eb57d1e6d5691c83ab8d874d830e38cb3c0f842127b4cf912e909125",
+    "presentation_model": "1e49b13fca5f9b62ee53af757277bed6f192a4a24383d434fb978ac2654c3ba7",
+    "presentation_test": "3a583ebf66ac2f09aa6a5546091c6e65eeba2e5fb1a420aac6bdb724127c5805",
+    "settings_ui": "09e03e314bfe2337f17e323f7f31855839ae6cc5aa6cd5b63a586f4b9b28bc06"
+  },
+  "unit_tests": {
+    "controller": {
+      "test_files": 11,
+      "tests": 55,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "agent": {
+      "test_files": 11,
+      "tests": 55,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "apk_sha256": {
+    "controller": "7e88334de97efab83e6a966c7d58fe5f5069298e72cdf0ddbdd1a57ef6e31557",
+    "agent": "10df18fef778fe8696539677fa262fc8b6a54de4017d201c5392f808cd56d55b"
+  },
+  "metric_semantics": {
+    "encoded_fps": "session cumulative encoded frame count divided by elapsed session seconds; not an instantaneous or 1-second window rate",
+    "encoded_mbps": "session cumulative encoded bytes divided by elapsed session time; not a network throughput window",
+    "host_accepted_frames": "local native host send call returned success; does not prove remote receive, decode, display or physical presentation",
+    "first_encoded_frame_ms": "local session start to first encoded sample only; not viewer first frame or end-to-end latency",
+    "battery_percent": "rounded system capacity endpoints; not watts or energy consumption"
+  },
+  "ui_change": "Summary now explicitly says session cumulative average and says host send-call success does not prove remote receipt/display; zero-data state says no encoded frames yet",
+  "measurement_scope": "No new physical-device, viewer, end-to-end, instantaneous interval, power, thermal or 4K/high-FPS result was collected"
+}

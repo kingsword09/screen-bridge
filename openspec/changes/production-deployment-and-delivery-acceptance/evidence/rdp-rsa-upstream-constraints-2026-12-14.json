@@ -1,0 +1,346 @@
+{
+  "advisory": {
+    "database_commit": "9af89d8dc6de67777f9d58b78106c8add835ea2b",
+    "database_snapshot_date": "2026-12-11",
+    "id": "RUSTSEC-2023-0071",
+    "patched_requirement": ">= 0.10.0"
+  },
+  "latest_crates_io_versions": {
+    "ironrdp-connector": "0.12.0",
+    "picky": "7.0.0-rc.31",
+    "rsa": "0.10.0",
+    "sspi": "0.24.0",
+    "winscard": "0.5.0"
+  },
+  "packages": [
+    {
+      "crate_metadata_sha256": "bd0f152d88d5fb38a48af00347a42fd81a59bb1b3a67048731cf56a76b3c07fe",
+      "dependencies_response_sha256": "45f97a7f8551b32ae72c84ad24dda4439ec3364d4aa0f0de55d14cfefd721d88",
+      "name": "ironrdp-connector",
+      "published_at": "2026-10-27T16:27:58.681481Z",
+      "relevant_dependencies": [
+        {
+          "crate_id": "picky",
+          "kind": "normal",
+          "optional": false,
+          "req": "=7.0.0-rc.26"
+        },
+        {
+          "crate_id": "sspi",
+          "kind": "normal",
+          "optional": false,
+          "req": "^0.23"
+        }
+      ],
+      "version": "0.12.0",
+      "yanked": false
+    },
+    {
+      "crate_metadata_sha256": "ed437ea82a89567cb7314f902db97e08c1f9dc9d32ca4bcf775fa0d78ec44463",
+      "dependencies_response_sha256": "3e55543770bd53d4dcdcbba3febfe29ae6c787131af5971c43b2af06dd355987",
+      "name": "sspi",
+      "published_at": "2026-10-01T13:57:25.605667Z",
+      "relevant_dependencies": [
+        {
+          "crate_id": "picky",
+          "kind": "normal",
+          "optional": false,
+          "req": "=7.0.0-rc.26"
+        },
+        {
+          "crate_id": "picky",
+          "kind": "dev",
+          "optional": false,
+          "req": "=7.0.0-rc.26"
+        },
+        {
+          "crate_id": "rsa",
+          "kind": "normal",
+          "optional": false,
+          "req": "=0.10.0-rc.18"
+        },
+        {
+          "crate_id": "winscard",
+          "kind": "normal",
+          "optional": true,
+          "req": "^0.4"
+        }
+      ],
+      "version": "0.23.0",
+      "yanked": false
+    },
+    {
+      "crate_metadata_sha256": "ed437ea82a89567cb7314f902db97e08c1f9dc9d32ca4bcf775fa0d78ec44463",
+      "dependencies_response_sha256": "349bb3357b80f77e5c2f38960d17bdf27f73e1bc731bbb34d55d29b73533806c",
+      "name": "sspi",
+      "published_at": "2026-10-27T12:55:12.707446Z",
+      "relevant_dependencies": [
+        {
+          "crate_id": "picky",
+          "kind": "normal",
+          "optional": false,
+          "req": "=7.0.0-rc.27"
+        },
+        {
+          "crate_id": "picky",
+          "kind": "dev",
+          "optional": false,
+          "req": "=7.0.0-rc.27"
+        },
+        {
+          "crate_id": "rsa",
+          "kind": "normal",
+          "optional": false,
+          "req": "=0.10.0-rc.18"
+        },
+        {
+          "crate_id": "winscard",
+          "kind": "normal",
+          "optional": true,
+          "req": "^0.4"
+        }
+      ],
+      "version": "0.23.1",
+      "yanked": false
+    },
+    {
+      "crate_metadata_sha256": "ed437ea82a89567cb7314f902db97e08c1f9dc9d32ca4bcf775fa0d78ec44463",
+      "dependencies_response_sha256": "b0bd42814407f8433c5f0eae24c96b1329c9c0d5cdf201f02190789e8d99fc6e",
+      "name": "sspi",
+      "published_at": "2026-12-10T00:37:45.673305Z",
+      "relevant_dependencies": [
+        {
+          "crate_id": "picky",
+          "kind": "normal",
+          "optional": false,
+          "req": "=7.0.0-rc.31"
+        },
+        {
+          "crate_id": "picky",
+          "kind": "dev",
+          "optional": false,
+          "req": "=7.0.0-rc.31"
+        },
+        {
+          "crate_id": "rsa",
+          "kind": "normal",
+          "optional": false,
+          "req": "^0.10"
+        },
+        {
+          "crate_id": "winscard",
+          "kind": "normal",
+          "optional": true,
+          "req": "^0.5"
+        }
+      ],
+      "version": "0.24.0",
+      "yanked": false
+    },
+    {
+      "crate_metadata_sha256": "47b08d9eddcb4b910a031fb2cf5b97a40d9c23ad2cc5ed761943faef27fb5b2f",
+      "dependencies_response_sha256": "e5747ab519f16d73872ee0e9aae438df33b03f030d3f04ee0243ddbb86b009b4",
+      "name": "picky",
+      "published_at": "2026-07-21T12:47:41.16665Z",
+      "relevant_dependencies": [
+        {
+          "crate_id": "rsa",
+          "kind": "normal",
+          "optional": false,
+          "req": "=0.10.0-rc.18"
+        }
+      ],
+      "version": "7.0.0-rc.26",
+      "yanked": false
+    },
+    {
+      "crate_metadata_sha256": "47b08d9eddcb4b910a031fb2cf5b97a40d9c23ad2cc5ed761943faef27fb5b2f",
+      "dependencies_response_sha256": "eb2ec1c20a3cf353e58f1d73e53f1fcdf54c5d2dd6e7d0a1f15ac8a84cbef2a6",
+      "name": "picky",
+      "published_at": "2026-10-01T14:06:50.695742Z",
+      "relevant_dependencies": [
+        {
+          "crate_id": "rsa",
+          "kind": "normal",
+          "optional": false,
+          "req": "=0.10.0-rc.18"
+        }
+      ],
+      "version": "7.0.0-rc.27",
+      "yanked": false
+    },
+    {
+      "crate_metadata_sha256": "47b08d9eddcb4b910a031fb2cf5b97a40d9c23ad2cc5ed761943faef27fb5b2f",
+      "dependencies_response_sha256": "b98cb25f24f6e937747ef9a0ac5aeee0fdd87cb5f8b70d665a0ab648d1d5e176",
+      "name": "picky",
+      "published_at": "2026-12-09T13:13:26.024976Z",
+      "relevant_dependencies": [
+        {
+          "crate_id": "rsa",
+          "kind": "normal",
+          "optional": false,
+          "req": "^0.10"
+        }
+      ],
+      "version": "7.0.0-rc.31",
+      "yanked": false
+    },
+    {
+      "crate_metadata_sha256": "bced688073d8f66b74d3b19d4a58b4e25a345fca63074dc53c79f29e543a81b8",
+      "dependencies_response_sha256": "700f6718e70eb2f17da3fd51abc71e59195f79933040a57547392d8c38db3845",
+      "name": "winscard",
+      "published_at": "2026-10-01T13:57:00.77424Z",
+      "relevant_dependencies": [
+        {
+          "crate_id": "picky",
+          "kind": "normal",
+          "optional": false,
+          "req": "=7.0.0-rc.26"
+        },
+        {
+          "crate_id": "rsa",
+          "kind": "normal",
+          "optional": false,
+          "req": "=0.10.0-rc.18"
+        }
+      ],
+      "version": "0.4.0",
+      "yanked": false
+    },
+    {
+      "crate_metadata_sha256": "bced688073d8f66b74d3b19d4a58b4e25a345fca63074dc53c79f29e543a81b8",
+      "dependencies_response_sha256": "9103f9e664659dc1b868cd4fcfcc5d730ee9d573d313a46047b6ba3381e2ecac",
+      "name": "winscard",
+      "published_at": "2026-10-27T12:54:42.886531Z",
+      "relevant_dependencies": [
+        {
+          "crate_id": "picky",
+          "kind": "normal",
+          "optional": false,
+          "req": "=7.0.0-rc.27"
+        },
+        {
+          "crate_id": "rsa",
+          "kind": "normal",
+          "optional": false,
+          "req": "=0.10.0-rc.18"
+        }
+      ],
+      "version": "0.4.1",
+      "yanked": false
+    },
+    {
+      "crate_metadata_sha256": "bced688073d8f66b74d3b19d4a58b4e25a345fca63074dc53c79f29e543a81b8",
+      "dependencies_response_sha256": "3f167937e58a7377b231e8af2f1323305a7e679d3957f519d19815d47b425ed5",
+      "name": "winscard",
+      "published_at": "2026-12-10T00:37:16.90571Z",
+      "relevant_dependencies": [
+        {
+          "crate_id": "picky",
+          "kind": "normal",
+          "optional": false,
+          "req": "=7.0.0-rc.31"
+        },
+        {
+          "crate_id": "rsa",
+          "kind": "normal",
+          "optional": false,
+          "req": "^0.10"
+        }
+      ],
+      "version": "0.5.0",
+      "yanked": false
+    },
+    {
+      "crate_metadata_sha256": "bef2ead9e5961949078cc1f49fa435330d9367d2c260daba2a2abe20ff9f771e",
+      "dependencies_response_sha256": "75fe040e45d5440cfd7e6c658ecffcca2ee1a853f34f0f4a5dc8c9d5bd135e7e",
+      "name": "rsa",
+      "published_at": "2026-04-27T22:15:10.370792Z",
+      "relevant_dependencies": [],
+      "version": "0.10.0-rc.18",
+      "yanked": false
+    },
+    {
+      "crate_metadata_sha256": "bef2ead9e5961949078cc1f49fa435330d9367d2c260daba2a2abe20ff9f771e",
+      "dependencies_response_sha256": "549292a1e52a0940430742f5d565acf0b997a8fd15c49bdf8053b49c91b7b28f",
+      "name": "rsa",
+      "published_at": "2026-11-08T22:51:08.099889Z",
+      "relevant_dependencies": [],
+      "version": "0.10.0",
+      "yanked": false
+    }
+  ],
+  "retrieved_utc": "2026-12-14T12:12:16Z",
+  "schema": "screenbridge.rdp-rsa-upstream-constraints.v1",
+  "scope": "public_crates_io_metadata_only_no_project_dependency_update",
+  "sources": [
+    {
+      "sha256": "bd0f152d88d5fb38a48af00347a42fd81a59bb1b3a67048731cf56a76b3c07fe",
+      "url": "https://crates.io/api/v1/crates/ironrdp-connector"
+    },
+    {
+      "sha256": "45f97a7f8551b32ae72c84ad24dda4439ec3364d4aa0f0de55d14cfefd721d88",
+      "url": "https://crates.io/api/v1/crates/ironrdp-connector/0.12.0/dependencies"
+    },
+    {
+      "sha256": "ed437ea82a89567cb7314f902db97e08c1f9dc9d32ca4bcf775fa0d78ec44463",
+      "url": "https://crates.io/api/v1/crates/sspi"
+    },
+    {
+      "sha256": "3e55543770bd53d4dcdcbba3febfe29ae6c787131af5971c43b2af06dd355987",
+      "url": "https://crates.io/api/v1/crates/sspi/0.23.0/dependencies"
+    },
+    {
+      "sha256": "349bb3357b80f77e5c2f38960d17bdf27f73e1bc731bbb34d55d29b73533806c",
+      "url": "https://crates.io/api/v1/crates/sspi/0.23.1/dependencies"
+    },
+    {
+      "sha256": "b0bd42814407f8433c5f0eae24c96b1329c9c0d5cdf201f02190789e8d99fc6e",
+      "url": "https://crates.io/api/v1/crates/sspi/0.24.0/dependencies"
+    },
+    {
+      "sha256": "47b08d9eddcb4b910a031fb2cf5b97a40d9c23ad2cc5ed761943faef27fb5b2f",
+      "url": "https://crates.io/api/v1/crates/picky"
+    },
+    {
+      "sha256": "e5747ab519f16d73872ee0e9aae438df33b03f030d3f04ee0243ddbb86b009b4",
+      "url": "https://crates.io/api/v1/crates/picky/7.0.0-rc.26/dependencies"
+    },
+    {
+      "sha256": "eb2ec1c20a3cf353e58f1d73e53f1fcdf54c5d2dd6e7d0a1f15ac8a84cbef2a6",
+      "url": "https://crates.io/api/v1/crates/picky/7.0.0-rc.27/dependencies"
+    },
+    {
+      "sha256": "b98cb25f24f6e937747ef9a0ac5aeee0fdd87cb5f8b70d665a0ab648d1d5e176",
+      "url": "https://crates.io/api/v1/crates/picky/7.0.0-rc.31/dependencies"
+    },
+    {
+      "sha256": "bced688073d8f66b74d3b19d4a58b4e25a345fca63074dc53c79f29e543a81b8",
+      "url": "https://crates.io/api/v1/crates/winscard"
+    },
+    {
+      "sha256": "700f6718e70eb2f17da3fd51abc71e59195f79933040a57547392d8c38db3845",
+      "url": "https://crates.io/api/v1/crates/winscard/0.4.0/dependencies"
+    },
+    {
+      "sha256": "9103f9e664659dc1b868cd4fcfcc5d730ee9d573d313a46047b6ba3381e2ecac",
+      "url": "https://crates.io/api/v1/crates/winscard/0.4.1/dependencies"
+    },
+    {
+      "sha256": "3f167937e58a7377b231e8af2f1323305a7e679d3957f519d19815d47b425ed5",
+      "url": "https://crates.io/api/v1/crates/winscard/0.5.0/dependencies"
+    },
+    {
+      "sha256": "bef2ead9e5961949078cc1f49fa435330d9367d2c260daba2a2abe20ff9f771e",
+      "url": "https://crates.io/api/v1/crates/rsa"
+    },
+    {
+      "sha256": "75fe040e45d5440cfd7e6c658ecffcca2ee1a853f34f0f4a5dc8c9d5bd135e7e",
+      "url": "https://crates.io/api/v1/crates/rsa/0.10.0-rc.18/dependencies"
+    },
+    {
+      "sha256": "549292a1e52a0940430742f5d565acf0b997a8fd15c49bdf8053b49c91b7b28f",
+      "url": "https://crates.io/api/v1/crates/rsa/0.10.0/dependencies"
+    }
+  ]
+}

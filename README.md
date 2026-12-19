@@ -5,7 +5,8 @@ ScreenBridge 的目标是让 Windows、macOS、手机和平板互相连接控制
 ## 当前能力
 
 - Windows 和 macOS 桌面程序都可以作为控制端或被控端，代码覆盖 Windows↔Windows、Windows↔macOS、macOS↔Windows、macOS↔macOS 四种组合。上游项目主要验证了跨系统组合，同系统组合的实机验证较少。
-- iOS/iPadOS 和 Android controller 可连接桌面主机。Android Agent flavor 已有 MediaProjection → MediaCodec → v3 的仅观看 host 原型；真机采集、生命周期和性能尚未验收，远程输入、音频及文件传输仍不可用（详见 [Android Agent 权限与生命周期](mobile/android/AGENT-PERMISSIONS.md)）。iOS ReplayKit 仍是屏幕广播原型，不提供通用远程输入。
+- iOS/iPadOS 和 Android controller 可连接桌面主机。Android Agent 已在 BKL-AL20 上验证 H.264 视频到 Mac 的真实 LAN 收流及显示层提交；API35 模拟器覆盖后台、旋转和系统撤权。物理显示延迟、持续热状态与功耗仍未验收，远程输入、音频及文件传输不可用。iOS ReplayKit 的最小 H.264 host adapter 已实现并通过构建，真实广播仍待签名设备验证；不提供通用远程输入。详见 [移动设备证据](docs/handoff-device-validation.md)。
+- iOS/iPadOS 和 Android 控制端可在兼容 Mac 会话的「快速操作」中开启实验性「Mac 多指手势」。支持远端捏合、旋转、三指拖移和三指或四指窗口操作。默认关闭。应用响应和真机手感待验收，详见[手势表、开源调研与测试记录](docs/mobile-mac-trackpad.md)。
 - 桌面会话包括实时屏幕、键鼠输入、音频、剪贴板、多显示器和文件传输。
 - 视频支持 H.264 和硬件兼容时的 HEVC（H.265）；macOS host 在首次 HEVC 编码会话创建失败或 5 秒内无压缩帧输出时会在握手前回退到 H.264。4K/高帧率的设备覆盖验收仍未完成；AV1 和 ProRes 尚未接入实时远控。
 - 网络支持局域网直连，以及用户自托管的 WSS 信令、ICE 互联网直连和 TURN 中继；公网部署、真实网络矩阵和运营配置仍需最终验收。项目不提供账号托管服务。
@@ -32,12 +33,14 @@ Mac 主机可用 `tools/selftest-mac.sh` 检查本机采集、编码、解码和
 
 项目按 OpenSpec change 推进：每项功能先写 proposal、spec、design 和 tasks，再逐项实现、验证，并为每个完成的 change 单独创建 Git commit。规格位于 `openspec/`，上游来源与许可证记录在 [UPSTREAM.md](UPSTREAM.md)。
 
-Windows RDP 与 Apple Screen Sharing 的服务端准备、安全模式和当前支持矩阵见[桌面兼容协议连接指南](docs/compatibility-connection-guide.md)；真实 endpoint 未通过验收前，相关产品入口保持关闭。
+Windows RDP 与 Apple Screen Sharing 的服务端准备、安全模式和当前支持矩阵见[桌面兼容协议连接指南](docs/compatibility-connection-guide.md)。RDP 内嵌连接和 Apple 内嵌 RFB 仍关闭；macOS 上可由用户单独请求系统 Screen Sharing app 处理目标，但 ScreenBridge 不观察其认证、安全类型、加密、画面或断开状态，也不把该交接当作安全验收。
 
 ## 完整路线图
 
+全部立项目标、任务状态和验收缺项见 [完整任务总表](docs/project-status.md) 与 [设备验收交接](docs/handoff-device-validation.md)。
+
 1. **跨平台基础与网络**：桌面双向互控、手机控制桌面、统一产品身份、连接状态、安全局域网和自建公网 ICE/TURN 已实现并通过对应 CI/协议测试。
-2. **移动被控端**：当前推进 Android MediaProjection/v3 仅观看原型、输入能力边界和 iOS ReplayKit 生命周期；还需 Android/iOS 真机验证、后台/撤权检查、媒体适配与功耗测量。未支持的触控、键盘、音频和文件功能必须继续明确标示。
-3. **兼容协议**：分别规划 Windows RDP 与 macOS Apple Screen Sharing 的独立连接方式，与 ScreenBridge 自有协议及网络路径设置分开。
-4. **媒体质量**：验证 4K 和高帧率的真实设备表现，修复 HEVC 编码器“创建成功但不产帧”时的能力探测与 H.264 回退，再评估 AV1 的协商、硬件覆盖和性能要求。
-5. **交付验收**：完成跨平台安装包、真实设备媒体质量矩阵、自托管公网服务部署和恢复验收。上述子项完成前，整体产品目标仍在进行中。
+2. **移动被控端**：Android MediaProjection/v3 视频原型已通过部分真机和模拟器验证，iOS ReplayKit 视频适配已实现；继续补齐完整媒体测量、iOS 真机广播生命周期、持续热状态与功耗。未支持的触控、键盘、音频和文件功能必须继续明确标示。
+3. **兼容协议**：共享协议/目标/capability 模型和桌面选择入口已实现，且保持与 ScreenBridge 网络路径分离；RDP 内嵌 connector 与 Apple 内嵌 RFB 仍需真实 endpoint 安全和互通验收，未通过前保持关闭。macOS 用户可明确把无凭据目标交给系统 Screen Sharing app，系统托管状态不会标成 ScreenBridge 已连接或已验证安全。服务端准备、认证数据流、安全模式和当前支持矩阵见 [兼容协议连接指南](docs/compatibility-connection-guide.md)。
+4. **媒体质量**：HEVC 编码失败或不产帧时回退 H.264 的逻辑已实现。已有 HUAWEI BKL-AL20→Mac 的真实 LAN 视频收流和显示层提交记录，但它是 800×1600@30 目标的移动 Agent 样本，不代表桌面 4K 或高刷新验收；当前合格的跨设备 4K@60 与 1440p/1080p 高刷结果仍为空。AV1 尚无目标设备同条件性能对照，不加入运行时；ProRes 当前不采用为通用实时远控。具体设备表现、缺测项和平台限制见 [2026-12-13 媒体质量快照](openspec/changes/media-quality-validation/evidence/media-roadmap-2026-12-13.md) 与媒体质量 change 的决策记录。loopback、离屏 codec、模拟器、fixture 和 CI 均不替代目标设备结果。
+5. **交付验收**：跨平台安装包身份/升级、真实设备媒体质量矩阵、自托管公网服务部署和恢复验收仍在 OpenSpec 路线图中；当前已完成生产配置 preflight、本机 Compose 健康/WSS/STUN探测与重启恢复、发布产物清单及源码身份检查；本地结果仍不能替代真实公网 ICE/TURN、签名包和升级验收。上述子项完成前，整体产品目标仍在进行中。

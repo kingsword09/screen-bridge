@@ -38,6 +38,7 @@ object ScreenBridgeNative {
     const val OS_MAC = 0
     const val OS_WINDOWS = 1
     const val OS_ANDROID = 2
+    const val OS_IOS = 3
 
     const val PRIVACY_OFF = 0
     const val PRIVACY_ON = 1
@@ -110,6 +111,7 @@ object ScreenBridgeNative {
         here: Boolean,
     )
 
+    @JvmStatic external fun netTrackpad(handle: Long, action: Int, points: FloatArray, width: Float, flags: Int): Int
     @JvmStatic external fun netScroll(handle: Long, dx: Int, dy: Int)
 
     @JvmStatic external fun netReleaseAll(handle: Long)

@@ -32,6 +32,13 @@ func localIPv4s() -> [String] {
 enum HostPermissions {
     static var screenRecording: Bool { CGPreflightScreenCaptureAccess() }
     static var accessibility: Bool { AXIsProcessTrusted() }
+    static var postEvents: Bool { CGPreflightPostEventAccess() }
+
+    static var rdpInputFailure: String? {
+        if !accessibility { return "Accessibility permission is required for RDP keyboard and mouse input" }
+        if !postEvents { return "Post Events permission is required for RDP keyboard and mouse input" }
+        return nil
+    }
 
     /// Asks once per missing permission (the system shows its own prompt).
     static func request() {

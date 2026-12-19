@@ -9,7 +9,7 @@
 //! direct ByteBuffer over our own memory (valid during `onFrame` only), so the receive thread
 //! allocates nothing on the Java heap per frame.
 
-use jni::objects::{GlobalRef, JByteArray, JClass, JIntArray, JLongArray, JMethodID, JObject, JShortArray, JString, JValue};
+use jni::objects::{GlobalRef, JByteArray, JClass, JFloatArray, JIntArray, JLongArray, JMethodID, JObject, JShortArray, JString, JValue};
 use jni::signature::{Primitive, ReturnType};
 use jni::sys::{jboolean, jint, jlong, jvalue, JNI_VERSION_1_6};
 use jni::{JNIEnv, JavaVM};
@@ -449,6 +449,27 @@ pub unsafe extern "system" fn Java_io_github_kingsword09_screenbridge_core_Scree
 }
 
 #[no_mangle]
+pub extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_netTrackpad(
+    env: JNIEnv,
+    _class: JClass,
+    handle: jlong,
+    action: jint,
+    points: JFloatArray,
+    width: jni::sys::jfloat,
+    flags: jint,
+) -> jint {
+    let Some(s) = session(handle) else { return 0 };
+    let mut xy = [0f32; 8];
+    let len = env.get_array_length(&points).unwrap_or(0) as usize;
+    let points = if (1..=8).contains(&len) && env.get_float_array_region(&points, 0, &mut xy[..len]).is_ok() {
+        &xy[..len]
+    } else {
+        &[]
+    };
+    crate::trackpad_input(&s, action as u8, points, width, flags as u8) as jint
+}
+
+#[no_mangle]
 pub unsafe extern "system" fn Java_io_github_kingsword09_screenbridge_core_ScreenBridgeNative_netReleaseAll(
     _env: JNIEnv,
     _class: JClass,
@@ -457,7 +478,7 @@ pub unsafe extern "system" fn Java_io_github_kingsword09_screenbridge_core_Scree
     let keep = session(handle);
     let ptr = keep.as_ref().map_or(std::ptr::null(), Arc::as_ptr);
     if !ptr.is_null() {
-        (*ptr).input.release_all();
+        crate::screenbridge_net_release_all(ptr);
     }
 }
 

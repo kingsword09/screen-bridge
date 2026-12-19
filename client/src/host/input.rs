@@ -35,6 +35,7 @@ const BLOCKED_REMIND_US: u64 = 15_000_000;
 #[derive(Default)]
 struct State {
     keys: HashSet<u16>,
+    unicode_keys: HashSet<u16>,
     buttons: u8,
     pos: (i32, i32),
 }
@@ -314,6 +315,31 @@ impl Injector {
         self.send(&[Self::key_input(sc, down)]);
     }
 
+    /// Injects a UTF-16 code unit from an RDP Unicode keyboard event.
+    pub fn unicode(&self, unit: u16, down: bool) {
+        let mut st = self.state.lock().unwrap();
+        if down {
+            st.unicode_keys.insert(unit);
+        } else {
+            st.unicode_keys.remove(&unit);
+        }
+        let mut flags = KEYEVENTF_UNICODE;
+        if !down {
+            flags |= KEYEVENTF_KEYUP;
+        }
+        let ki = KEYBDINPUT {
+            wVk: VIRTUAL_KEY(0),
+            wScan: unit,
+            dwFlags: flags,
+            time: 0,
+            dwExtraInfo: 0,
+        };
+        self.send(&[INPUT {
+            r#type: INPUT_KEYBOARD,
+            Anonymous: INPUT_0 { ki },
+        }]);
+    }
+
     /// Ctrl+V, for files the viewer pasted (just put on the clipboard). A Ctrl the viewer holds
     /// stays down.
     pub fn paste(&self) {
@@ -338,6 +364,19 @@ impl Injector {
         let mut st = self.state.lock().unwrap();
         let keys: Vec<u16> = st.keys.drain().collect();
         let mut v: Vec<INPUT> = keys.into_iter().map(|k| Self::key_input(k, false)).collect();
+        for unit in st.unicode_keys.drain() {
+            let ki = KEYBDINPUT {
+                wVk: VIRTUAL_KEY(0),
+                wScan: unit,
+                dwFlags: KEYEVENTF_UNICODE | KEYEVENTF_KEYUP,
+                time: 0,
+                dwExtraInfo: 0,
+            };
+            v.push(INPUT {
+                r#type: INPUT_KEYBOARD,
+                Anonymous: INPUT_0 { ki },
+            });
+        }
         for b in 0..5u8 {
             if st.buttons & (1 << b) != 0 {
                 let (f, d) = match b {

@@ -12,6 +12,7 @@ async-trait = "0.1"
 bytes = "1"
 futures-util = "0.3"
 socket2 = "0.5"
+rtc-ice = { version = "0.21.3", default-features = false }
 screenbridge-core = { path = "../core" }
 serde_json = "1"
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "sync", "time"] }
@@ -20,6 +21,7 @@ url = "2"
 webrtc = { version = "0.21.3", default-features = false, features = ["runtime-tokio", "crypto-ring"] }
 
 [dev-dependencies]
+pakery-spake2 = { version = "0.6.2", default-features = false, features = ["std"] }
 axum = { version = "0.8", features = ["ws"] }
 base64 = "0.22"
 hmac = "0.12"

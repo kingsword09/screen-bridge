@@ -2,6 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>ScreenBridgeAppGroup</key>
+    <string>group.io.github.kingsword09.screenbridge</string>
+    <key>ScreenBridgeKeychainAccessGroup</key>
+    <string>$(AppIdentifierPrefix)io.github.kingsword09.screenbridge.broadcast-shared</string>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>ScreenBridge 在用户确认广播后向同一局域网内的观看端共享屏幕。</string>
 	<key>CFBundleDisplayName</key>
 	<string>ScreenBridge Broadcast</string>
 	<key>CFBundleExecutable</key>
@@ -20,6 +26,8 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>NSExtension</key>
 	<dict>
+        <key>RPBroadcastProcessMode</key>
+        <string>RPBroadcastProcessModeSampleBuffer</string>
 		<key>NSExtensionPointIdentifier</key>
 		<string>com.apple.broadcast-services-upload</string>
 		<key>NSExtensionPrincipalClass</key>

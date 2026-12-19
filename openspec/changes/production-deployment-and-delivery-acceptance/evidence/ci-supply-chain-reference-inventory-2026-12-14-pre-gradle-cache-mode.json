@@ -1,0 +1,567 @@
+{
+  "container_images": [
+    {
+      "digest": "sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d",
+      "digest_pinned": true,
+      "image": "caddy:2.10-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d",
+      "line": 17,
+      "name": "caddy:2.10-alpine",
+      "source": "deploy/connectivity/compose.yml",
+      "tag": "2.10-alpine"
+    },
+    {
+      "digest": "sha256:71c3c990283385567f11794ee692e3a47b66fd9b0bb39e42afbe776e331dd888",
+      "digest_pinned": true,
+      "image": "coturn/coturn:4.6.3@sha256:71c3c990283385567f11794ee692e3a47b66fd9b0bb39e42afbe776e331dd888",
+      "line": 35,
+      "name": "coturn/coturn:4.6.3",
+      "source": "deploy/connectivity/compose.yml",
+      "tag": "4.6.3"
+    },
+    {
+      "digest": "sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e",
+      "digest_pinned": true,
+      "image": "debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e",
+      "line": 5,
+      "name": "debian:bookworm-slim",
+      "source": "deploy/connectivity/Dockerfile",
+      "tag": "bookworm-slim"
+    },
+    {
+      "digest": "sha256:c1e5f19e773b7878c3f7a805dd00a495e747acbdc76fb2337a4ebf0418896b33",
+      "digest_pinned": true,
+      "image": "rust:1.91-bookworm@sha256:c1e5f19e773b7878c3f7a805dd00a495e747acbdc76fb2337a4ebf0418896b33",
+      "line": 1,
+      "name": "rust:1.91-bookworm",
+      "source": "deploy/connectivity/Dockerfile",
+      "tag": "1.91-bookworm"
+    }
+  ],
+  "created_utc": "2026-12-14T11:52:02+00:00",
+  "generator": {
+    "path": "tools/inventory_ci_supply_chain.py",
+    "sha256": "cb00825ba18effc527e908feb0ad34589b7dce88fdea0bb53b6300449909150f"
+  },
+  "limitations": [
+    "Fetched LICENSE files are hash-bound to the declared ref string but tags and branches may move; no immutable action commit is resolved here.",
+    "A license file hash or optional SPDX header does not prove licensing scope, legal compatibility, or approval.",
+    "Tags and branches are mutable references; a commit-SHA pin is the only action reference counted as immutable here.",
+    "Image tags are mutable references; no registry digest, image layer, OS package, license, vulnerability, or provenance scan is performed.",
+    "Local workflow actions, runner images, hosted toolchains, package managers, SDKs, build scripts, and shipped application composition are outside this inventory.",
+    "This is not an SPDX SBOM, artifact attestation, vulnerability report, or independent security review."
+  ],
+  "schema": "screenbridge-ci-supply-chain-reference-inventory",
+  "schema_version": 1,
+  "scope": "workflow_action_references_and_connectivity_build_or_runtime_image_references",
+  "source_files": [
+    {
+      "path": ".github/workflows/android.yml",
+      "sha256": "bf461da1a2829e374c340875f63c6cb60ab0204c1c8a2353f518201e3a214a0f"
+    },
+    {
+      "path": ".github/workflows/build.yml",
+      "sha256": "44a1aa7fc43b7b2033987de34adcb458653c041b9d0c2f331132faa270e1e2cd"
+    },
+    {
+      "path": ".github/workflows/ios.yml",
+      "sha256": "6f7974f58ca6c8b71ebae07abe485dd99a982e9e1ecb9e84605e8ce2e68521a5"
+    },
+    {
+      "path": "deploy/connectivity/Dockerfile",
+      "sha256": "72e194543448bc6d46c5264d4dd8e5bc83cbd3bd5e0e563525a599948e0eb8e6"
+    },
+    {
+      "path": "deploy/connectivity/compose.yml",
+      "sha256": "40b4ba5010dee401f20a20f8291dcad9504d492cb19de6acb9acdcf436a8b3a7"
+    }
+  ],
+  "summary": {
+    "actions_pinned_to_commit_sha": 26,
+    "container_image_references": 4,
+    "container_images_pinned_by_digest": 4,
+    "unique_github_action_refs": 7,
+    "unique_github_action_repositories": 7,
+    "workflow_action_uses": 26
+  },
+  "workflow_actions": [
+    {
+      "immutable_reference": true,
+      "kind": "github",
+      "license": {
+        "approved": false,
+        "source": "none",
+        "spdx_id": "NOASSERTION",
+        "status": "license_file_not_found"
+      },
+      "line": 71,
+      "ref": "d1527c8f67ef9af357290475d4af8b0fab8f12e0",
+      "reference": "Swatinem/rust-cache@d1527c8f67ef9af357290475d4af8b0fab8f12e0",
+      "repository": "Swatinem/rust-cache",
+      "source": ".github/workflows/android.yml",
+      "subpath": null
+    },
+    {
+      "immutable_reference": true,
+      "kind": "github",
+      "license": {
+        "approved": false,
+        "source": "none",
+        "spdx_id": "NOASSERTION",
+        "status": "license_file_not_found"
+      },
+      "line": 56,
+      "ref": "d1527c8f67ef9af357290475d4af8b0fab8f12e0",
+      "reference": "Swatinem/rust-cache@d1527c8f67ef9af357290475d4af8b0fab8f12e0",
+      "repository": "Swatinem/rust-cache",
+      "source": ".github/workflows/build.yml",
+      "subpath": null
+    },
+    {
+      "immutable_reference": true,
+      "kind": "github",
+      "license": {
+        "approved": false,
+        "source": "none",
+        "spdx_id": "NOASSERTION",
+        "status": "license_file_not_found"
+      },
+      "line": 179,
+      "ref": "d1527c8f67ef9af357290475d4af8b0fab8f12e0",
+      "reference": "Swatinem/rust-cache@d1527c8f67ef9af357290475d4af8b0fab8f12e0",
+      "repository": "Swatinem/rust-cache",
+      "source": ".github/workflows/build.yml",
+      "subpath": null
+    },
+    {
+      "immutable_reference": true,
+      "kind": "github",
+      "license": {
+        "approved": false,
+        "source": "none",
+        "spdx_id": "NOASSERTION",
+        "status": "license_file_not_found"
+      },
+      "line": 207,
+      "ref": "d1527c8f67ef9af357290475d4af8b0fab8f12e0",
+      "reference": "Swatinem/rust-cache@d1527c8f67ef9af357290475d4af8b0fab8f12e0",
+      "repository": "Swatinem/rust-cache",
+      "source": ".github/workflows/build.yml",
+      "subpath": null
+    },
+    {
+      "immutable_reference": true,
+      "kind": "github",
+      "license": {
+        "approved": false,
+        "source": "none",
+        "spdx_id": "NOASSERTION",
+        "status": "license_file_not_found"
+      },
+      "line": 78,
+      "ref": "d1527c8f67ef9af357290475d4af8b0fab8f12e0",
+      "reference": "Swatinem/rust-cache@d1527c8f67ef9af357290475d4af8b0fab8f12e0",
+      "repository": "Swatinem/rust-cache",
+      "source": ".github/workflows/ios.yml",
+      "subpath": null
+    },
+    {
+      "immutable_reference": true,
+      "kind": "github",
+      "license": {
+        "approved": false,
+        "file": "LICENSE",
+        "file_sha256": "3e855ffa704114a51628ef8f0bf3aeb41728adf9d9070e263bf58aa5640b0eb5",
+        "source": "raw_github_license_file_at_declared_ref",
+        "spdx_id": "NOASSERTION",
+        "status": "text_file_present_identifier_not_declared",
+        "url": "https://raw.githubusercontent.com/actions/checkout/3d3c42e5aac5ba805825da76410c181273ba90b1/LICENSE"
+      },
+      "line": 45,
+      "ref": "3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "reference": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "repository": "actions/checkout",
+      "source": ".github/workflows/android.yml",
+      "subpath": null
+    },
+    {
+      "immutable_reference": true,
+      "kind": "github",
+      "license": {
+        "approved": false,
+        "file": "LICENSE",
+        "file_sha256": "3e855ffa704114a51628ef8f0bf3aeb41728adf9d9070e263bf58aa5640b0eb5",
+        "source": "raw_github_license_file_at_declared_ref",
+        "spdx_id": "NOASSERTION",
+        "status": "text_file_present_identifier_not_declared",
+        "url": "https://raw.githubusercontent.com/actions/checkout/3d3c42e5aac5ba805825da76410c181273ba90b1/LICENSE"
+      },
+      "line": 41,
+      "ref": "3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "reference": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "repository": "actions/checkout",
+      "source": ".github/workflows/build.yml",
+      "subpath": null
+    },
+    {
+      "immutable_reference": true,
+      "kind": "github",
+      "license": {
+        "approved": false,
+        "file": "LICENSE",
+        "file_sha256": "3e855ffa704114a51628ef8f0bf3aeb41728adf9d9070e263bf58aa5640b0eb5",
+        "source": "raw_github_license_file_at_declared_ref",
+        "spdx_id": "NOASSERTION",
+        "status": "text_file_present_identifier_not_declared",
+        "url": "https://raw.githubusercontent.com/actions/checkout/3d3c42e5aac5ba805825da76410c181273ba90b1/LICENSE"
+      },
+      "line": 168,
+      "ref": "3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "reference": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "repository": "actions/checkout",
+      "source": ".github/workflows/build.yml",
+      "subpath": null
+    },
+    {
+      "immutable_reference": true,
+      "kind": "github",
+      "license": {
+        "approved": false,
+        "file": "LICENSE",
+        "file_sha256": "3e855ffa704114a51628ef8f0bf3aeb41728adf9d9070e263bf58aa5640b0eb5",
+        "source": "raw_github_license_file_at_declared_ref",
+        "spdx_id": "NOASSERTION",
+        "status": "text_file_present_identifier_not_declared",
+        "url": "https://raw.githubusercontent.com/actions/checkout/3d3c42e5aac5ba805825da76410c181273ba90b1/LICENSE"
+      },
+      "line": 203,
+      "ref": "3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "reference": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "repository": "actions/checkout",
+      "source": ".github/workflows/build.yml",
+      "subpath": null
+    },
+    {
+      "immutable_reference": true,
+      "kind": "github",
+      "license": {
+        "approved": false,
+        "file": "LICENSE",
+        "file_sha256": "3e855ffa704114a51628ef8f0bf3aeb41728adf9d9070e263bf58aa5640b0eb5",
+        "source": "raw_github_license_file_at_declared_ref",
+        "spdx_id": "NOASSERTION",
+        "status": "text_file_present_identifier_not_declared",
+        "url": "https://raw.githubusercontent.com/actions/checkout/3d3c42e5aac5ba805825da76410c181273ba90b1/LICENSE"
+      },
+      "line": 308,
+      "ref": "3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "reference": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "repository": "actions/checkout",
+      "source": ".github/workflows/build.yml",
+      "subpath": null
+    },
+    {
+      "immutable_reference": true,
+      "kind": "github",
+      "license": {
+        "approved": false,
+        "file": "LICENSE",
+        "file_sha256": "3e855ffa704114a51628ef8f0bf3aeb41728adf9d9070e263bf58aa5640b0eb5",
+        "source": "raw_github_license_file_at_declared_ref",
+        "spdx_id": "NOASSERTION",
+        "status": "text_file_present_identifier_not_declared",
+        "url": "https://raw.githubusercontent.com/actions/checkout/3d3c42e5aac5ba805825da76410c181273ba90b1/LICENSE"
+      },
+      "line": 365,
+      "ref": "3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "reference": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "repository": "actions/checkout",
+      "source": ".github/workflows/build.yml",
+      "subpath": null
+    },
+    {
+      "immutable_reference": true,
+      "kind": "github",
+      "license": {
+        "approved": false,
+        "file": "LICENSE",
+        "file_sha256": "3e855ffa704114a51628ef8f0bf3aeb41728adf9d9070e263bf58aa5640b0eb5",
+        "source": "raw_github_license_file_at_declared_ref",
+        "spdx_id": "NOASSERTION",
+        "status": "text_file_present_identifier_not_declared",
+        "url": "https://raw.githubusercontent.com/actions/checkout/3d3c42e5aac5ba805825da76410c181273ba90b1/LICENSE"
+      },
+      "line": 52,
+      "ref": "3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "reference": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+      "repository": "actions/checkout",
+      "source": ".github/workflows/ios.yml",
+      "subpath": null
+    },
+    {
+      "immutable_reference": true,
+      "kind": "github",
+      "license": {
+        "approved": false,
+        "file": "LICENSE",
+        "file_sha256": "3e855ffa704114a51628ef8f0bf3aeb41728adf9d9070e263bf58aa5640b0eb5",
+        "source": "raw_github_license_file_at_declared_ref",
+        "spdx_id": "NOASSERTION",
+        "status": "text_file_present_identifier_not_declared",
+        "url": "https://raw.githubusercontent.com/actions/download-artifact/9000827ccba6bdab643e8b6fd33ac0654aef8333/LICENSE"
+      },
+      "line": 319,
+      "ref": "9000827ccba6bdab643e8b6fd33ac0654aef8333",
+      "reference": "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
+      "repository": "actions/download-artifact",
+      "source": ".github/workflows/build.yml",
+      "subpath": null
+    },
+    {
+      "immutable_reference": true,
+      "kind": "github",
+      "license": {
+        "approved": false,
+        "file": "LICENSE",
+        "file_sha256": "3e855ffa704114a51628ef8f0bf3aeb41728adf9d9070e263bf58aa5640b0eb5",
+        "source": "raw_github_license_file_at_declared_ref",
+        "spdx_id": "NOASSERTION",
+        "status": "text_file_present_identifier_not_declared",
+        "url": "https://raw.githubusercontent.com/actions/download-artifact/9000827ccba6bdab643e8b6fd33ac0654aef8333/LICENSE"
+      },
+      "line": 366,
+      "ref": "9000827ccba6bdab643e8b6fd33ac0654aef8333",
+      "reference": "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
+      "repository": "actions/download-artifact",
+      "source": ".github/workflows/build.yml",
+      "subpath": null
+    },
+    {
+      "immutable_reference": true,
+      "kind": "github",
+      "license": {
+        "approved": false,
+        "file": "LICENSE",
+        "file_sha256": "7d070f6b64d9bcc530fe99cc21eaaa4b3c364e0b2d367d7735671fa202a03b32",
+        "source": "raw_github_license_file_at_declared_ref",
+        "spdx_id": "NOASSERTION",
+        "status": "text_file_present_identifier_not_declared",
+        "url": "https://raw.githubusercontent.com/actions/setup-java/d1374f8ac74474200d16ef8ecee22c7ae7a51880/LICENSE"
+      },
+      "line": 61,
+      "ref": "d1374f8ac74474200d16ef8ecee22c7ae7a51880",
+      "reference": "actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880",
+      "repository": "actions/setup-java",
+      "source": ".github/workflows/android.yml",
+      "subpath": null
+    },
+    {
+      "immutable_reference": true,
+      "kind": "github",
+      "license": {
+        "approved": false,
+        "file": "LICENSE",
+        "file_sha256": "3e855ffa704114a51628ef8f0bf3aeb41728adf9d9070e263bf58aa5640b0eb5",
+        "source": "raw_github_license_file_at_declared_ref",
+        "spdx_id": "NOASSERTION",
+        "status": "text_file_present_identifier_not_declared",
+        "url": "https://raw.githubusercontent.com/actions/upload-artifact/cf430e030ddbb5b0abf93d22962f4752f3646cd9/LICENSE"
+      },
+      "line": 175,
+      "ref": "cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+      "reference": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+      "repository": "actions/upload-artifact",
+      "source": ".github/workflows/android.yml",
+      "subpath": null
+    },
+    {
+      "immutable_reference": true,
+      "kind": "github",
+      "license": {
+        "approved": false,
+        "file": "LICENSE",
+        "file_sha256": "3e855ffa704114a51628ef8f0bf3aeb41728adf9d9070e263bf58aa5640b0eb5",
+        "source": "raw_github_license_file_at_declared_ref",
+        "spdx_id": "NOASSERTION",
+        "status": "text_file_present_identifier_not_declared",
+        "url": "https://raw.githubusercontent.com/actions/upload-artifact/cf430e030ddbb5b0abf93d22962f4752f3646cd9/LICENSE"
+      },
+      "line": 155,
+      "ref": "cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+      "reference": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+      "repository": "actions/upload-artifact",
+      "source": ".github/workflows/build.yml",
+      "subpath": null
+    },
+    {
+      "immutable_reference": true,
+      "kind": "github",
+      "license": {
+        "approved": false,
+        "file": "LICENSE",
+        "file_sha256": "3e855ffa704114a51628ef8f0bf3aeb41728adf9d9070e263bf58aa5640b0eb5",
+        "source": "raw_github_license_file_at_declared_ref",
+        "spdx_id": "NOASSERTION",
+        "status": "text_file_present_identifier_not_declared",
+        "url": "https://raw.githubusercontent.com/actions/upload-artifact/cf430e030ddbb5b0abf93d22962f4752f3646cd9/LICENSE"
+      },
+      "line": 191,
+      "ref": "cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+      "reference": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+      "repository": "actions/upload-artifact",
+      "source": ".github/workflows/build.yml",
+      "subpath": null
+    },
+    {
+      "immutable_reference": true,
+      "kind": "github",
+      "license": {
+        "approved": false,
+        "file": "LICENSE",
+        "file_sha256": "3e855ffa704114a51628ef8f0bf3aeb41728adf9d9070e263bf58aa5640b0eb5",
+        "source": "raw_github_license_file_at_declared_ref",
+        "spdx_id": "NOASSERTION",
+        "status": "text_file_present_identifier_not_declared",
+        "url": "https://raw.githubusercontent.com/actions/upload-artifact/cf430e030ddbb5b0abf93d22962f4752f3646cd9/LICENSE"
+      },
+      "line": 290,
+      "ref": "cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+      "reference": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+      "repository": "actions/upload-artifact",
+      "source": ".github/workflows/build.yml",
+      "subpath": null
+    },
+    {
+      "immutable_reference": true,
+      "kind": "github",
+      "license": {
+        "approved": false,
+        "file": "LICENSE",
+        "file_sha256": "3e855ffa704114a51628ef8f0bf3aeb41728adf9d9070e263bf58aa5640b0eb5",
+        "source": "raw_github_license_file_at_declared_ref",
+        "spdx_id": "NOASSERTION",
+        "status": "text_file_present_identifier_not_declared",
+        "url": "https://raw.githubusercontent.com/actions/upload-artifact/cf430e030ddbb5b0abf93d22962f4752f3646cd9/LICENSE"
+      },
+      "line": 131,
+      "ref": "cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+      "reference": "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+      "repository": "actions/upload-artifact",
+      "source": ".github/workflows/ios.yml",
+      "subpath": null
+    },
+    {
+      "immutable_reference": true,
+      "kind": "github",
+      "license": {
+        "approved": false,
+        "file": "LICENSE",
+        "file_sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+        "source": "raw_github_license_file_at_declared_ref",
+        "spdx_id": "NOASSERTION",
+        "status": "text_file_present_identifier_not_declared",
+        "url": "https://raw.githubusercontent.com/dtolnay/rust-toolchain/e3de266d830a87de7ef0d2a8fd0427848d6e58f1/LICENSE"
+      },
+      "line": 67,
+      "ref": "e3de266d830a87de7ef0d2a8fd0427848d6e58f1",
+      "reference": "dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1",
+      "repository": "dtolnay/rust-toolchain",
+      "source": ".github/workflows/android.yml",
+      "subpath": null
+    },
+    {
+      "immutable_reference": true,
+      "kind": "github",
+      "license": {
+        "approved": false,
+        "file": "LICENSE",
+        "file_sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+        "source": "raw_github_license_file_at_declared_ref",
+        "spdx_id": "NOASSERTION",
+        "status": "text_file_present_identifier_not_declared",
+        "url": "https://raw.githubusercontent.com/dtolnay/rust-toolchain/e3de266d830a87de7ef0d2a8fd0427848d6e58f1/LICENSE"
+      },
+      "line": 54,
+      "ref": "e3de266d830a87de7ef0d2a8fd0427848d6e58f1",
+      "reference": "dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1",
+      "repository": "dtolnay/rust-toolchain",
+      "source": ".github/workflows/build.yml",
+      "subpath": null
+    },
+    {
+      "immutable_reference": true,
+      "kind": "github",
+      "license": {
+        "approved": false,
+        "file": "LICENSE",
+        "file_sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+        "source": "raw_github_license_file_at_declared_ref",
+        "spdx_id": "NOASSERTION",
+        "status": "text_file_present_identifier_not_declared",
+        "url": "https://raw.githubusercontent.com/dtolnay/rust-toolchain/e3de266d830a87de7ef0d2a8fd0427848d6e58f1/LICENSE"
+      },
+      "line": 177,
+      "ref": "e3de266d830a87de7ef0d2a8fd0427848d6e58f1",
+      "reference": "dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1",
+      "repository": "dtolnay/rust-toolchain",
+      "source": ".github/workflows/build.yml",
+      "subpath": null
+    },
+    {
+      "immutable_reference": true,
+      "kind": "github",
+      "license": {
+        "approved": false,
+        "file": "LICENSE",
+        "file_sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+        "source": "raw_github_license_file_at_declared_ref",
+        "spdx_id": "NOASSERTION",
+        "status": "text_file_present_identifier_not_declared",
+        "url": "https://raw.githubusercontent.com/dtolnay/rust-toolchain/e3de266d830a87de7ef0d2a8fd0427848d6e58f1/LICENSE"
+      },
+      "line": 206,
+      "ref": "e3de266d830a87de7ef0d2a8fd0427848d6e58f1",
+      "reference": "dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1",
+      "repository": "dtolnay/rust-toolchain",
+      "source": ".github/workflows/build.yml",
+      "subpath": null
+    },
+    {
+      "immutable_reference": true,
+      "kind": "github",
+      "license": {
+        "approved": false,
+        "file": "LICENSE",
+        "file_sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+        "source": "raw_github_license_file_at_declared_ref",
+        "spdx_id": "NOASSERTION",
+        "status": "text_file_present_identifier_not_declared",
+        "url": "https://raw.githubusercontent.com/dtolnay/rust-toolchain/e3de266d830a87de7ef0d2a8fd0427848d6e58f1/LICENSE"
+      },
+      "line": 74,
+      "ref": "e3de266d830a87de7ef0d2a8fd0427848d6e58f1",
+      "reference": "dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1",
+      "repository": "dtolnay/rust-toolchain",
+      "source": ".github/workflows/ios.yml",
+      "subpath": null
+    },
+    {
+      "immutable_reference": true,
+      "kind": "github",
+      "license": {
+        "approved": false,
+        "file": "LICENSE",
+        "file_sha256": "1630d48dbf619d1bbf9d5718cbc28a597a352117435aad6c2c55d7980852ce19",
+        "source": "raw_github_license_file_at_declared_ref",
+        "spdx_id": "NOASSERTION",
+        "status": "text_file_present_identifier_not_declared",
+        "url": "https://raw.githubusercontent.com/gradle/actions/8da46b539cd8fe6ab27ca75128919a18d757604c/LICENSE"
+      },
+      "line": 66,
+      "ref": "8da46b539cd8fe6ab27ca75128919a18d757604c",
+      "reference": "gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c",
+      "repository": "gradle/actions",
+      "source": ".github/workflows/android.yml",
+      "subpath": "setup-gradle"
+    }
+  ]
+}

@@ -1,0 +1,88 @@
+{
+  "schema": "screenbridge.rdp-ironrdp-dependency-followup.v1",
+  "capturedAtUtc": "2026-12-14T16:49:14Z",
+  "scope": "local RDP candidate dependency update, build/test, Windows GNU cross-check, source inventory, and current Cargo.lock advisory scan",
+  "worktree": {
+    "branch": "codex/self-hosted-connectivity",
+    "head": "abc37f2123c60a301ca1d479983274e38f1794bd7cab720b2d972ce7ffeccd9f",
+    "dirty": true,
+    "cargoLockSha256": "7cb7027e46b9c7f7e7c66f7101deb54a0decb074d76ccebb737a301aa856a437",
+    "connectorManifestSha256": "ce7c2eb994d7d0496aff4d7c3641ab82309ec30b662ea1089fab993106f9b705",
+    "connectorSourceSha256": "f56f8c8a0c9fa36149b5e509d1740e1515b9f1f43f4be2639cde27367e9c33c1",
+    "securityPolicyTestsSha256": "4e34554a492a8c26319e32021f136e6aa852d27f3807dc555e3f2d180a01dbc0"
+  },
+  "resolvedConnectorVersions": {
+    "ironrdp-connector": "0.13.0",
+    "ironrdp-async": "0.13.0",
+    "ironrdp-tokio": "0.13.0",
+    "ironrdp-pdu": "0.11.1",
+    "ironrdp-session": "0.14.1",
+    "ironrdp-graphics": "0.11.2",
+    "sspi": "0.24.0",
+    "picky": "7.0.0-rc.31",
+    "winscard": "0.5.0",
+    "rsa": "0.10.0"
+  },
+  "securityAdvisory": {
+    "id": "RUSTSEC-2023-0071",
+    "patchedRequirement": ">= 0.10.0",
+    "currentLockfileVulnerabilityCount": 0,
+    "suppressed": false,
+    "status": "fixed-in-current-candidate-lockfile"
+  },
+  "previousAttemptSuperseded": {
+    "connector": "0.13.0",
+    "resolvedPdu": "0.11.0",
+    "result": "compile_failed_missing_rdstls_and_orders",
+    "whySuperseded": "The first attempt retained ironrdp-pdu 0.11.0 from the old lock graph. crates.io has ironrdp-pdu 0.11.1, which declares those modules; the complete updated dependency set now builds and passes the connector suite."
+  },
+  "upstreamCrateHashes": [
+    {"crate":"ironrdp-connector","version":"0.13.0","publishedAt":"2026-12-14T14:18:16.784662Z","metadataSha256":"f9239efc29551571f8f13af3fb311fa866f4513c1b9e82f5200c31e116c91146","dependenciesSha256":"7fb8bbc029d2619a5fcbe17a9ba91f8144f699f28af9c028b5c1c25e6e2424a9","archiveSha256":"74af53af25ba0ee0ae31e3e92eaafdd0884d8b89496f0e2cbd8c4526e8fca9aa","relevantDependencies":{"ironrdp-pdu":"^0.11","picky":"=7.0.0-rc.31","sspi":"^0.24"}},
+    {"crate":"ironrdp-pdu","version":"0.11.1","publishedAt":"2026-12-11T18:25:01.364993Z","metadataSha256":"d3620df731d86f3a9df789eb58a2fc58061d136026bca527bd8e337067164cef","dependenciesSha256":"261ab2a23299daecd27ce54db65dc885f4a85c4a507a88b7ef852a1e3dd93d7c","archiveSha256":"199cd96ac3aa7dada01763d8bc7451e06b899538b259dfcc01a730e2df50b037","apiObservation":"lib.rs exports orders; rdp module includes rdstls"},
+    {"crate":"ironrdp-async","version":"0.13.0","metadataSha256":"c6f22a3fd555f029191943025ceb25f0c209c03c1958fff8a44374afcc6038a5","dependenciesSha256":"6db4d2c7df034ce026be0f5d5348a6ad18ce84d5f166d52950a423863926f021","archiveSha256":"d10708598bd4880089bb5875b180936718a79b7fc658767b881a0b84d3d8c60e","relevantDependencies":{"ironrdp-connector":"^0.13.0","ironrdp-pdu":"^0.11"}},
+    {"crate":"ironrdp-tokio","version":"0.13.0","metadataSha256":"8d07a0e157d0f07b4981e8ebc5cd4f9b4b8405dd7554258eaba4db616d2cfbfa","dependenciesSha256":"ded8836f9c38686597c53877fdfef46652c80cfcf95d5e6e011bbaccf9e284be","archiveSha256":"384b5d97eba9b9d1754b22afcd2343d06572cb6bce00b60a3599d937a9e0d4dc","relevantDependencies":{"ironrdp-async":"^0.13.0","ironrdp-connector":"^0.13.0"}},
+    {"crate":"ironrdp-session","version":"0.14.1","metadataSha256":"4bd35dcae06eb24a90da5ba72788f0aec2cd901d9935be605149e1a2c3b42c25","dependenciesSha256":"de6d883e020e5ec130ee1b1d3bac81dc38c757197fc4cc57704528ae64d0219a","archiveSha256":"b013db59d11b88bc4fe937a2fee2bbc0003db963a220e0e8290a63360c03b8ae","relevantDependencies":{"ironrdp-pdu":"^0.11.1","ironrdp-graphics":"^0.11.2"}},
+    {"crate":"ironrdp-graphics","version":"0.11.2","metadataSha256":"e197bbbdb8a90ac7f27eb21441e2b0ce8b9b44c7694b2cddc62893a17e0c8de0","dependenciesSha256":"5004237d35213bbea14dcb71de4f89aec7f496a11e3334d6624763dea6a650e6","archiveSha256":"3815670e5d98e80d7e8ef6b3ba1941e831f5079105954c982cb9df6c3e1b5e0d","relevantDependencies":{"ironrdp-pdu":"^0.11.1"}},
+    {"crate":"sspi","version":"0.24.0","metadataSha256":"c5c02e4f4f8f9fbc81802937f1fbf8a99e0be25e23d74a7e205a7e163c259558","dependenciesSha256":"b0bd42814407f8433c5f0eae24c96b1329c9c0d5cdf201f02190789e8d99fc6e","archiveSha256":"4e20b6d9616102a3b3359890dd1ecc76960e0e659549e74d8a14ee3b0a26c59d","relevantDependencies":{"picky":"=7.0.0-rc.31","rsa":"^0.10","winscard":"^0.5"}},
+    {"crate":"picky","version":"7.0.0-rc.31","metadataSha256":"370dd977d16b8ef20d65392f03c48625a09f7a5a7495aec9b279751726719594","dependenciesSha256":"b98cb25f24f6e937747ef9a0ac5aeee0fdd87cb5f8b70d665a0ab648d1d5e176","archiveSha256":"4b68e625464f8515cc815801b1e3d1c35508cb3075cac16826ef8d676db021e0","relevantDependencies":{"rsa":"^0.10"}},
+    {"crate":"winscard","version":"0.5.0","metadataSha256":"63cc032e0d2b29042afcf9571e1ffdc968f358da5a962b54f45dc5ff2d68ea9e","dependenciesSha256":"3f167937e58a7377b231e8af2f1323305a7e679d3957f519d19815d47b425ed5","archiveSha256":"75f3d016e012991e3ce816ad2fe8bae5dc5787879f684792d65d084d86cd41c4","relevantDependencies":{"picky":"=7.0.0-rc.31","rsa":"^0.10"}},
+    {"crate":"rsa","version":"0.10.0","metadataSha256":"d86e6860463adfa465f6e2aa54897c83a71be86b62d6cd2d788e07cd2ae9bf85","dependenciesSha256":"549292a1e52a0940430742f5d565acf0b997a8fd15c49bdf8053b49c91b7b28f","archiveSha256":"23e77fd77e0dea28b3011fd62d15445b7de7959333b0276d930e03be0f755699"}
+  ],
+  "validation": {
+    "releaseTests": {"command":"cargo +1.100.1 test --release -p screenbridge-rdp-connector --locked --offline","passed":43,"failed":0,"ignored":0},
+    "releaseCheck": {"command":"cargo +1.100.1 check --release -p screenbridge-rdp-connector --locked --offline","exitCode":0},
+    "windowsGnuCrossCheck": {"command":"cargo +1.100.1 check -p screenbridge-rdp-connector --tests --target x86_64-pc-windows-gnu --locked --offline","exitCode":0,"execution":"cross-target type/build check only; tests were not run on Windows"},
+    "formatCheck": {"command":"cargo fmt --manifest-path crates/rdp-connector/Cargo.toml -- --check","exitCode":0,"rustfmt":"1.12.0-nightly (fb83c26bd6 2026-12-12)"},
+    "validationLogSha256":"3c4e1149df0327a880954be07746d71e5d497474df745fe149ad6ddf19410551",
+    "diffCheck": {"command":"git diff --check","exitCode":0}
+  },
+  "rustsec": {
+    "tool":"cargo-audit 0.23.0",
+    "toolBinarySha256":"b5fe8304c036af7ed044fc5746c4a68b0b33dfbb80a6ab9bb13e2640f086f750",
+    "databaseCommit":"65a1036c9f9dd0462391d097dc7c0933d33e7e65",
+    "databaseUpdatedAt":"2026-12-14T16:56:49+01:00",
+    "dependencyCount":1099,
+    "vulnerabilities":0,
+    "unmaintainedFindings":10,
+    "unsoundFindings":9,
+    "suppressedAdvisories":[],
+    "rawJson":"rustsec-lockfile-audit-ironrdp-013-followup-2026-12-14.json",
+    "rawJsonSha256":"2e31bd3da081242395f9e96c3e4a99827aacfa0f72ead8fe4d3bee2cd3052730"
+  },
+  "sourceInventory": {
+    "tool":"tools/rust_dependency_inventory.py",
+    "macosTargetPackages":315,
+    "windowsGnuTargetPackages":326,
+    "status":"generated-and-integrity-verified",
+    "partial":true,
+    "licenseReview":"declarations-only; not approval",
+    "files":["rdp-ironrdp-013-macos.spdx.json","rdp-ironrdp-013-macos.scope.json","rdp-ironrdp-013-windows-gnu.spdx.json","rdp-ironrdp-013-windows-gnu.scope.json"]
+  },
+  "productGate": {
+    "enabled":false,
+    "reason":"The RSA vulnerability is absent from the updated candidate lock graph, but real Windows Pro/Server endpoint authentication, native Windows execution, independent review, and release-artifact composition are still unverified.",
+    "realEndpointTested":false,
+    "nativeWindowsTestsExecuted":false,
+    "independentReviewComplete":false
+  }
+}

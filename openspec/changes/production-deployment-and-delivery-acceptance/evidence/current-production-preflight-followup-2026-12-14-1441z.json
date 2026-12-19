@@ -1,0 +1,95 @@
+{
+  "schema": "screenbridge.production-preflight-followup.v1",
+  "observed_at_utc": "2026-12-14T14:42:04Z",
+  "preflight_script_sha256": "d5e1608533cf17828e586aff571e5b76d67de30e08d906adce258ad2e9788c57",
+  "exit_code": 1,
+  "result": {
+    "ready": false,
+    "scope": "static_configuration_only",
+    "external_dns_https_wss_turn_ice_session": "not_checked",
+    "checks": [
+      {
+        "check": "certificate_validity_window",
+        "status": "pass",
+        "reason": "certificate_window_valid",
+        "scope": "minimum_remaining_days_parameter_only",
+        "message": "仅校验最低剩余有效期天数参数是否为 1–3650 的整数；不表示任何实际证书文件已检查或通过。"
+      },
+      {
+        "check": "env_file",
+        "status": "fail",
+        "reason": "env_file_unreadable"
+      },
+      {
+        "check": "required_values",
+        "status": "fail",
+        "reason": "required_value_missing"
+      },
+      {
+        "check": "signal_dns_name",
+        "status": "fail",
+        "reason": "dns_name_invalid_or_placeholder"
+      },
+      {
+        "check": "turn_dns_name",
+        "status": "fail",
+        "reason": "dns_name_invalid_or_placeholder"
+      },
+      {
+        "check": "signal_url",
+        "status": "fail",
+        "reason": "wss_origin_invalid_or_mismatched"
+      },
+      {
+        "check": "turn_urls",
+        "status": "fail",
+        "reason": "turn_urls_invalid_or_mismatched"
+      },
+      {
+        "check": "turn_public_ipv4",
+        "status": "fail",
+        "reason": "public_ipv4_invalid_or_non_global"
+      },
+      {
+        "check": "turn_shared_secret",
+        "status": "fail",
+        "reason": "secret_missing_or_too_short"
+      },
+      {
+        "check": "https_certificate",
+        "status": "fail",
+        "reason": "https_certificate_path_not_supplied",
+        "severity": "error",
+        "message": "HTTPS/signaling 证书路径未提供；自动 HTTPS 配置不能替代实际证书检查。"
+      },
+      {
+        "check": "turn_certificate",
+        "status": "fail",
+        "reason": "turn_dns_name_invalid",
+        "severity": "error",
+        "message": "TURN TLS 证书无法检查；TURN DNS 配置无效。"
+      },
+      {
+        "check": "turn_private_key",
+        "status": "fail",
+        "reason": "turn_certificate_invalid"
+      },
+      {
+        "check": "compose_file",
+        "status": "pass",
+        "reason": "compose_file_readable"
+      },
+      {
+        "check": "required_ports",
+        "status": "pass",
+        "reason": "required_tcp_udp_ports_declared"
+      },
+      {
+        "check": "compose_interpolation",
+        "status": "fail",
+        "reason": "compose_or_env_unreadable"
+      }
+    ]
+  },
+  "interpretation": "当前本机静态配置未就绪。没有部署服务、读取私钥/密钥内容、连接公网DNS/WSS/TURN/ICE或启动远端会话。"
+}

@@ -2,17 +2,34 @@
 //! the running viewer session and this computer's host.
 
 use crate::update::InstallStage;
-use crate::{HostBackend, Launch, Permission, PermissionWarning, Platform};
+use crate::{
+    HostBackend, Launch, Permission, PermissionWarning, Platform, RdpSessionEnd, RdpSessionRequest,
+};
 use futures::{channel::mpsc, StreamExt};
 use gpui_kit::*;
-use screenbridge_core::config::{new_password, unix_now, Config, SavedHost};
+#[cfg(target_os = "macos")]
+use screenbridge_core::apple_screen_sharing::AppleExternalLaunchState;
+#[cfg(target_os = "macos")]
+use screenbridge_core::apple_screen_sharing::SYSTEM_VIEWER_BUNDLE_ID;
+#[cfg(any(target_os = "macos", test))]
+use screenbridge_core::apple_screen_sharing::{
+    AppleSystemViewerError, AppleSystemViewerPlan, AppleViewerPlatform,
+};
+#[cfg(any(target_os = "macos", test))]
+use screenbridge_core::config::ConnectionTarget;
+use screenbridge_core::config::{new_password, unix_now, Config, ConnectionProtocol, SavedHost};
 use screenbridge_core::discovery::{self, Found};
 use screenbridge_core::proto::DEFAULT_PORT;
 use screenbridge_core::session::{SessionCtl, SessionEnd, SessionRequest};
+#[cfg(any(target_os = "macos", test))]
+use screenbridge_core::signaling::NetworkPathPolicy;
 use screenbridge_core::update::Update;
+#[cfg(target_os = "macos")]
+use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use zeroize::Zeroizing;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Page {
@@ -79,6 +96,7 @@ pub enum Msg {
     /// The running session changed (connected / status line).
     Wake,
     SessionDone(SessionEnd),
+    RdpSessionDone(RdpSessionEnd),
     HostStatus(Option<String>),
     Tray(TrayCmd),
     /// Connect (Windows: `screenbridge <host>` started while the app was already running).
@@ -168,35 +186,35 @@ impl Scanner {
         let _ = std::thread::Builder::new()
             .name("discovery".into())
             .spawn(move || loop {
-            if !paused.load(Relaxed) {
-                let _ = tx.unbounded_send(Msg::Scanning(true));
-                let mut f = discovery::discover(port, Duration::from_millis(800));
-                let probes = saved.lock().unwrap().clone();
-                for (addr, port) in probes {
+                if !paused.load(Relaxed) {
+                    let _ = tx.unbounded_send(Msg::Scanning(true));
+                    let mut f = discovery::discover(port, Duration::from_millis(800));
+                    let probes = saved.lock().unwrap().clone();
+                    for (addr, port) in probes {
                         if f.iter()
                             .any(|x| x.addr.to_string() == addr && x.port == port)
                         {
-                        continue;
-                    }
-                    if let Some(p) = discovery::probe(&addr, port, Duration::from_millis(450)) {
-                        if !f.iter().any(|x| x.addr == p.addr && x.port == p.port) {
-                            f.push(p);
+                            continue;
+                        }
+                        if let Some(p) = discovery::probe(&addr, port, Duration::from_millis(450)) {
+                            if !f.iter().any(|x| x.addr == p.addr && x.port == p.port) {
+                                f.push(p);
+                            }
                         }
                     }
+                    discovery::finish(&mut f);
+                    if tx.unbounded_send(Msg::Found(f)).is_err() {
+                        return;
+                    }
+                    let _ = tx.unbounded_send(Msg::Scanning(false));
                 }
-                discovery::finish(&mut f);
-                if tx.unbounded_send(Msg::Found(f)).is_err() {
-                    return;
+                for _ in 0..40 {
+                    if kick.swap(false, Relaxed) {
+                        break;
+                    }
+                    std::thread::sleep(Duration::from_millis(100));
                 }
-                let _ = tx.unbounded_send(Msg::Scanning(false));
-            }
-            for _ in 0..40 {
-                if kick.swap(false, Relaxed) {
-                    break;
-                }
-                std::thread::sleep(Duration::from_millis(100));
-            }
-        });
+            });
         s
     }
 }
@@ -211,6 +229,9 @@ pub struct AppState {
     pub hevc: Option<bool>,
     pub running: Option<Running>,
     pub message: Option<Message>,
+    /// External macOS viewer handoff only; never part of the ScreenBridge connector session state.
+    #[cfg(target_os = "macos")]
+    apple_external_launch: AppleExternalLaunchState,
     /// Display picked for the next connection (0 = the host's main display).
     pub display_id: u32,
     pub remember: bool,
@@ -221,6 +242,13 @@ pub struct AppState {
     /// The host backend's Permission::warning, while that permission is missing (watched).
     perm_warning: Option<PermissionWarning>,
     pub host_error: Option<String>,
+    /// Separate opt-in RDP desktop listener state. Credentials are never stored here.
+    pub rdp_on: bool,
+    pub rdp_endpoint: Option<String>,
+    pub rdp_status: Option<String>,
+    pub rdp_error: Option<String>,
+    /// Observed server TLS SHA-256 fingerprint from the last untrusted RDP connect attempt.
+    pub rdp_observed_cert_sha256: Option<String>,
     /// Bumped when a session connects or ends, so windows can minimize / come back.
     pub session_epoch: u64,
     pub log_export: LogExport,
@@ -236,23 +264,39 @@ fn perm_warning(perms: &[Permission]) -> Option<PermissionWarning> {
 
 /// "addr" or "addr:port" -> (addr, port).
 pub fn parse_target(s: &str) -> Option<(String, u16)> {
-    let s = s.trim();
-    if s.is_empty() {
-        return None;
-    }
-    if let Some((h, p)) = s.rsplit_once(':') {
-        if !h.contains(':') {
-            if let Ok(p) = p.parse::<u16>() {
-                return Some((h.to_string(), p));
-            }
-        }
-    }
-    Some((s.to_string(), DEFAULT_PORT))
+    parse_target_with_default(s, DEFAULT_PORT)
+}
+
+pub fn parse_target_with_default(s: &str, default_port: u16) -> Option<(String, u16)> {
+    screenbridge_core::config::parse_connection_endpoint(s, default_port)
+}
+
+#[cfg(any(target_os = "macos", test))]
+fn apple_system_viewer_handoff_url(
+    target_text: &str,
+    platform: AppleViewerPlatform,
+) -> Result<(String, String, u16), AppleSystemViewerError> {
+    let (endpoint, port) = parse_target_with_default(target_text, 5900)
+        .ok_or(AppleSystemViewerError::InvalidTarget)?;
+    let target = ConnectionTarget {
+        protocol: ConnectionProtocol::AppleScreenSharing,
+        endpoint,
+        port: Some(port),
+        display_id: 0,
+    };
+    let plan = AppleSystemViewerPlan::candidate(&target, NetworkPathPolicy::Auto, platform)?;
+    Ok((
+        plan.explicit_system_handoff_url().to_owned(),
+        target.endpoint,
+        port,
+    ))
 }
 
 pub fn target_string(addr: &str, port: u16) -> String {
     if port == DEFAULT_PORT {
         addr.to_string()
+    } else if addr.contains(':') {
+        format!("[{addr}]:{port}")
     } else {
         format!("{addr}:{port}")
     }
@@ -289,12 +333,19 @@ impl AppState {
             hevc: None,
             running: None,
             message: None,
+            #[cfg(target_os = "macos")]
+            apple_external_launch: AppleExternalLaunchState::NotRequested,
             display_id: 0,
             remember: true,
             host_on: false,
             host_peer: None,
             perm_warning: None,
             host_error: None,
+            rdp_on: false,
+            rdp_endpoint: None,
+            rdp_status: None,
+            rdp_error: None,
+            rdp_observed_cert_sha256: None,
             session_epoch: 0,
             log_export: LogExport::Idle,
             update: UpdateState::default(),
@@ -326,12 +377,19 @@ impl AppState {
             hevc: Some(true),
             running: None,
             message: None,
+            #[cfg(target_os = "macos")]
+            apple_external_launch: AppleExternalLaunchState::NotRequested,
             display_id: 0,
             remember: true,
             host_on: false,
             host_peer: None,
             perm_warning: None,
             host_error: None,
+            rdp_on: false,
+            rdp_endpoint: None,
+            rdp_status: None,
+            rdp_error: None,
+            rdp_observed_cert_sha256: None,
             session_epoch: 0,
             log_export: LogExport::Idle,
             update: UpdateState::default(),
@@ -349,8 +407,8 @@ impl AppState {
         let _ = std::thread::Builder::new()
             .name("hevc-probe".into())
             .spawn(move || {
-            let _ = tx.unbounded_send(Msg::Hevc(probe()));
-        });
+                let _ = tx.unbounded_send(Msg::Hevc(probe()));
+            });
         if self.cfg.host.enabled {
             self.host_start(cx);
         }
@@ -374,6 +432,7 @@ impl AppState {
                 }
             }
             Msg::SessionDone(end) => self.finish(end),
+            Msg::RdpSessionDone(end) => self.finish_rdp(end),
             Msg::HostStatus(p) => self.host_peer = p,
             Msg::Tray(c) => self.tray(c, cx),
             Msg::Connect(req) if self.running.is_none() => self.start_session(req, true, cx),
@@ -488,7 +547,7 @@ impl AppState {
                 let _ = tx.unbounded_send(Msg::UpdateChecked(crate::update::check_now(
                     &crate::view::app_version(),
                 )));
-        });
+            });
         if let Err(e) = spawned {
             self.update.checking = false;
             self.update.error = Some(e.to_string());
@@ -518,16 +577,16 @@ impl AppState {
         let spawned = std::thread::Builder::new()
             .name("update-install".into())
             .spawn(move || {
-            let tx_stage = tx.clone();
-            let res = crate::update::download_and_launch(&u, |stage| {
-                let _ = tx_stage.unbounded_send(Msg::UpdateInstall(stage));
+                let tx_stage = tx.clone();
+                let res = crate::update::download_and_launch(&u, |stage| {
+                    let _ = tx_stage.unbounded_send(Msg::UpdateInstall(stage));
+                });
+                let final_stage = match res {
+                    Ok(msg) => InstallStage::Launched(msg),
+                    Err(e) => InstallStage::Error(e),
+                };
+                let _ = tx.unbounded_send(Msg::UpdateInstall(final_stage));
             });
-            let final_stage = match res {
-                Ok(msg) => InstallStage::Launched(msg),
-                Err(e) => InstallStage::Error(e),
-            };
-            let _ = tx.unbounded_send(Msg::UpdateInstall(final_stage));
-        });
         if let Err(e) = spawned {
             self.update.install = InstallStage::Error(format!("无法启动更新线程：{e}"));
         }
@@ -556,6 +615,11 @@ impl AppState {
         if self.host_on {
             if let Some(h) = &self.platform.host {
                 h.stop();
+            }
+        }
+        if self.rdp_on {
+            if let Some(h) = &self.platform.host {
+                h.rdp_stop();
             }
         }
         self.cfg.save();
@@ -620,9 +684,9 @@ impl AppState {
         let spawned = std::thread::Builder::new()
             .name("export-logs".into())
             .spawn(move || {
-            let r = crate::logs::export(&platform, &app).map_err(|e| format!("{e:#}"));
-            let _ = tx.unbounded_send(Msg::LogsExported(r));
-        });
+                let r = crate::logs::export(&platform, &app).map_err(|e| format!("{e:#}"));
+                let _ = tx.unbounded_send(Msg::LogsExported(r));
+            });
         if let Err(e) = spawned {
             self.log_export = LogExport::Failed(e.to_string());
         }
@@ -658,7 +722,18 @@ impl AppState {
         if self.running.is_some() {
             return;
         }
-        let Some((addr, port)) = parse_target(target) else {
+        let protocol = self.cfg.connection_target.protocol;
+        if protocol != ConnectionProtocol::ScreenBridge {
+            self.set_message(
+                true,
+                format!(
+                    "{:?} connector 尚未通过真实主机安全验收；本次连接未启动，也不会回退到 ScreenBridge。",
+                    protocol
+                ),
+            );
+            return;
+        }
+        let Some((addr, port)) = parse_target_with_default(target, protocol.default_port()) else {
             self.set_message(true, "请输入被控端的 IP 地址，或在上方选择设备");
             return;
         };
@@ -671,7 +746,7 @@ impl AppState {
         }
         let native = self.native_size(Some(&(addr.clone(), port)));
         let req = SessionRequest {
-            addr,
+            addr: addr.clone(),
             port,
             password: password.to_string(),
             display_id: self.display_id,
@@ -686,7 +761,197 @@ impl AppState {
             network_path: screenbridge_core::signaling::NetworkPathPolicy::Auto,
         };
         let remember = self.remember;
+        self.cfg.connection_target.protocol = protocol;
+        self.cfg.connection_target.endpoint = addr.clone();
+        self.cfg.connection_target.port = Some(port);
+        self.cfg.connection_target.display_id = self.display_id;
         self.start_session(req, remember, cx);
+    }
+
+    /// Connects directly to an RDP server (Windows or macOS) using ephemeral in-memory credentials.
+    pub fn connect_rdp(
+        &mut self,
+        target: &str,
+        username: &str,
+        password: &str,
+        cert_sha256: Option<&str>,
+        cx: &mut Context<Self>,
+    ) {
+        if self.running.is_some() {
+            return;
+        }
+        if self.cfg.connection_target.protocol != ConnectionProtocol::WindowsRdp {
+            self.set_message(true, "当前未选择 RDP 协议；请先切换到 RDP 协议再发起连接。");
+            cx.notify();
+            return;
+        }
+        let Some(run_rdp) = self.platform.run_rdp_session.clone() else {
+            self.set_message(true, "当前平台未启用 RDP 客户端。");
+            cx.notify();
+            return;
+        };
+        let Some((addr, port)) =
+            parse_target_with_default(target, ConnectionProtocol::WindowsRdp.default_port())
+        else {
+            self.set_message(true, "请输入有效的 RDP 主机地址或 IP（可选 :端口，默认 3389）");
+            cx.notify();
+            return;
+        };
+        let username = username.trim();
+        if username.is_empty() {
+            self.set_message(true, "请输入 RDP 用户名（例如 user 或 DOMAIN\\user）");
+            cx.notify();
+            return;
+        }
+        if password.is_empty() {
+            self.set_message(true, "请输入 RDP 密码");
+            cx.notify();
+            return;
+        }
+        let cert_sha256 = cert_sha256
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(|value| {
+                value
+                    .chars()
+                    .filter(|ch| !ch.is_whitespace() && *ch != ':')
+                    .collect::<String>()
+            });
+        if let Some(fingerprint) = cert_sha256.as_ref() {
+            if fingerprint.len() != 64 || !fingerprint.bytes().all(|b| b.is_ascii_hexdigit()) {
+                self.set_message(
+                    true,
+                    "证书指纹格式不正确：请输入 64 位十六进制 SHA-256（可含冒号或空格），或留空以使用系统受信任证书。",
+                );
+                cx.notify();
+                return;
+            }
+        }
+
+        self.cfg.connection_target.protocol = ConnectionProtocol::WindowsRdp;
+        self.cfg.connection_target.endpoint = addr.clone();
+        self.cfg.connection_target.port = Some(port);
+        self.cfg.connection_target.display_id = 0;
+        self.cfg.save();
+
+        let tx = self.tx.clone();
+        let wake = self.tx.clone();
+        let ctl = SessionCtl {
+            notify: Some(Arc::new(move || {
+                let _ = wake.unbounded_send(Msg::Wake);
+            })),
+            ..Default::default()
+        };
+        let req = RdpSessionRequest {
+            endpoint: addr.clone(),
+            port,
+            username: username.to_owned(),
+            password: Zeroizing::new(password.to_owned()),
+            cert_sha256,
+        };
+        let ctl_worker = ctl.clone();
+        let spawned = std::thread::Builder::new()
+            .name("rdp-session".into())
+            .spawn(move || {
+                let end = run_rdp(req, ctl_worker);
+                let _ = tx.unbounded_send(Msg::RdpSessionDone(end));
+            });
+        match spawned {
+            Ok(_) => {
+                self.scanner.paused.store(true, Relaxed);
+                self.message = None;
+                self.rdp_observed_cert_sha256 = None;
+                self.running = Some(Running {
+                    ctl,
+                    addr,
+                    port,
+                    // Never store RDP credentials in ScreenBridge Running/SavedHost state.
+                    password: String::new(),
+                    remember: false,
+                });
+            }
+            Err(e) => self.set_message(true, format!("无法启动 RDP 会话线程：{e}")),
+        }
+        cx.notify();
+    }
+
+    /// Explicitly ask macOS's system Screen Sharing app to handle an Apple target.
+    /// This is an external handoff only: ScreenBridge does not observe authentication, RFB
+    /// security negotiation, encryption, frames, input, or remote session state.
+    #[cfg(target_os = "macos")]
+    pub fn handoff_to_apple_system_viewer(&mut self, target_text: &str, cx: &mut Context<Self>) {
+        if self.running.is_some() {
+            self.set_message(true, "请先结束当前 ScreenBridge 会话，再请求系统 viewer。");
+            cx.notify();
+            return;
+        }
+        if self.cfg.connection_target.protocol != ConnectionProtocol::AppleScreenSharing {
+            self.set_message(
+                true,
+                "只有选择 Apple Screen Sharing 时才能请求 macOS 系统 viewer。",
+            );
+            cx.notify();
+            return;
+        }
+        let (url, endpoint, port) =
+            match apple_system_viewer_handoff_url(target_text, AppleViewerPlatform::current()) {
+                Ok(handoff) => handoff,
+                Err(error) => {
+                    self.set_message(true, error.to_string());
+                    cx.notify();
+                    return;
+                }
+            };
+
+        #[cfg(target_os = "macos")]
+        {
+            self.apple_external_launch = AppleExternalLaunchState::NotRequested;
+            self.apple_external_launch = self
+                .apple_external_launch
+                .transition(AppleExternalLaunchState::Requested)
+                .unwrap_or(AppleExternalLaunchState::LaunchFailed);
+            let accepted = Command::new("/usr/bin/open")
+                .arg("-b")
+                .arg(SYSTEM_VIEWER_BUNDLE_ID)
+                .arg(&url)
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status()
+                .is_ok_and(|status| status.success());
+            if accepted {
+                self.apple_external_launch = self
+                    .apple_external_launch
+                    .transition(AppleExternalLaunchState::HandedToSystem)
+                    .unwrap_or(AppleExternalLaunchState::LaunchFailed);
+                self.cfg.connection_target.endpoint = endpoint;
+                self.cfg.connection_target.port = Some(port);
+                self.cfg.save();
+                self.set_message(
+                    false,
+                    format!(
+                        "{}。ScreenBridge 未验证认证、加密、画面、输入或会话状态。",
+                        self.apple_external_launch.label()
+                    ),
+                );
+            } else {
+                self.apple_external_launch = self
+                    .apple_external_launch
+                    .transition(AppleExternalLaunchState::LaunchFailed)
+                    .unwrap_or(AppleExternalLaunchState::LaunchFailed);
+                self.set_message(true, self.apple_external_launch.label());
+            }
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = url;
+            let _ = SYSTEM_VIEWER_BUNDLE_ID;
+            self.set_message(
+                true,
+                "macOS Screen Sharing 系统 viewer 交接仅支持在 macOS 上请求。",
+            );
+        }
+        cx.notify();
     }
 
     fn start_session(&mut self, req: SessionRequest, remember: bool, cx: &mut Context<Self>) {
@@ -703,9 +968,9 @@ impl AppState {
         let spawned = std::thread::Builder::new()
             .name("session".into())
             .spawn(move || {
-            let end = run(req, c2);
-            let _ = tx.unbounded_send(Msg::SessionDone(end));
-        });
+                let end = run(req, c2);
+                let _ = tx.unbounded_send(Msg::SessionDone(end));
+            });
         match spawned {
             Ok(_) => {
                 self.cfg.save();
@@ -779,6 +1044,28 @@ impl AppState {
         self.scanner.kick.store(true, Relaxed);
     }
 
+    fn finish_rdp(&mut self, end: RdpSessionEnd) {
+        if self.running.take().is_none() {
+            return;
+        }
+        self.rdp_observed_cert_sha256 = end.observed_cert_sha256.clone();
+        self.message = Some(match end.error {
+            Some(mut text) => {
+                if let Some(sha) = end.observed_cert_sha256 {
+                    text.push_str(&format!("\n服务器证书 SHA-256：{sha}（核对无误后可填入下方指纹框重试）"));
+                }
+                Message { error: true, text }
+            }
+            None => Message {
+                error: false,
+                text: "RDP 会话已结束".into(),
+            },
+        });
+        self.session_epoch += 1;
+        self.scanner.paused.store(false, Relaxed);
+        self.scanner.kick.store(true, Relaxed);
+    }
+
     // ---- this computer as a host ----
 
     pub fn host_supported(&self) -> bool {
@@ -826,21 +1113,21 @@ impl AppState {
         let mut last = snapshot(&perms);
         self.perm_warning = last.1;
         cx.spawn(async move |this, cx| loop {
-                cx.background_executor().timer(Duration::from_secs(1)).await;
-                let now = snapshot(&h.permissions());
-                if now != last {
-                    last = now;
-                    let warning = last.1;
-                    if this
-                        .update(cx, |s, cx| {
-                            s.perm_warning = warning;
-                            cx.notify();
-                        })
-                        .is_err()
-                    {
-                        break;
-                    }
+            cx.background_executor().timer(Duration::from_secs(1)).await;
+            let now = snapshot(&h.permissions());
+            if now != last {
+                last = now;
+                let warning = last.1;
+                if this
+                    .update(cx, |s, cx| {
+                        s.perm_warning = warning;
+                        cx.notify();
+                    })
+                    .is_err()
+                {
+                    break;
                 }
+            }
         })
         .detach();
     }
@@ -943,6 +1230,88 @@ impl AppState {
         }
     }
 
+    pub fn rdp_start(
+        &mut self,
+        username: &str,
+        password: &str,
+        port: u16,
+        lan_bind: Option<&str>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(host) = self.host() else {
+            self.rdp_error = Some("当前平台没有 RDP 桌面服务".into());
+            cx.notify();
+            return;
+        };
+        match host.rdp_start(username, password, port, lan_bind) {
+            Ok(endpoint) => {
+                self.rdp_on = true;
+                self.rdp_endpoint = Some(endpoint);
+                self.rdp_status = host.rdp_status();
+                self.rdp_error = None;
+                self.watch_rdp_host(host, cx);
+            }
+            Err(error) => {
+                self.rdp_on = false;
+                self.rdp_endpoint = None;
+                self.rdp_status = None;
+                self.rdp_error = Some(format!("{error:#}"));
+            }
+        }
+        cx.notify();
+    }
+
+    pub fn rdp_stop(&mut self, cx: &mut Context<Self>) {
+        if let Some(host) = self.host() { host.rdp_stop(); }
+        self.rdp_on = false;
+        self.rdp_endpoint = None;
+        self.rdp_status = None;
+        self.rdp_error = None;
+        cx.notify();
+    }
+
+    pub fn rdp_host_supported(&self) -> bool {
+        self.host().is_some_and(|h| h.rdp_supported())
+    }
+
+    pub fn rdp_client_supported(&self) -> bool {
+        self.platform.run_rdp_session.is_some()
+    }
+
+    fn watch_rdp_host(&self, host: Arc<dyn HostBackend>, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            let mut last_status = host.rdp_status();
+            loop {
+                cx.background_executor().timer(Duration::from_secs(1)).await;
+                let current = host.rdp_status();
+                let stopped = current.is_none();
+                if current != last_status || stopped {
+                    last_status = current.clone();
+                    let keep = this.update(cx, |s, cx| {
+                        if !s.rdp_on {
+                            return false;
+                        }
+                        if stopped {
+                            s.rdp_on = false;
+                            s.rdp_endpoint = None;
+                            s.rdp_status = None;
+                            s.rdp_error = Some("RDP 桌面服务已停止".into());
+                            cx.notify();
+                            return false;
+                        }
+                        s.rdp_status = current;
+                        cx.notify();
+                        true
+                    });
+                    if !matches!(keep, Ok(true)) {
+                        break;
+                    }
+                }
+            }
+        })
+        .detach();
+    }
+
     /// This computer's addresses with their link kind.
     pub fn local_addresses(&self) -> Vec<(String, &'static str)> {
         discovery::local_links()
@@ -980,9 +1349,11 @@ impl AppState {
 #[cfg(test)]
 mod connection_status_tests {
     use super::{
-        discovery_state, host_state_label, reachability_label, session_state_label, DiscoveryState,
-        CONNECTION_PATH_LABEL,
+        apple_system_viewer_handoff_url, discovery_state, host_state_label,
+        parse_target_with_default, reachability_label, session_state_label, target_string,
+        DiscoveryState, CONNECTION_PATH_LABEL,
     };
+    use screenbridge_core::apple_screen_sharing::{AppleSystemViewerError, AppleViewerPlatform};
 
     #[test]
     fn discovery_distinguishes_searching_found_and_empty() {
@@ -1017,5 +1388,54 @@ mod connection_status_tests {
         assert_eq!(reachability_label(true, false), "正在检查");
         assert_eq!(reachability_label(false, true), "可达");
         assert_eq!(reachability_label(false, false), "离线或未响应");
+    }
+
+    #[test]
+    fn displayed_ipv6_target_round_trips_and_uri_credentials_are_rejected() {
+        let text = target_string("2001:db8::7", 47802);
+        assert_eq!(text, "[2001:db8::7]:47802");
+        assert_eq!(
+            parse_target_with_default(&text, 47800),
+            Some(("2001:db8::7".into(), 47802))
+        );
+        assert_eq!(
+            parse_target_with_default("vnc://alice:secret@host:5900", 5900),
+            None
+        );
+        assert_eq!(parse_target_with_default(":5900", 5900), None);
+    }
+
+    #[test]
+    fn apple_system_handoff_is_a_user_targeted_url_without_credentials_or_session_claim() {
+        let (url, host, port) =
+            apple_system_viewer_handoff_url("mac.example.test:5902", AppleViewerPlatform::MacOS)
+                .unwrap();
+        assert_eq!(url, "vnc://mac.example.test:5902");
+        assert_eq!(host, "mac.example.test");
+        assert_eq!(port, 5902);
+
+        let (ipv6_url, ipv6_host, ipv6_port) =
+            apple_system_viewer_handoff_url("[2001:db8::9]:5900", AppleViewerPlatform::MacOS)
+                .unwrap();
+        assert_eq!(ipv6_url, "vnc://[2001:db8::9]:5900");
+        assert_eq!(ipv6_host, "2001:db8::9");
+        assert_eq!(ipv6_port, 5900);
+
+        for invalid in [
+            "vnc://alice:secret@mac.example.test:5900",
+            "alice@mac.example.test",
+            "mac.example.test/path",
+            "mac.example.test?token=secret",
+        ] {
+            assert_eq!(
+                apple_system_viewer_handoff_url(invalid, AppleViewerPlatform::MacOS).err(),
+                Some(AppleSystemViewerError::InvalidTarget)
+            );
+        }
+        assert_eq!(
+            apple_system_viewer_handoff_url("mac.example.test", AppleViewerPlatform::Unsupported)
+                .err(),
+            Some(AppleSystemViewerError::UnsupportedPlatform)
+        );
     }
 }

@@ -1,0 +1,4 @@
+schema: spec-driven
+created: 2026-12-19
+goal: Allow Windows RDP clients to control a ScreenBridge Mac host through a
+  consented, authenticated, TLS-protected desktop session.

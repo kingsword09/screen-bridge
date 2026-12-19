@@ -287,6 +287,11 @@ enum MobileBridge {
             mouseRelative: { h, dx, dy in screenbridge_net_mouse_relative(h, dx, dy) },
             mouseButton: { h, b, down, x, y, atCurrent in screenbridge_net_mouse_button(h, b, down, x, y, atCurrent) },
             scroll: { h, dx, dy in screenbridge_net_scroll(h, dx, dy) },
+            trackpad: { h, action, points, width, flags in
+                points.withUnsafeBufferPointer { xy in
+                    screenbridge_net_trackpad(h, action, xy.baseAddress, xy.count, width, flags)
+                }
+            },
             releaseAll: { h in screenbridge_net_release_all(h) },
             clipboard: { h, text in screenbridge_net_clipboard(h, text) },
             clipboardFiles: { h, clipJson in screenbridge_net_clipboard_files(h, clipJson) },

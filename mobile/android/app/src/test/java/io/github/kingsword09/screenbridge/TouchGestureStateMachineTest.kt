@@ -66,6 +66,19 @@ class TouchGestureStateMachineTest {
     }
 
     @Test
+    fun multiTouchTakeoverReleasesSingleDragWithoutAnotherClick() {
+        val (sm, events) = createMachine()
+        sm.onDown(10f, 10f, 1000L)
+        sm.onLongPress()
+        sm.cancel()
+        sm.cancel()
+        sm.onLongPress()
+        sm.onUp(10f, 10f, 1600L, false)
+        assertEquals(listOf(true, false), events.filterIsInstance<Event.Btn>().map { it.down })
+        assertTrue(events.filterIsInstance<Event.Btn>().all { it.button == ScreenBridgeNative.BUTTON_LEFT })
+    }
+
+    @Test
     fun trackpadTapDoubleTapDragAndMultiFingerClicks() {
         val (sm, events) = createMachine(TouchMode.Trackpad)
 

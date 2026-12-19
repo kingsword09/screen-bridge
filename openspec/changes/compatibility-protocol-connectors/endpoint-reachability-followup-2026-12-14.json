@@ -1,0 +1,46 @@
+{
+  "schema": "screenbridge.compatibility-endpoint-readonly-recheck",
+  "schema_version": 1,
+  "observed_at_utc": "2026-12-14T02:25:11Z",
+  "git_head": "abc37f2",
+  "dirty_worktree_path_count": 192,
+  "scope": "one no-credential TCP attempt for each pre-registered controlled endpoint; Mac probe only reads RFB version and advertised security-type list",
+  "macos_screen_sharing": {
+    "safe_target_id": "controlled-mac",
+    "result": {
+      "schema": "screenbridge.rfb-security-type-probe",
+      "schema_version": 1,
+      "target_id": "controlled-mac",
+      "port": 5900,
+      "observed_at_utc": "2026-12-14T02:25:07Z",
+      "git_head": "abc37f2",
+      "tool_sha256": "6a68782c3cb51502893be3e716227f9cbf89d5cbcd9fd10b6c46ccb8f410b84d",
+      "result": "failed",
+      "error_code": "connect_timeout",
+      "scope": {
+        "endpoint_address_recorded": false,
+        "credentials_sent": false,
+        "security_type_selected": false,
+        "authentication_attempted": false,
+        "desktop_session_started": false
+      }
+    },
+    "report_sha256": "e95e5871b3df601ccd7c74c3cf8467b5da07de3e7cfdbfd225c5a95ca4740196",
+    "credentials_sent": false,
+    "security_type_selected": false,
+    "framebuffer_requested": false
+  },
+  "windows_rdp": {
+    "safe_target_id": "registered-windows-rdp-host",
+    "result": "tcp_connect_timeout",
+    "data_sent": false,
+    "rdp_negotiation_started": false,
+    "credentials_sent": false
+  },
+  "limitations": [
+    "network reachability does not establish authentication or successful desktop interoperability",
+    "Mac security-type advertisement does not establish post-authentication encryption",
+    "timeouts/refusals do not identify host, firewall, or route cause"
+  ],
+  "cleanup": "TCP socket closed immediately; RFB probe closed after banner/type response or timeout"
+}

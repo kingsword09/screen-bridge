@@ -677,7 +677,7 @@ impl Ui {
         self.conn
             .borrow()
             .as_ref()
-            .filter(|c| c.info.host_os != crate::proto::OS_ANDROID)
+            .filter(|c| !crate::proto::is_view_only_host(c.info.host_os))
             .map(|c| c.input.clone())
     }
 
@@ -686,7 +686,7 @@ impl Ui {
     }
 
     fn view_only(&self) -> bool {
-        self.conn.borrow().as_ref().is_some_and(|c| c.info.host_os == crate::proto::OS_ANDROID)
+        self.conn.borrow().as_ref().is_some_and(|c| crate::proto::is_view_only_host(c.info.host_os))
     }
 
     fn install(&self, client: Client, gen: u32) {
@@ -1014,7 +1014,7 @@ impl Ui {
     /// Runs `job` on the file connection, opening it first if need be (off the UI thread).
     fn file_job(&self, job: FileJob) {
         if self.view_only() {
-            return self.set_notice("对方 Android Agent 当前只共享屏幕，不支持文件操作");
+            return self.set_notice("对方移动屏幕共享端当前只共享屏幕，不支持文件操作");
         }
         let Some((gen, addr, token)) = self.conn.borrow().as_ref().map(|c| (c.gen, c.info.addr, c.info.token)) else {
             return self.set_notice("未连接，无法传输文件");
@@ -1118,7 +1118,7 @@ impl Ui {
     /// 从对方下载…: needs a host that answers FILE_DIR.
     fn browse_files(&self) {
         if self.view_only() {
-            return self.set_notice("对方 Android Agent 当前只共享屏幕，不支持文件操作");
+            return self.set_notice("对方移动屏幕共享端当前只共享屏幕，不支持文件操作");
         }
         let browse = self.conn.borrow().as_ref().map(|c| c.info.file_browse);
         match browse {
@@ -1745,7 +1745,7 @@ impl Ui {
         if self.view_only()
             && !matches!(cmd, Cmd::Fullscreen | Cmd::Stats | Cmd::Toolbar | Cmd::Minimize | Cmd::Disconnect | Cmd::Refresh)
         {
-            self.set_notice("对方 Android Agent 当前只共享屏幕，不支持远程控制或远端设置");
+            self.set_notice("对方移动屏幕共享端当前只共享屏幕，不支持远程控制或远端设置");
             return;
         }
         let conn_info = self.conn.borrow().as_ref().map(|c| (c.info.host_os, c.info.displays.clone()));

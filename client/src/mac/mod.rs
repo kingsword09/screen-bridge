@@ -3,6 +3,7 @@
 
 #[cfg(test)]
 mod viewer_files_test;
+pub(crate) mod connector;
 
 use screenbridge_core::config::{Config, Settings};
 use screenbridge_core::files::{
@@ -14,14 +15,19 @@ use screenbridge_core::secure::SecureTcpStream;
 use screenbridge_core::session::{SessionCtl, SessionEnd, SessionRequest};
 use screenbridge_core::session_ui::{self, Cmd, Viewer};
 use screenbridge_ui::{HostBackend, Permission, Platform};
+use screenbridge_macos_rdp_server::{
+    DesktopBackend, DesktopFrame, DesktopInfo, KeyboardEvent, MouseButton, MouseEvent, RdpHost,
+    RdpHostConfig, RdpServerHandle,
+};
 use serde_json::{json, Value};
 use std::collections::VecDeque;
 use std::ffi::{c_char, c_void, CStr, CString};
 use std::net::SocketAddr;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering, Ordering::Relaxed};
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::Duration;
+use std::thread::JoinHandle;
 
 type EventCb = extern "C" fn(*mut c_void, *const c_char);
 
@@ -35,6 +41,23 @@ extern "C" {
     fn ls_hevc_444_supported() -> bool;
     fn ls_monitors_json() -> *mut c_char;
     fn ls_permissions() -> u32;
+    fn ls_rdp_desktop_permissions() -> u32;
+    fn ls_rdp_desktop_request_permissions();
+    fn ls_rdp_desktop_size(width: *mut u32, height: *mut u32) -> bool;
+    fn ls_rdp_desktop_healthy(desktop: *const c_void) -> bool;
+    fn ls_rdp_desktop_create() -> *mut c_void;
+    fn ls_rdp_desktop_start(desktop: *mut c_void, width: *mut u32, height: *mut u32, err: *mut *mut c_char) -> *mut c_void;
+    fn ls_rdp_desktop_copy_frame(desktop: *const c_void, after_sequence: u64, sequence: *mut u64, width: *mut u32, height: *mut u32, stride: *mut u32, bytes: *mut u8, capacity: usize, length: *mut usize) -> bool;
+    fn ls_rdp_desktop_key(desktop: *const c_void, code: u8, extended: bool, extended1: bool, down: bool);
+    fn ls_rdp_desktop_unicode(desktop: *const c_void, unit: u16, down: bool);
+    fn ls_rdp_desktop_mouse_move(desktop: *const c_void, x: u16, y: u16);
+    fn ls_rdp_desktop_mouse_button(desktop: *const c_void, button: u8, down: bool, x: u16, y: u16);
+    fn ls_rdp_desktop_mouse_button_relative(desktop: *const c_void, button: u8, down: bool, dx: i32, dy: i32);
+    fn ls_rdp_desktop_mouse_relative(desktop: *const c_void, dx: i32, dy: i32);
+    fn ls_rdp_desktop_scroll(desktop: *const c_void, dx: i16, dy: i16);
+    fn ls_rdp_desktop_release_all(desktop: *const c_void);
+    fn ls_rdp_desktop_stop(desktop: *mut c_void);
+    fn ls_rdp_desktop_destroy(desktop: *mut c_void);
     fn ls_open_permission_settings(kind: i32);
     fn ls_host_start(
         port: u16,
@@ -105,12 +128,153 @@ pub fn hevc_444_available() -> bool {
     unsafe { ls_hevc_444_supported() }
 }
 
+struct NativeRdpDesktop {
+    pointer: usize,
+    active: bool,
+    width: u16,
+    height: u16,
+}
+
+struct SwiftRdpBackend {
+    native: Mutex<NativeRdpDesktop>,
+}
+
+// This is an opaque retained Swift reference. Every use and release is serialized by `native`.
+unsafe impl Send for SwiftRdpBackend {}
+unsafe impl Sync for SwiftRdpBackend {}
+
+impl SwiftRdpBackend {
+    fn new() -> anyhow::Result<Arc<Self>> {
+        let mut width = 0u32;
+        let mut height = 0u32;
+        if !unsafe { ls_rdp_desktop_size(&mut width, &mut height) } {
+            anyhow::bail!("macOS main display has no supported RDP size");
+        }
+        let width = u16::try_from(width)?;
+        let height = u16::try_from(height)?;
+        let pointer = unsafe { ls_rdp_desktop_create() };
+        if pointer.is_null() { anyhow::bail!("could not allocate native RDP desktop state"); }
+        Ok(Arc::new(Self {
+            native: Mutex::new(NativeRdpDesktop { pointer: pointer as usize, active: false, width, height }),
+        }))
+    }
+}
+
+impl DesktopBackend for SwiftRdpBackend {
+    fn size_hint(&self) -> DesktopInfo {
+        let native = self.native.lock().unwrap();
+        DesktopInfo { width: native.width, height: native.height }
+    }
+
+    fn start(&self) -> anyhow::Result<DesktopInfo> {
+        let mut native = self.native.lock().unwrap();
+        if native.active { return Ok(DesktopInfo { width: native.width, height: native.height }); }
+        let pointer = native.pointer as *mut c_void;
+        if pointer.is_null() { anyhow::bail!("native RDP desktop state has been released"); }
+        let mut width = 0u32;
+        let mut height = 0u32;
+        let mut err = std::ptr::null_mut();
+        let started = unsafe { ls_rdp_desktop_start(pointer, &mut width, &mut height, &mut err) };
+        if started.is_null() {
+            let message = take(err).unwrap_or_else(|| "macOS desktop capture could not start".into());
+            return Err(anyhow::anyhow!(message));
+        }
+        native.width = u16::try_from(width)?;
+        native.height = u16::try_from(height)?;
+        native.active = true;
+        Ok(DesktopInfo { width: native.width, height: native.height })
+    }
+
+    fn latest_frame(&self, after_sequence: u64) -> Option<DesktopFrame> {
+        let native = self.native.lock().unwrap();
+        if !native.active { return None; }
+        let desktop = native.pointer as *const c_void;
+        let capacity = usize::from(native.width).checked_mul(usize::from(native.height))?.checked_mul(4)?;
+        let mut bytes = vec![0u8; capacity];
+        let mut sequence = 0u64;
+        let mut width = 0u32;
+        let mut height = 0u32;
+        let mut stride = 0u32;
+        let mut length = 0usize;
+        let ok = unsafe { ls_rdp_desktop_copy_frame(desktop, after_sequence, &mut sequence, &mut width, &mut height, &mut stride, bytes.as_mut_ptr(), capacity, &mut length) };
+        if !ok || length == 0 || length > capacity { return None; }
+        bytes.truncate(length);
+        Some(DesktopFrame { sequence, width: u16::try_from(width).ok()?, height: u16::try_from(height).ok()?, stride: stride as usize, bgra: bytes.into() })
+    }
+
+    fn health(&self) -> anyhow::Result<()> {
+        let native = self.native.lock().unwrap();
+        if !native.active || native.pointer == 0 {
+            anyhow::bail!("macOS RDP desktop capture is not active");
+        }
+        let ok = unsafe { ls_rdp_desktop_healthy(native.pointer as *const c_void) };
+        if !ok {
+            anyhow::bail!("macOS screen recording/input permission was revoked or screen is locked");
+        }
+        Ok(())
+    }
+
+    fn key(&self, event: KeyboardEvent) {
+        let native = self.native.lock().unwrap();
+        if !native.active { return; }
+        let desktop = native.pointer as *const c_void;
+        match event {
+            KeyboardEvent::Pressed { code, extended, extended1 } => unsafe { ls_rdp_desktop_key(desktop, code, extended, extended1, true) },
+            KeyboardEvent::Released { code, extended, extended1 } => unsafe { ls_rdp_desktop_key(desktop, code, extended, extended1, false) },
+            KeyboardEvent::UnicodePressed(unit) => unsafe { ls_rdp_desktop_unicode(desktop, unit, true) },
+            KeyboardEvent::UnicodeReleased(unit) => unsafe { ls_rdp_desktop_unicode(desktop, unit, false) },
+            KeyboardEvent::Synchronize(_) => unsafe { ls_rdp_desktop_release_all(desktop) },
+        }
+    }
+
+    fn mouse(&self, event: MouseEvent) {
+        let native = self.native.lock().unwrap();
+        if !native.active { return; }
+        let desktop = native.pointer as *const c_void;
+        let map_button = |button| match button {
+            MouseButton::Left => Some(0), MouseButton::Right => Some(1), MouseButton::Middle => Some(2),
+            MouseButton::X1 => Some(3), MouseButton::X2 => Some(4), _ => None,
+        };
+        match event {
+            MouseEvent::Move { x, y } => unsafe { ls_rdp_desktop_mouse_move(desktop, x, y) },
+            MouseEvent::Button { x, y, button, pressed } => if let Some(button) = map_button(button) { unsafe { ls_rdp_desktop_mouse_button(desktop, button, pressed, x, y) } },
+            MouseEvent::ButtonRel { x, y, button, pressed } => if let Some(button) = map_button(button) { unsafe { ls_rdp_desktop_mouse_button_relative(desktop, button, pressed, x, y) } },
+            MouseEvent::RelMove { x, y } => unsafe { ls_rdp_desktop_mouse_relative(desktop, x, y) },
+            MouseEvent::VerticalScroll { value } => unsafe { ls_rdp_desktop_scroll(desktop, 0, value) },
+            MouseEvent::HorizontalScroll { value } => unsafe { ls_rdp_desktop_scroll(desktop, value, 0) },
+            MouseEvent::Scroll { x, y } => unsafe { ls_rdp_desktop_scroll(desktop, x.clamp(i16::MIN as i32, i16::MAX as i32) as i16, y.clamp(i16::MIN as i32, i16::MAX as i32) as i16) },
+            _ => {}
+        }
+    }
+
+    fn stop(&self) {
+        let mut native = self.native.lock().unwrap();
+        if native.pointer != 0 && native.active {
+            unsafe { ls_rdp_desktop_stop(native.pointer as *mut c_void) };
+            native.active = false;
+        }
+    }
+}
+
+impl Drop for SwiftRdpBackend {
+    fn drop(&mut self) {
+        let native = self.native.get_mut().unwrap();
+        if native.pointer != 0 {
+            if native.active { unsafe { ls_rdp_desktop_stop(native.pointer as *mut c_void) }; }
+            unsafe { ls_rdp_desktop_destroy(native.pointer as *mut c_void) };
+            native.pointer = 0;
+            native.active = false;
+        }
+    }
+}
+
 pub fn platform() -> Platform {
     Platform {
         device_name: take(unsafe { ls_computer_name() }).unwrap_or_else(|| "Mac".into()),
         os: proto::OS_MAC,
         hevc_available: Arc::new(hevc_available),
         run_session: Arc::new(run_session),
+        run_rdp_session: Some(Arc::new(crate::rdp_client::run_rdp_session)),
         host: Some(Arc::new(MacHost)),
         session_command: Some(Arc::new(dispatch_app_command)),
         diagnostics: Arc::new(diagnostics),
@@ -156,6 +320,14 @@ struct MacHost;
 
 /// Where host status events go; replaced on every start.
 static HOST_STATUS: Mutex<Option<Box<dyn Fn(Option<String>) + Send + Sync>>> = Mutex::new(None);
+
+struct RdpRuntime {
+    handle: RdpServerHandle,
+    thread: Option<JoinHandle<()>>,
+}
+
+static RDP_RUNTIME: Mutex<Option<RdpRuntime>> = Mutex::new(None);
+static RDP_STARTING: AtomicBool = AtomicBool::new(false);
 
 /// The current viewer's file connection to this Mac: (session token, link).
 static HOST_FILES: Mutex<Option<(u32, FileLink)>> = Mutex::new(None);
@@ -537,6 +709,107 @@ impl HostBackend for MacHost {
 
     fn open_permission_settings(&self, index: usize) {
         unsafe { ls_open_permission_settings(index as i32) };
+    }
+
+    fn rdp_start(&self, username: &str, password: &str, port: u16, lan_bind: Option<&str>) -> anyhow::Result<String> {
+        struct ResetStarting;
+        impl Drop for ResetStarting {
+            fn drop(&mut self) { RDP_STARTING.store(false, Ordering::SeqCst); }
+        }
+        if RDP_STARTING.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst).is_err() {
+            anyhow::bail!("RDP host is starting or already active");
+        }
+        let _reset = ResetStarting;
+        if RDP_RUNTIME.lock().unwrap().is_some() { anyhow::bail!("RDP host is already active"); }
+        crate::rdp_host::validate_rdp_credentials(username, password)?;
+        unsafe { ls_rdp_desktop_request_permissions() };
+        let permissions = unsafe { ls_rdp_desktop_permissions() };
+        if permissions & 0x7 != 0x7 {
+            anyhow::bail!("RDP hosting requires Screen Recording, Accessibility, and Post Events permissions");
+        }
+        let bind_addr = crate::rdp_host::parse_rdp_bind_addr(lan_bind, port)?;
+        let bind_ip = bind_addr.ip();
+        let home = std::env::var_os("HOME").map(PathBuf::from).ok_or_else(|| anyhow::anyhow!("home directory is unavailable"))?;
+        let identity_root = home.join("Library/Application Support/ScreenBridge/RDP");
+        let username = username.to_owned();
+        let password = password.to_owned();
+        let (ready_tx, ready_rx) = mpsc::sync_channel(1);
+        let thread = std::thread::Builder::new().name("screenbridge.rdp".into()).spawn(move || {
+            let result = (|| -> anyhow::Result<(RdpHost, Arc<SwiftRdpBackend>, String, String)> {
+                let sans = vec!["localhost".to_owned(), bind_ip.to_string()];
+                let identity = screenbridge_macos_rdp_server::TlsIdentity::open_or_create(&identity_root, &sans)?;
+                let fingerprint = identity.certificate_sha256().to_owned();
+                let backend = SwiftRdpBackend::new()?;
+                let host = RdpHost::new(RdpHostConfig { bind_addr, username, password, identity, backend: backend.clone() })?;
+                Ok((host, backend, fingerprint, bind_addr.to_string()))
+            })();
+            let (host, backend, fingerprint, requested_endpoint) = match result {
+                Ok(value) => value,
+                Err(error) => { let _ = ready_tx.send(Err(error.to_string())); return; }
+            };
+            let handle = host.handle();
+            let runtime = match tokio::runtime::Builder::new_current_thread().enable_all().build() {
+                Ok(runtime) => runtime,
+                Err(error) => { let _ = ready_tx.send(Err(format!("RDP runtime could not start: {error}"))); return; }
+            };
+            let local = tokio::task::LocalSet::new();
+            local.block_on(&runtime, async move {
+                let run = tokio::task::spawn_local(host.run());
+                loop {
+                    if run.is_finished() {
+                        let message = match run.await {
+                            Ok(Ok(())) => "RDP server stopped before opening its listener".to_owned(),
+                            Ok(Err(error)) => format!("RDP listener failed: {error}"),
+                            Err(error) => format!("RDP server task failed: {error}"),
+                        };
+                        let _ = ready_tx.send(Err(message));
+                        return;
+                    }
+                    match handle.local_addr().await {
+                        Ok(Some(address)) => {
+                            let endpoint = if address.port() > 0 { address.to_string() } else { requested_endpoint.clone() };
+                            let _ = ready_tx.send(Ok((handle.clone(), endpoint, fingerprint.clone(), backend.clone())));
+                            if let Err(error) = run.await { eprintln!("RDP server task failed: {error}"); }
+                            return;
+                        }
+                        Ok(None) => tokio::time::sleep(Duration::from_millis(20)).await,
+                        Err(error) => { let _ = ready_tx.send(Err(format!("RDP listener readiness failed: {error}"))); return; }
+                    }
+                }
+            });
+        })?;
+        let (handle, endpoint, fingerprint, _backend) = match ready_rx.recv_timeout(Duration::from_secs(15)) {
+            Ok(Ok(value)) => value,
+            Ok(Err(message)) => { let _ = thread.join(); anyhow::bail!("{message}"); },
+            Err(error) => { let _ = thread.join(); anyhow::bail!("RDP server did not become ready: {error}"); },
+        };
+        *RDP_RUNTIME.lock().unwrap() = Some(RdpRuntime { handle, thread: Some(thread) });
+        Ok(format!("{endpoint}; TLS SHA-256 {fingerprint}"))
+    }
+
+    fn rdp_stop(&self) {
+        let Some(mut runtime) = RDP_RUNTIME.lock().unwrap().take() else { return };
+        runtime.handle.stop();
+        if let Some(thread) = runtime.thread.take() { let _ = thread.join(); }
+    }
+
+    fn rdp_status(&self) -> Option<String> {
+        let guard = RDP_RUNTIME.lock().unwrap();
+        let runtime = guard.as_ref()?;
+        crate::rdp_host::session_status_label(runtime.handle.status()).map(str::to_owned)
+    }
+
+    fn rdp_supported(&self) -> bool {
+        true
+    }
+
+    fn rdp_permissions(&self) -> Vec<Permission> {
+        let p = unsafe { ls_rdp_desktop_permissions() };
+        vec![
+            Permission { name: "屏幕录制", granted: p & 1 != 0, required: true, hint: "RDP 客户端无法查看 Mac 桌面", action: "打开系统设置", done: "已允许", warning: None },
+            Permission { name: "辅助功能", granted: p & 2 != 0, required: true, hint: "RDP 键盘和鼠标输入无法控制 Mac", action: "打开系统设置", done: "已允许", warning: None },
+            Permission { name: "Post Events", granted: p & 4 != 0, required: true, hint: "macOS 尚未允许 ScreenBridge 发布远程输入事件", action: "打开系统设置", done: "已允许", warning: None },
+        ]
     }
 }
 
@@ -1030,6 +1303,23 @@ impl MacSession {
     }
 
     fn on_cmd(&mut self, cmd: Cmd) {
+        if self
+            .stream
+            .as_ref()
+            .is_some_and(|s| proto::is_view_only_host(s.host_os))
+            && !matches!(
+                cmd,
+                Cmd::Fullscreen
+                    | Cmd::Stats
+                    | Cmd::Toolbar
+                    | Cmd::Minimize
+                    | Cmd::Disconnect
+                    | Cmd::Refresh
+            )
+        {
+            self.toast("对方移动屏幕共享端当前只共享屏幕，不支持远程控制或远端设置");
+            return;
+        }
         let before = params_key(&self.req.params(self.game));
         if let Some(need_reconnect) = session_ui::apply(cmd, &mut self.req.settings, self.game) {
             match cmd {
@@ -1045,7 +1335,7 @@ impl MacSession {
                         && self
                             .stream
                             .as_ref()
-                            .is_some_and(|s| s.host_os != proto::OS_MAC);
+                            .is_some_and(|s| s.host_os == proto::OS_WINDOWS);
                     self.viewer_cmd(if effective { "swap_on" } else { "swap_off" });
                 }
                 Cmd::Clipboard => {
@@ -1170,11 +1460,11 @@ impl MacSession {
         let _ = std::thread::Builder::new()
             .name("files-connect".into())
             .spawn(move || {
-            let etx = std::sync::Mutex::new(tx.clone());
-            let ev: EventFn = Arc::new(move |e: FileEvent| {
-                queue.lock().unwrap().push_back(e);
-                let _ = etx.lock().unwrap().send(json!({ "event": "file_events" }));
-            });
+                let etx = std::sync::Mutex::new(tx.clone());
+                let ev: EventFn = Arc::new(move |e: FileEvent| {
+                    queue.lock().unwrap().push_back(e);
+                    let _ = etx.lock().unwrap().send(json!({ "event": "file_events" }));
+                });
                 let r = FileLink::connect_secure(
                     addr,
                     token,
@@ -1183,9 +1473,9 @@ impl MacSession {
                     ev,
                 )
                 .map_err(|e| format!("{e:#}"));
-            *slot.lock().unwrap() = Some((gen, r));
-            let _ = tx.send(json!({ "event": "files_link" }));
-        });
+                *slot.lock().unwrap() = Some((gen, r));
+                let _ = tx.send(json!({ "event": "files_link" }));
+            });
     }
 
     /// Runs `job` on the file connection, opening it first if need be (off this thread).
@@ -1561,7 +1851,7 @@ fn run_session(mut req: SessionRequest, ctl: SessionCtl) -> SessionEnd {
                     if sess
                         .stream
                         .as_ref()
-                        .is_some_and(|s| s.host_os != proto::OS_MAC)
+                        .is_some_and(|s| s.host_os == proto::OS_WINDOWS)
                     {
                         sess.req.settings.swap_ctrl_cmd = b;
                     }

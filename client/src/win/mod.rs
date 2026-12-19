@@ -9,6 +9,8 @@ mod browse;
 pub(crate) mod clipboard;
 pub(crate) mod clipfiles;
 mod cursor;
+pub(crate) mod connector_window;
+pub(crate) mod rdp_host;
 pub(crate) mod d3d11va;
 mod decode_test;
 mod decoder;

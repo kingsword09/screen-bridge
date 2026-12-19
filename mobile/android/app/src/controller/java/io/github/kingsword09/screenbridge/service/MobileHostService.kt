@@ -2,6 +2,7 @@ package io.github.kingsword09.screenbridge.service
 
 import android.content.Context
 import android.content.Intent
+import io.github.kingsword09.screenbridge.model.MobileHostMetrics
 import io.github.kingsword09.screenbridge.model.MobileHostState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -13,6 +14,7 @@ object MobileHostService {
     val state: StateFlow<MobileHostState> = _state.asStateFlow()
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error.asStateFlow()
+    val metrics: StateFlow<MobileHostMetrics> = MutableStateFlow(MobileHostMetrics()).asStateFlow()
 
     fun start(context: Context, resultCode: Int, data: Intent, password: String, port: Int = 47800) = Unit
     fun reportPermissionDenied() {

@@ -45,16 +45,18 @@ void screenbridge_free_bytes(uint8_t *p, size_t len);
 /// Call once at app startup before config or file operations. Null/empty strings leave defaults.
 void screenbridge_mobile_init(const char *data_dir, const char *download_dir);
 
-/// Starts the experimental Android view-only v3 host. Returns 0 on failure and writes an error
-/// to `*err`; stop with screenbridge_mobile_host_stop. The caller must have obtained MediaProjection
-/// consent before starting this listener. `width`/`height` describe the hardware-encoded stream.
+/// Starts the experimental mobile view-only v3 host. Returns 0 on failure and writes an error
+/// to `*err`; stop with screenbridge_mobile_host_stop. The caller must have obtained system
+/// screen-sharing consent before starting this listener. `width`/`height` describe the encoded stream.
 uint64_t screenbridge_mobile_host_start(const char *password, uint16_t port, uint16_t width,
                                        uint16_t height, uint16_t fps, uint32_t bitrate_kbps, char **err);
 void screenbridge_mobile_host_stop(uint64_t handle);
-/// Pushes one Annex-B H.264 access unit from the Android MediaCodec encoder.
+/// Pushes one Annex-B H.264 access unit. capture_us=0 explicitly means timing is unavailable.
 bool screenbridge_mobile_host_push_frame(uint64_t handle, const uint8_t *data, size_t len,
                                          bool keyframe, uint64_t capture_us);
 bool screenbridge_mobile_host_take_keyframe_request(uint64_t handle);
+uint64_t screenbridge_mobile_host_now_us(void);
+bool screenbridge_mobile_host_has_viewer(uint64_t handle);
 
 /// Discovers LAN hosts via UDP broadcast (control port + 2) and optional unicast probes to `saved_json`.
 /// `port`: control port (0 defaults to 47800).
@@ -121,6 +123,11 @@ void screenbridge_net_mouse_move(const ScreenBridgeNet *h, uint16_t x, uint16_t 
 void screenbridge_net_mouse_relative(const ScreenBridgeNet *h, int32_t dx, int32_t dy);
 void screenbridge_net_mouse_button(const ScreenBridgeNet *h, uint8_t button, bool down, uint16_t x, uint16_t y, bool here);
 void screenbridge_net_scroll(const ScreenBridgeNet *h, int16_t dx, int16_t dy);
+// TP1 local recognizer. Action 0 begin, 1 move/add finger, 2 first lift, 3 cancel, 4 flush tap.
+// xy contains len floats (x,y pairs in logical points). Options 1 natural, 2 drag, 4 page swipe.
+// Result 0 none, 1 schedule flush after 280 ms, 2 haptic, 3 drag with centroid, 4 right-click.
+uint8_t screenbridge_net_trackpad(const ScreenBridgeNet *h, uint8_t action, const float *xy,
+                                 size_t len, float width, uint8_t flags);
 void screenbridge_net_release_all(const ScreenBridgeNet *h);
 void screenbridge_net_clipboard(const ScreenBridgeNet *h, const char *text);
 void screenbridge_net_clipboard_files(const ScreenBridgeNet *h, const char *clip_json);

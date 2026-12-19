@@ -1107,14 +1107,21 @@ class SessionEngine private constructor(context: Context) {
 
     // ---- Input helpers ----
 
+    fun trackpad(action: Int, points: FloatArray, width: Float, flags: Int): Int {
+        val session = _state.value.session ?: return 0
+        if (!session.info.macTrackpad || session.info.isViewOnly || session.reconnecting) return 0
+        val h = handleRef.get()
+        return if (h == 0L) 0 else ScreenBridgeNative.netTrackpad(h, action, points, width, flags)
+    }
+
     fun sendKey(scancode: Int, down: Boolean) {
-        if (_state.value.session?.info?.hostOs == ScreenBridgeNative.OS_ANDROID) return
+        if (_state.value.session?.info?.isViewOnly == true) return
         val h = handleRef.get()
         if (h != 0L) ScreenBridgeNative.netKey(h, scancode, down)
     }
 
     fun sendCombo(scancodes: List<Int>) {
-        if (_state.value.session?.info?.hostOs == ScreenBridgeNative.OS_ANDROID) return
+        if (_state.value.session?.info?.isViewOnly == true) return
         val h = handleRef.get()
         if (h == 0L) return
         for (code in scancodes) ScreenBridgeNative.netKey(h, code, true)
@@ -1122,7 +1129,7 @@ class SessionEngine private constructor(context: Context) {
     }
 
     fun sendText(text: String) {
-        if (_state.value.session?.info?.hostOs == ScreenBridgeNative.OS_ANDROID) return
+        if (_state.value.session?.info?.isViewOnly == true) return
         val h = handleRef.get()
         if (h == 0L || text.isEmpty()) return
         if (text.all { Keys.forChar(it) != null }) {
@@ -1150,19 +1157,19 @@ class SessionEngine private constructor(context: Context) {
     }
 
     fun sendMouseMove(xU16: Int, yU16: Int) {
-        if (_state.value.session?.info?.hostOs == ScreenBridgeNative.OS_ANDROID) return
+        if (_state.value.session?.info?.isViewOnly == true) return
         val h = handleRef.get()
         if (h != 0L) ScreenBridgeNative.netMouseMove(h, xU16.coerceIn(0, 65535), yU16.coerceIn(0, 65535))
     }
 
     fun sendMouseRelative(dx: Int, dy: Int) {
-        if (_state.value.session?.info?.hostOs == ScreenBridgeNative.OS_ANDROID) return
+        if (_state.value.session?.info?.isViewOnly == true) return
         val h = handleRef.get()
         if (h != 0L && (dx != 0 || dy != 0)) ScreenBridgeNative.netMouseRelative(h, dx, dy)
     }
 
     fun sendMouseButton(button: Int, down: Boolean, xU16: Int, yU16: Int, here: Boolean = false) {
-        if (_state.value.session?.info?.hostOs == ScreenBridgeNative.OS_ANDROID) return
+        if (_state.value.session?.info?.isViewOnly == true) return
         val h = handleRef.get()
         if (h != 0L) {
             ScreenBridgeNative.netMouseButton(
@@ -1177,13 +1184,13 @@ class SessionEngine private constructor(context: Context) {
     }
 
     fun sendScroll(dx: Int, dy: Int) {
-        if (_state.value.session?.info?.hostOs == ScreenBridgeNative.OS_ANDROID) return
+        if (_state.value.session?.info?.isViewOnly == true) return
         val h = handleRef.get()
         if (h != 0L && (dx != 0 || dy != 0)) ScreenBridgeNative.netScroll(h, dx, dy)
     }
 
     fun releaseAllInput() {
-        if (_state.value.session?.info?.hostOs == ScreenBridgeNative.OS_ANDROID) return
+        if (_state.value.session?.info?.isViewOnly == true) return
         val h = handleRef.get()
         if (h != 0L) ScreenBridgeNative.netReleaseAll(h)
     }

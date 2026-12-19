@@ -42,10 +42,13 @@ jobs:
       contents: write
     steps:
       # The whole history with tags: the release notes list the commits since the previous tag.
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.ref }}
           fetch-depth: 0
+
+      - name: Enforce immutable CI and container references
+        run: python3 tools/inventory_ci_supply_chain.py --require-immutable --output "$RUNNER_TEMP/screenbridge-supply-chain.json"
 
       - name: Tag matches the app version
         if: startsWith(github.ref, 'refs/tags/android-v')
@@ -56,16 +59,20 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/setup-java@v6.3.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "21"
-      - uses: gradle/actions/setup-gradle@v6.4.1
+          cache: gradle
+          cache-dependency-path: |
+            mobile/android/**/*.gradle*
+            mobile/android/**/gradle.lockfile
+            mobile/android/settings-gradle.lockfile
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           targets: aarch64-linux-android,x86_64-linux-android
-      - uses: Swatinem/rust-cache@v2.9.3
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af8b0fab8f12e0 # v2.9.3
         with:
           key: android
 
@@ -100,14 +107,85 @@ jobs:
           printf '%s' "$KEYSTORE" | base64 --decode > "$SCREENBRIDGE_ANDROID_KEYSTORE"
           tools/package-android.sh --skip-ffi
           rm -f "$SCREENBRIDGE_ANDROID_KEYSTORE"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            version=$(sed -n 's/^versionName=//p' mobile/android/version.properties | tr -d '[:space:]')
+            aapt="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)"
+            cert_fingerprint=$(sed -n 's/^RELEASE_CERT_SHA256=//p' tools/package-android.sh | head -1)
+            controller_id=$("$aapt" dump badging "dist/screenbridge-android-$version.apk" | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -1)
+            agent_id=$("$aapt" dump badging "dist/screenbridge-android-agent-$version.apk" | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -1)
+            test -n "$controller_id" && test -n "$agent_id"
+            python3 tools/release_artifacts.py record \
+              --artifact "dist/screenbridge-android-$version.apk" \
+              --platform android --variant controller --version "$version" \
+              --tag "$GITHUB_REF_NAME" --tag-prefix android-v \
+              --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" \
+              --repository "$GITHUB_REPOSITORY" \
+              --artifact-signing-status signed --application-signing-status signed \
+              --identity-identifier "$controller_id" \
+              --fingerprint-algorithm SHA256 --fingerprint "$cert_fingerprint" \
+              --output "dist/screenbridge-android-$version.apk.provenance.json"
+            python3 tools/release_artifacts.py record \
+              --artifact "dist/screenbridge-android-agent-$version.apk" \
+              --platform android --variant agent --version "$version" \
+              --tag "$GITHUB_REF_NAME" --tag-prefix android-v \
+              --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" \
+              --repository "$GITHUB_REPOSITORY" \
+              --artifact-signing-status signed --application-signing-status signed \
+              --identity-identifier "$agent_id" \
+              --fingerprint-algorithm SHA256 --fingerprint "$cert_fingerprint" \
+              --output "dist/screenbridge-android-agent-$version.apk.provenance.json"
+          fi
           echo "built=true" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-artifact@v7.0.2
+      - name: Inspect signed APK identities
+        if: steps.signed_apk.outputs.built == 'true'
+        run: |
+          version=$(sed -n 's/^versionName=//p' mobile/android/version.properties | tr -d '[:space:]')
+          python3 tools/inspect_mobile_artifacts.py \
+            --apk "controller=dist/screenbridge-android-$version.apk" \
+            --apk "agent=dist/screenbridge-android-agent-$version.apk"
+          python3 tools/inventory_android_apk.py \
+            --build-type release \
+            --apk "controller=dist/screenbridge-android-$version.apk" \
+            --apk "agent=dist/screenbridge-android-agent-$version.apk" \
+            --output mobile/android/app/build/reports/android-release-apk-inventory.json
+          python3 tools/map_android_apk_native_sources.py \
+            --package-inventory mobile/android/app/build/reports/android-debug-apk-inventory.json \
+            --package-inventory mobile/android/app/build/reports/android-release-apk-inventory.json \
+            --gradle-inventory mobile/android/app/build/reports/android-runtime-dependencies.json \
+            --rust-scope "aarch64-linux-android=mobile/android/app/build/reports/android-arm64-rust-sources.scope.json" \
+            --rust-spdx "aarch64-linux-android=mobile/android/app/build/reports/android-arm64-rust-sources.spdx.json" \
+            --rust-scope "x86_64-linux-android=mobile/android/app/build/reports/android-x86_64-rust-sources.scope.json" \
+            --rust-spdx "x86_64-linux-android=mobile/android/app/build/reports/android-x86_64-rust-sources.spdx.json" \
+            --output mobile/android/app/build/reports/android-release-native-source-bindings.json
+
+      - name: Assemble and verify release artifact manifest
+        if: startsWith(github.ref, 'refs/tags/android-v')
+        run: |
+          version=$(sed -n 's/^versionName=//p' mobile/android/version.properties | tr -d '[:space:]')
+          python3 tools/release_artifacts.py assemble \
+            --tag "$GITHUB_REF_NAME" --tag-prefix android-v --version "$version" \
+            --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" \
+            --repository "$GITHUB_REPOSITORY" --assets-dir dist \
+            --record "dist/screenbridge-android-$version.apk.provenance.json" \
+            --record "dist/screenbridge-android-agent-$version.apk.provenance.json" \
+            --expected android:controller --expected android:agent \
+            --output "dist/screenbridge-android-release-artifacts.json"
+          python3 tools/release_artifacts.py verify \
+            --manifest "dist/screenbridge-android-release-artifacts.json" \
+            --assets-dir dist --tag "$GITHUB_REF_NAME" --tag-prefix android-v --version "$version" \
+            --run-id "$GITHUB_RUN_ID" --run-attempt "$GITHUB_RUN_ATTEMPT" --repository "$GITHUB_REPOSITORY" \
+            --expected android:controller --expected android:agent
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: screenbridge-android
           path: |
             mobile/android/app/build/outputs/apk/**/*.apk
+            mobile/android/app/build/reports/android-*
             dist/screenbridge-android-*.apk
+            dist/screenbridge-android-*.apk.provenance.json
+            dist/screenbridge-android-release-artifacts.json
           if-no-files-found: error
 
       # Not marked "Latest": that stays the desktop release, which the README's links point to.
@@ -119,9 +197,10 @@ jobs:
           version=${GITHUB_REF_NAME#android-v}
           tools/release-notes.sh "$GITHUB_REF_NAME" > notes.md && cat notes.md
           cd dist
-          sha256sum "screenbridge-android-$version.apk" "screenbridge-android-agent-$version.apk" > SHA256SUMS
+          sha256sum "screenbridge-android-$version.apk" "screenbridge-android-agent-$version.apk" screenbridge-android-release-artifacts.json > SHA256SUMS
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "ScreenBridge Android $version" \
-            --latest=false --notes-file ../notes.md "screenbridge-android-$version.apk" "screenbridge-android-agent-$version.apk" SHA256SUMS
+            --latest=false --notes-file ../notes.md "screenbridge-android-$version.apk" "screenbridge-android-agent-$version.apk" \
+            screenbridge-android-release-artifacts.json SHA256SUMS
 
       - name: Publish nightly Android APK
         if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && steps.signed_apk.outputs.built == 'true'

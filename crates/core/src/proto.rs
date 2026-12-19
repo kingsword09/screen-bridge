@@ -66,6 +66,8 @@ pub const PRIVACY_IMAGE_CHUNK: usize = 256 * 1024;
 pub const T_CHROMA: u8 = 0x26;
 /// Host -> client: a non-fatal UTF-8 capability/session notice.
 pub const T_HOST_NOTICE: u8 = 0x27;
+/// Controller -> Mac: kind, phase, two signed 16-bit values. See PROTOCOL.md.
+pub const T_TRACKPAD: u8 = 0x28;
 pub const BYE_REPLACED: u8 = 1;
 pub const BYE_CLOSED_ON_HOST: u8 = 2;
 
@@ -191,8 +193,15 @@ pub const DEFAULT_PORT: u16 = 47800;
 /// replies (absent = macOS, from hosts that predate it).
 pub const OS_MAC: u8 = 0;
 pub const OS_WINDOWS: u8 = 1;
-/// Android/mobile host.
+/// Android MediaProjection screen-sharing host.
 pub const OS_ANDROID: u8 = 2;
+/// iOS/iPadOS ReplayKit screen-sharing host.
+pub const OS_IOS: u8 = 3;
+
+/// Mobile prototypes expose screen frames only, without desktop input or file capabilities.
+pub const fn is_view_only_host(os: u8) -> bool {
+    matches!(os, OS_ANDROID | OS_IOS)
+}
 
 #[derive(Default)]
 pub struct Writer(pub Vec<u8>);

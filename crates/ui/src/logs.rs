@@ -244,6 +244,7 @@ mod tests {
                 host_os: None,
                 error: None,
             }),
+            run_rdp_session: None,
             host: None,
             session_command: None,
             diagnostics: std::sync::Arc::new(move || crate::Diagnostics {

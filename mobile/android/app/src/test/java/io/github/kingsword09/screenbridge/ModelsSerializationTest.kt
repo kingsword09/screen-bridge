@@ -149,6 +149,14 @@ class ModelsSerializationTest {
     }
 
     @Test
+    fun onlyExplicitMacAdvertisementEnablesMacTrackpad() {
+        assertTrue(SessionInfo.fromJson("""{"host_os":0,"mac_trackpad":true}""")!!.macTrackpad)
+        for (raw in listOf("""{"host_os":0}""", """{"mac_trackpad":true}""", """{"host_os":2,"mac_trackpad":true}""")) {
+            assertTrue(!SessionInfo.fromJson(raw)!!.macTrackpad)
+        }
+    }
+
+    @Test
     fun discoverySessionAndTransferJsonParsing() {
         val disc = DiscoveredHost.listFromJson(
             """[{"addr":"192.168.1.8","port":47800,"version":2,"name":"WorkPC","os":1,"displays":[{"id":1,"width":2560,"height":1440,"main":true,"name":"DELL"}]}]""",
@@ -168,6 +176,11 @@ class ModelsSerializationTest {
             """{"token":124,"udp_port":47801,"width":1280,"height":720,"fps":30,"kbps":4000,"host_name":"Android Agent","host_os":2,"peer_ip":"192.168.1.10"}""",
         )
         assertEquals("Android", androidHost?.hostOsName)
+        assertTrue(androidHost?.isViewOnly == true)
+        val iosHost = androidHost?.copy(hostOs = 3, hostName = "iOS ReplayKit")
+        assertEquals("iOS/iPadOS", iosHost?.hostOsName)
+        assertTrue(iosHost?.isViewOnly == true)
+        assertFalse(info?.isViewOnly == true)
 
         val dir = RemoteFileEntry.parseListing(
             """{"dir":"/Users/test","parent":"/Users","entries":[{"name":"Docs","path":"/Users/test/Docs","kind":"folder","size":0,"modified_ms":100}]}""",

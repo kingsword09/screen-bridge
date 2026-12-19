@@ -1,0 +1,60 @@
+{
+  "schema": "screenbridge.android-agent-first-frame-lifecycle-validation",
+  "schema_version": 1,
+  "observed_at_utc": "2026-12-14T03:42:47Z",
+  "git_head": "abc37f2",
+  "dirty_worktree_path_count": 200,
+  "scope": "current dirty-worktree Android unit/build checks and local Rust host fixture only; no real device operation",
+  "source_sha256": {
+    "agent_service": "96626f5e2bce203113b38f7907733f22f95c94092725f12bb6abe459639cca59",
+    "lifecycle_model": "ff198727598993bb4867291ddb892d1a4d98b353087987074d8a8b59e10390bd",
+    "lifecycle_test": "7a98e12544876ad3b0927991b0fa29b04aa2f06cf56333e2180abf43e0738c89",
+    "state_model": "86b5f93c441a9f6ca4471367ab772569145f5c394cf2fda280fded851601cc32",
+    "native_host": "2e2f029ffb7b6ace6f14af3553668144d6579e378274ae813f7eddf8b3eda098"
+  },
+  "unit_tests": {
+    "controller": {
+      "test_files": 11,
+      "tests": 54,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "agent": {
+      "test_files": 11,
+      "tests": 54,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "android_build": "tools/build-android.sh succeeded after the Agent source changes; FFI ABIs, both Debug APKs, strict Gradle verification, APK inventory, manifest permission isolation and native source mapping passed",
+  "apk_sha256": {
+    "controller": "f1564f6ce70bfb10328df3905f5bb6f1412b095efa9c2329415d0bbae8a365f0",
+    "agent": "b221311a22a5ac0ae8cc5e08c96eeaf3035e219f79a5d2f74d76da6003d41d4e"
+  },
+  "apk_inventory_sha256": "53ff92ed1a25e7395bdb05140b5d1dc236e1fec67d879e3ecf9499caeb8fcc83",
+  "native_source_bindings_sha256": "eeac05e9287c5c023f8044cb3bd880d6b8e116ef4b714b825d3503c1061cf63f",
+  "state_contract": {
+    "streaming": "after the host starts and the first nonempty H.264 access unit no larger than 8 MiB is offered to the local v3 adapter",
+    "viewer_receipt": "not implied; viewer connection and hostAcceptedFrames are separate observations",
+    "no_udp_viewer": "after authenticated control/Hello, native host retains recent access units before UDP U_HELLO; send return false may mean no remote UDP receipt while the frame is buffered",
+    "first_frame_timeout_ms": 15000,
+    "timeout_behavior": "set shutdown guard, publish stopped with reason and stop the capture service if no eligible encoded access unit appears",
+    "system_shutdown": "projection stop, encoder failure and resize failure set shutdown guard before stopping"
+  },
+  "native_host_loopback_test": {
+    "test": "mobile_host::tests::first_frame_is_retained_before_authenticated_viewer_arrives",
+    "result": "passed as part of the 17-test mobile-ffi suite",
+    "scope": "localhost authenticated control/Hello plus synthetic H.264; no Android MediaProjection, Android service, screen pixels or hardware codec"
+  },
+  "android_state_storage": "in-process StateFlow only; no persistent service state snapshot; onDestroy and a new process initialize Stopped",
+  "device_actions": "no app launch/install/update, MediaProjection request, permission prompt, screen capture or viewer connection",
+  "not_established": [
+    "real-device first frame timing",
+    "physical display or remote viewer render",
+    "complete end-to-end latency",
+    "30-minute thermal stability",
+    "release signing lineage or supported-release upgrade"
+  ]
+}

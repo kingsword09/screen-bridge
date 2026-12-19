@@ -76,6 +76,16 @@ class TouchGestureStateMachine(
     private var deltaRestX = 0f
     private var deltaRestY = 0f
 
+    /** A multi-finger recognizer or a system cancellation took ownership. */
+    fun cancel() {
+        if (leftDown) setLeftDown(false, pointerX, pointerY)
+        fingers = 0
+        maxFingers = 0
+        dragging = false
+        lastTapTime = 0
+        twoFingerIntent = TwoFingerIntent.Undecided
+    }
+
     fun onDown(x: Float, y: Float, uptimeMs: Long) {
         downTime = uptimeMs
         downX = x
@@ -92,7 +102,7 @@ class TouchGestureStateMachine(
         twoFingerIntent = TwoFingerIntent.Undecided
         panTouch = mode == TouchMode.Direct && !relativeMode && layout.movable()
 
-        if (mode == TouchMode.Trackpad && uptimeMs - lastTapTime < DOUBLE_TAP_MS) {
+        if (mode == TouchMode.Trackpad && lastTapTime > 0 && uptimeMs - lastTapTime < DOUBLE_TAP_MS) {
             dragging = true
             setLeftDown(true, pointerX, pointerY)
         } else if (mode == TouchMode.Direct && !relativeMode && !panTouch) {

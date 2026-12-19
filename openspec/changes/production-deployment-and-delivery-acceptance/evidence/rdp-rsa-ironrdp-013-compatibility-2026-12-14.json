@@ -1,0 +1,82 @@
+{
+  "capturedAt": "2026-12-14T15:26:48Z",
+  "scope": "RDP candidate dependency compatibility only",
+  "secrets": "none",
+  "currentWorktree": {
+    "cargoTomlSha256": "fc85265d816d8a4b6e7f668b9b9766b9decf64a5c65e27fed47704f31afaafa5",
+    "cargoLockSha256": "1ddfd374d699c44a03d3d22ac12fd5578807957a9f83284f0fd732b58aabc683",
+    "directConnectorVersion": "0.12.0",
+    "resolvedSecurityRelevantVersions": {
+      "ironrdp-connector": "0.12.0",
+      "ironrdp-pdu": "0.11.0",
+      "picky": "7.0.0-rc.26",
+      "rsa": "0.10.0-rc.18",
+      "sspi": "0.23.0",
+      "winscard": "0.4.0"
+    },
+    "advisory": "RUSTSEC-2023-0071",
+    "patchedRequirement": ">= 0.10.0"
+  },
+  "upstreamRelease": {
+    "source": "crates.io public API and crate download",
+    "apiResponses": {
+      "ironrdp-connector-0.13.0": {
+        "metadataSha256": "f9239efc29551571f8f13af3fb311fa866f4513c1b9e82f5200c31e116c91146",
+        "dependenciesSha256": "7fb8bbc029d2619a5fcbe17a9ba91f8144f699f28af9c028b5c1c25e6e2424a9",
+        "sourceArchiveSha256": "74af53af25ba0ee0ae31e3e92eaafdd0884d8b89496f0e2cbd8c4526e8fca9aa",
+        "dependencies": {
+          "ironrdp-pdu": "^0.11",
+          "picky": "=7.0.0-rc.31",
+          "sspi": "^0.24"
+        }
+      },
+      "sspi-0.24.0": {
+        "metadataSha256": "c5c02e4f4f8f9fbc81802937f1fbf8a99e0be25e23d74a7e205a7e163c259558",
+        "dependenciesSha256": "b0bd42814407f8433c5f0eae24c96b1329c9c0d5cdf201f02190789e8d99fc6e",
+        "sourceArchiveSha256": "4e20b6d9616102a3b3359890dd1ecc76960e0e659549e74d8a14ee3b0a26c59d",
+        "dependencies": {
+          "picky": "=7.0.0-rc.31",
+          "rsa": "^0.10",
+          "winscard": "^0.5"
+        }
+      },
+      "picky-7.0.0-rc.31": {
+        "metadataSha256": "370dd977d16b8ef20d65392f03c48625a09f7a5a7495aec9b279751726719594",
+        "dependenciesSha256": "b98cb25f24f6e937747ef9a0ac5aeee0fdd87cb5f8b70d665a0ab648d1d5e176",
+        "sourceArchiveSha256": "4b68e625464f8515cc815801b1e3d1c35508cb3075cac16826ef8d676db021e0",
+        "dependencies": {"rsa": "^0.10"}
+      },
+      "winscard-0.5.0": {
+        "metadataSha256": "63cc032e0d2b29042afcf9571e1ffdc968f358da5a962b54f45dc5ff2d68ea9e",
+        "dependenciesSha256": "3f167937e58a7377b231e8af2f1323305a7e679d3957f519d19815d47b425ed5",
+        "sourceArchiveSha256": "75f3d016e012991e3ce816ad2fe8bae5dc5787879f684792d65d084d86cd41c4",
+        "dependencies": {"picky": "=7.0.0-rc.31", "rsa": "^0.10"}
+      },
+      "rsa-0.10.0": {
+        "metadataSha256": "d86e6860463adfa465f6e2aa54897c83a71be86b62d6cd2d788e07cd2ae9bf85",
+        "dependenciesSha256": "549292a1e52a0940430742f5d565acf0b997a8fd15c49bdf8053b49c91b7b28f",
+        "sourceArchiveSha256": "23e77fd77e0dea28b3011fd62d15445b7de7959333b0276d930e03be0f755699"
+      }
+    }
+  },
+  "compatibilityAttempt": {
+    "status": "failed_closed",
+    "manifestOverride": "temporary only; crates/rdp-connector/Cargo.toml was restored to 0.12.0",
+    "command": "cargo +1.100.1 test --release -p screenbridge-rdp-connector --offline",
+    "exitCode": 101,
+    "errorClass": "upstream_api_mismatch",
+    "firstErrors": [
+      "ironrdp-connector 0.13.0 references ironrdp_pdu::rdp::rdstls, but ironrdp-pdu 0.11.0 has no rdstls module",
+      "ironrdp-connector 0.13.0 references ironrdp_pdu::orders, but ironrdp-pdu 0.11.0 has no orders module"
+    ],
+    "interpretation": "The published connector 0.13.0 dependency declaration still resolves ironrdp-pdu to 0.11.0, whose API does not match the connector source. Updating the three direct connector dependencies as a group therefore does not produce a buildable candidate.",
+    "rerunPolicy": "not retried in this stage; no failing temporary manifest or lock graph remains in the worktree",
+    "productGate": "closed"
+  },
+  "conclusion": {
+    "rsaAdvisorySuppressed": false,
+    "ironrdpUpgradeAccepted": false,
+    "nextSafeCondition": "Wait for a compatible IronRDP connector/PDU release or obtain an independently reviewed fork; then rerun RustSec, target builds, endpoint security tests, and dependency/source inventory.",
+    "realEndpointEvidence": "pending"
+  }
+}

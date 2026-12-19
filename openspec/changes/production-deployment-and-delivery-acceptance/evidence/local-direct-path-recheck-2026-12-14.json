@@ -1,0 +1,205 @@
+{
+  "schema": "screenbridge.local-direct-path-repeat-observation",
+  "schema_version": 1,
+  "observed_at_utc": "2026-12-14T02:17:48Z",
+  "git_head": "abc37f2",
+  "dirty_worktree_path_count": 191,
+  "platform": "Darwin_27.2.0_arm64",
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "scope": "local-only; same-host interfaces; no external endpoint",
+  "probe_source_sha256": "0b7299c08bc774ce7ab3b2e897a6ca92aac9be4b5e9a27a2ccba498941e0de35",
+  "peer_source_sha256": "7cad393e81fea794ecad479bf30e28d36d432d5e9de595bf2009fab6640541e5",
+  "signaling_source_sha256": "c6885b3b0590c961433945b54a87f31d7a4ab956eed7c237fa026ebc0f388ea6",
+  "cargo_lock_sha256": "97fa1f7c2abc22d51286c2061e75611fb67bbd6c655619eecedc4d2e199fa91f",
+  "probe_binary_sha256": "201fc7bb22ea4f2ab35172bb885744152230113b433937ee98f88fbb8c6c13e9",
+  "probe_unit_tests": {
+    "executed": 2,
+    "passed": 2
+  },
+  "wildcard_probe_runs": [
+    {
+      "repeat": 1,
+      "ready": true,
+      "stage": "completed",
+      "offer_host_candidates": 2,
+      "answer_host_candidates": 2,
+      "offer_host_address_kinds": {
+        "literal_ip": 2,
+        "mdns_local_name": 0,
+        "other": 0
+      },
+      "answer_host_address_kinds": {
+        "literal_ip": 2,
+        "mdns_local_name": 0,
+        "other": 0
+      },
+      "viewer_selected_direct": true,
+      "host_selected_direct": true,
+      "synthetic_control_echo": true,
+      "elapsed_seconds": 16.359
+    },
+    {
+      "repeat": 2,
+      "ready": true,
+      "stage": "completed",
+      "offer_host_candidates": 2,
+      "answer_host_candidates": 2,
+      "offer_host_address_kinds": {
+        "literal_ip": 2,
+        "mdns_local_name": 0,
+        "other": 0
+      },
+      "answer_host_address_kinds": {
+        "literal_ip": 2,
+        "mdns_local_name": 0,
+        "other": 0
+      },
+      "viewer_selected_direct": true,
+      "host_selected_direct": true,
+      "synthetic_control_echo": true,
+      "elapsed_seconds": 1.426
+    },
+    {
+      "repeat": 3,
+      "ready": true,
+      "stage": "completed",
+      "offer_host_candidates": 2,
+      "answer_host_candidates": 2,
+      "offer_host_address_kinds": {
+        "literal_ip": 2,
+        "mdns_local_name": 0,
+        "other": 0
+      },
+      "answer_host_address_kinds": {
+        "literal_ip": 2,
+        "mdns_local_name": 0,
+        "other": 0
+      },
+      "viewer_selected_direct": true,
+      "host_selected_direct": true,
+      "synthetic_control_echo": true,
+      "elapsed_seconds": 2.256
+    },
+    {
+      "repeat": 4,
+      "ready": true,
+      "stage": "completed",
+      "offer_host_candidates": 2,
+      "answer_host_candidates": 2,
+      "offer_host_address_kinds": {
+        "literal_ip": 2,
+        "mdns_local_name": 0,
+        "other": 0
+      },
+      "answer_host_address_kinds": {
+        "literal_ip": 2,
+        "mdns_local_name": 0,
+        "other": 0
+      },
+      "viewer_selected_direct": true,
+      "host_selected_direct": true,
+      "synthetic_control_echo": true,
+      "elapsed_seconds": 2.995
+    },
+    {
+      "repeat": 5,
+      "ready": true,
+      "stage": "completed",
+      "offer_host_candidates": 2,
+      "answer_host_candidates": 2,
+      "offer_host_address_kinds": {
+        "literal_ip": 2,
+        "mdns_local_name": 0,
+        "other": 0
+      },
+      "answer_host_address_kinds": {
+        "literal_ip": 2,
+        "mdns_local_name": 0,
+        "other": 0
+      },
+      "viewer_selected_direct": true,
+      "host_selected_direct": true,
+      "synthetic_control_echo": true,
+      "elapsed_seconds": 1.025
+    },
+    {
+      "repeat": 6,
+      "ready": true,
+      "stage": "completed",
+      "offer_host_candidates": 2,
+      "answer_host_candidates": 2,
+      "offer_host_address_kinds": {
+        "literal_ip": 2,
+        "mdns_local_name": 0,
+        "other": 0
+      },
+      "answer_host_address_kinds": {
+        "literal_ip": 2,
+        "mdns_local_name": 0,
+        "other": 0
+      },
+      "viewer_selected_direct": true,
+      "host_selected_direct": true,
+      "synthetic_control_echo": true,
+      "elapsed_seconds": 2.623
+    },
+    {
+      "repeat": 7,
+      "ready": true,
+      "stage": "completed",
+      "offer_host_candidates": 2,
+      "answer_host_candidates": 2,
+      "offer_host_address_kinds": {
+        "literal_ip": 2,
+        "mdns_local_name": 0,
+        "other": 0
+      },
+      "answer_host_address_kinds": {
+        "literal_ip": 2,
+        "mdns_local_name": 0,
+        "other": 0
+      },
+      "viewer_selected_direct": true,
+      "host_selected_direct": true,
+      "synthetic_control_echo": true,
+      "elapsed_seconds": 2.65
+    }
+  ],
+  "wildcard_probe_runs_after_classification_instrumentation": {
+    "passed": 7,
+    "failed": 0
+  },
+  "prior_failure_observation": {
+    "scope": "same-host wildcard bind",
+    "stage": "finish_offer",
+    "classification": "finish_offer_failed_before_failure_classifier_was_added",
+    "elapsed_seconds": 31.397,
+    "host_candidate_kinds": "literal_ip, observed on subsequent instrumented runs",
+    "root_cause": "unknown; not reproduced in seven subsequent instrumented runs"
+  },
+  "direct_signaling_integration_test": {
+    "test": "signaling::tests::self_hosted_signaling_completes_direct_ice_and_both_data_channels",
+    "runs_executed": 4,
+    "runs_passed": 4,
+    "selected_path": "Direct on both peers",
+    "covered": "local one-time invite/signaling, real ICE nomination, ScreenBridge PAKE confirmation, authenticated control records including 40 KiB, authenticated media, NACK and resent fragment, wrong-password rejection",
+    "external_network_or_endpoint": "not_checked"
+  },
+  "nonloopback_self_udp_probe": {
+    "interface_count": 1,
+    "binds_passed": true,
+    "self_receive_passed": true,
+    "destination": "same-host socket only"
+  },
+  "not_checked": [
+    "public/WAN direct ICE",
+    "external NAT/firewall",
+    "remote endpoint",
+    "cross-device UI path label",
+    "real screen media",
+    "performance",
+    "TCC or system permission cause"
+  ],
+  "system_changes": "none; no permission, firewall, route, network, signing, or service configuration was changed",
+  "cleanup": "all ICE sessions and temporary UDP sockets were closed"
+}

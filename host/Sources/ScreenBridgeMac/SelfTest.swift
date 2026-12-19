@@ -175,14 +175,17 @@ private final class SelfTest {
         let hevc = codecOverride == "hevc" ||
             (codecOverride != "h264" && VTIsHardwareDecodeSupported(kCMVideoCodecType_HEVC))
         if codecOverride == "h264" {
-            note("自测编码器：按 SCREENBRIDGE_SELFTEST_CODEC 使用 H.264")
+            note("自测编码器请求：H.264")
+        } else if codecOverride == "hevc" {
+            note("自测编码器请求：HEVC")
+        } else {
+            note("自测编码器请求：自动")
         }
         if let sizeOverride { note("自测分辨率：\(sizeOverride)") }
         if lossOverride > 0 { note("加密 UDP 丢包注入：\(Int(lossOverride))%（要求至少修复一帧）") }
         say("screenbridge 本机自测：被控端和控制端都在这台 Mac 上，经 127.0.0.1:\(port) 连接（\(hevc ? "HEVC" : "H.264")）")
         guard CGPreflightScreenCaptureAccess() else {
-            _ = CGRequestScreenCaptureAccess()
-            say("跳过：ScreenBridge.app 尚未获准访问屏幕录制（需要本机用户授权）")
+            say("跳过：当前 ScreenBridge.app 身份没有屏幕录制授权；自测不会自动请求授权。请从已获准的应用 bundle 启动自测，或先在系统设置核对该应用授权。")
             return 2
         }
         var opts = HostOptions()
@@ -477,6 +480,10 @@ private final class SelfTest {
               "fileClip=\(sd.info.fileClip) fileClipBidir=\(sd.info.fileClipBidir)")
 
         let viewerId: UInt64 = 9001
+        // The mobile-ffi file-link API gets its PAKE secret and event sink from this binding.
+        // The self-test uses ViewerSession directly, so bind the active session before opening
+        // the separate secure file channel, just as the mobile viewer does.
+        screenbridge_viewer_bind_net(viewerId, sd.rawHandle)
         do {
             try ViewerSession.connectViewerFileLink(viewerId: viewerId, host: "127.0.0.1", port: port, token: sd.info.token)
         } catch {

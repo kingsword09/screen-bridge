@@ -1,0 +1,40 @@
+{
+  "schema": "screenbridge.compatibility-endpoint-readonly-followup",
+  "schema_version": 1,
+  "observed_at_utc": "2026-12-14T14:06:32Z",
+  "git_head": "abc37f2",
+  "scope": "对先前登记的受控Mac与Windows endpoint各做一次无凭据探测；报告不包含地址。",
+  "mac_rfb": {
+    "safe_target_id": "controlled-mac-followup",
+    "port": 5900,
+    "probe_tool": "tools/probe_rfb_security_types.py",
+    "tool_sha256": "6a68782c3cb51502893be3e716227f9cbf89d5cbcd9fd10b6c46ccb8f410b84d",
+    "timeout_seconds": 3,
+    "result": "connect_timeout",
+    "rfb_banner_received": false,
+    "protocol_version_sent": false,
+    "security_type_selected": false,
+    "credentials_sent": false,
+    "authentication_attempted": false,
+    "framebuffer_requested": false,
+    "session_started": false
+  },
+  "windows_rdp": {
+    "safe_target_id": "registered-windows-rdp-host",
+    "port": 3389,
+    "timeout_seconds": 2,
+    "result": "connect_timeout",
+    "rdp_negotiation_sent": false,
+    "credentials_sent": false,
+    "session_started": false
+  },
+  "not_checked": [
+    "RFB server banner/security types",
+    "RDP negotiation or server edition",
+    "service/firewall state",
+    "authentication",
+    "desktop frames/input",
+    "session encryption"
+  ],
+  "limitations": "超时只表示本次客户端未在限定时间建立TCP连接；不能推断服务器、服务、防火墙或网络状态。"
+}

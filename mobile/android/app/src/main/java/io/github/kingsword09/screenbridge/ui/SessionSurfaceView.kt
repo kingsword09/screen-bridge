@@ -29,6 +29,7 @@ import io.github.kingsword09.screenbridge.core.RemoteCursor
 import io.github.kingsword09.screenbridge.core.SessionEngine
 import io.github.kingsword09.screenbridge.core.ScreenBridgeNative
 import io.github.kingsword09.screenbridge.input.Keys
+import io.github.kingsword09.screenbridge.input.MacTrackpadTouch
 import io.github.kingsword09.screenbridge.input.PictureLayout
 import io.github.kingsword09.screenbridge.input.TouchGestureStateMachine
 import io.github.kingsword09.screenbridge.media.Renderer
@@ -119,6 +120,7 @@ class SessionSurfaceView(
         sink = sink,
     )
 
+    private val macTouch = MacTrackpadTouch(this, engine, gesture, sink, density)
     private val longPressRunnable = Runnable { gesture.onLongPress() }
 
     init {
@@ -186,6 +188,7 @@ class SessionSurfaceView(
         virtualMouseOpen: Boolean = false,
         cursorInVideo: Boolean,
         hostIsMac: Boolean,
+        macOptions: Int?,
         swapCtrlCmd: Boolean,
         coveredBottomPx: Int,
         coveredRightPx: Int = 0,
@@ -200,6 +203,11 @@ class SessionSurfaceView(
         if (frameRate != fps && fps > 0) {
             frameRate = fps
             applyFrameRateHint(surfaceView.holder.surface)
+        }
+        if (gesture.mode != touchMode || this.gameMode != gameMode || macTouch.options != macOptions) {
+            removeCallbacks(longPressRunnable)
+            gesture.cancel()
+            macTouch.options = macOptions
         }
         gesture.mode = touchMode
         gesture.sensitivity = sensitivity
@@ -330,6 +338,9 @@ class SessionSurfaceView(
     }
 
     private fun releaseHeldInputs() {
+        removeCallbacks(longPressRunnable)
+        macTouch.cancel()
+        gesture.cancel()
         for (code in heldKeys.toList()) engine.sendKey(code, false)
         heldKeys.clear()
         winForMeta = false
@@ -349,6 +360,10 @@ class SessionSurfaceView(
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (fromMouse(event)) return handleMouseTouch(event)
+        if (macTouch.handle(event)) {
+            removeCallbacks(longPressRunnable)
+            return true
+        }
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 requestFocus()

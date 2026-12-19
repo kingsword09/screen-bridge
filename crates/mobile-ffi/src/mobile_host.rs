@@ -1,9 +1,9 @@
-//! Experimental v3 Android screen-sharing host transport.
+//! Experimental v3 Android/iOS screen-sharing host transport.
 //!
 //! This is intentionally view-only: it authenticates with the existing v3 PAKE, negotiates the
 //! existing Hello/HelloAck, sends hardware-encoded H.264 access units over authenticated UDP and
 //! services ping, keyframe and fragment-repair control. Input, audio, clipboard and file flags are
-//! withheld until their Android capabilities are implemented and independently reviewed.
+//! withheld until their platform capabilities are implemented and independently reviewed.
 
 use anyhow::{bail, Context, Result};
 use screenbridge_core::{
@@ -27,8 +27,42 @@ use std::{
 const VIDEO_HEADER_BYTES: usize = 24;
 const FRAGMENT_BYTES: usize = proto::MAX_PAYLOAD;
 const HISTORY_FRAMES: usize = 32;
+// ReplayKit extensions have a small memory budget: a frame-count limit alone could retain
+// 32 × 8 MiB. Keep retransmission history bounded across both frame count and total payload.
+const HISTORY_BYTES: usize = 8 * 1024 * 1024;
 const MAX_ENCODED_FRAME_BYTES: usize = 8 * 1024 * 1024;
-const VIEW_ONLY_NOTICE: &str = "Android Agent 当前只共享屏幕，尚不支持远程触控或键盘输入。";
+// Count active and pending handshakes together, before spawning a worker. ReplayKit must
+// not exhaust its extension memory budget on unauthenticated connections.
+const MAX_CONNECTIONS: usize = 4;
+
+#[derive(Clone, Copy)]
+struct HostIdentity {
+    os: u8,
+    name: &'static str,
+    display_name: &'static str,
+    notice: &'static str,
+}
+
+const ANDROID_IDENTITY: HostIdentity = HostIdentity {
+    os: proto::OS_ANDROID,
+    name: "Android Agent",
+    display_name: "Android screen",
+    notice: "Android Agent 当前只共享屏幕，尚不支持远程触控或键盘输入。",
+};
+const IOS_IDENTITY: HostIdentity = HostIdentity {
+    os: proto::OS_IOS,
+    name: "iOS ReplayKit",
+    display_name: "iOS broadcast",
+    notice: "iOS ReplayKit 当前只共享屏幕，不支持远程触控、键盘、音频或文件操作。",
+};
+
+fn current_identity() -> HostIdentity {
+    if cfg!(target_os = "ios") {
+        IOS_IDENTITY
+    } else {
+        ANDROID_IDENTITY
+    }
+}
 static NEXT_TOKEN: AtomicU32 = AtomicU32::new(1);
 
 #[derive(Clone)]
@@ -37,6 +71,30 @@ struct EncodedFrame {
     capture_us: u64,
     keyframe: bool,
     data: Arc<[u8]>,
+}
+
+#[derive(Default)]
+struct FrameHistory {
+    frames: VecDeque<EncodedFrame>,
+    bytes: usize,
+}
+
+impl FrameHistory {
+    fn push(&mut self, frame: EncodedFrame) {
+        self.bytes += frame.data.len();
+        self.frames.push_back(frame);
+        while self.frames.len() > HISTORY_FRAMES || self.bytes > HISTORY_BYTES {
+            if let Some(expired) = self.frames.pop_front() {
+                self.bytes -= expired.data.len();
+            } else {
+                break;
+            }
+        }
+    }
+
+    fn find(&self, id: u32) -> Option<EncodedFrame> {
+        self.frames.iter().find(|frame| frame.id == id).cloned()
+    }
 }
 
 struct MobileHostSession {
@@ -54,7 +112,7 @@ struct MobileHostSession {
     stop: AtomicBool,
     keyframe_requested: AtomicBool,
     next_frame_id: AtomicU32,
-    history: Mutex<VecDeque<EncodedFrame>>,
+    history: Mutex<FrameHistory>,
     last_heartbeat_us: Mutex<u64>,
 }
 
@@ -68,9 +126,24 @@ struct HostInner {
     height: u16,
     fps: u16,
     bitrate_kbps: u32,
-    hostname: String,
+    identity: HostIdentity,
     active: Mutex<Option<Arc<MobileHostSession>>>,
+    connections: Mutex<Vec<(u32, TcpStream)>>,
+    next_connection_id: AtomicU32,
     auth: AuthThrottle,
+}
+
+struct ConnectionGuard {
+    inner: Arc<HostInner>,
+    id: u32,
+}
+
+impl Drop for ConnectionGuard {
+    fn drop(&mut self) {
+        if let Ok(mut connections) = self.inner.connections.lock() {
+            connections.retain(|(id, _)| *id != self.id);
+        }
+    }
 }
 
 pub struct MobileHostServer {
@@ -96,12 +169,12 @@ pub fn start(
 ) -> Result<u64, String> {
     let server = Arc::new(
         MobileHostServer::start(password.as_bytes(), port, width, height, fps, bitrate)
-            .map_err(|e| format!("Android Agent v3 host start failed: {e:#}"))?,
+            .map_err(|e| format!("Mobile screen-sharing v3 host start failed: {e:#}"))?,
     );
     let id = NEXT_HANDLE.fetch_add(1, Ordering::Relaxed).max(1) as u64;
     hosts()
         .lock()
-        .map_err(|_| "Android host registry poisoned".to_owned())?
+        .map_err(|_| "Mobile host registry poisoned".to_owned())?
         .push((id, server));
     Ok(id)
 }
@@ -128,7 +201,6 @@ pub fn push_frame(handle: u64, data: &[u8], keyframe: bool, capture_us: u64) -> 
 pub fn take_keyframe_request(handle: u64) -> bool {
     host(handle).is_some_and(|h| h.take_keyframe_request())
 }
-#[cfg(target_os = "android")]
 pub fn has_viewer(handle: u64) -> bool {
     host(handle).is_some_and(|h| h.has_viewer())
 }
@@ -143,14 +215,8 @@ pub unsafe extern "C" fn screenbridge_mobile_host_start(
     bitrate_kbps: u32,
     err: *mut *mut std::ffi::c_char,
 ) -> u64 {
-    match start(
-        &super::str_arg(password),
-        port,
-        width,
-        height,
-        fps,
-        bitrate_kbps,
-    ) {
+    let secret = zeroize::Zeroizing::new(super::str_arg(password));
+    match start(&secret, port, width, height, fps, bitrate_kbps) {
         Ok(handle) => handle,
         Err(message) => {
             if !err.is_null() {
@@ -190,6 +256,16 @@ pub extern "C" fn screenbridge_mobile_host_take_keyframe_request(handle: u64) ->
     take_keyframe_request(handle)
 }
 
+#[no_mangle]
+pub extern "C" fn screenbridge_mobile_host_now_us() -> u64 {
+    net::now_us()
+}
+
+#[no_mangle]
+pub extern "C" fn screenbridge_mobile_host_has_viewer(handle: u64) -> bool {
+    has_viewer(handle)
+}
+
 impl MobileHostServer {
     pub fn start(
         password: &[u8],
@@ -199,29 +275,49 @@ impl MobileHostServer {
         fps: u16,
         bitrate_kbps: u32,
     ) -> Result<Self> {
+        Self::start_with_identity(
+            password,
+            control_port,
+            width,
+            height,
+            fps,
+            bitrate_kbps,
+            current_identity(),
+        )
+    }
+
+    fn start_with_identity(
+        password: &[u8],
+        control_port: u16,
+        width: u16,
+        height: u16,
+        fps: u16,
+        bitrate_kbps: u32,
+        identity: HostIdentity,
+    ) -> Result<Self> {
         if password.len() < 8 {
-            bail!("Android host password must contain at least 8 bytes");
+            bail!("Mobile host password must contain at least 8 bytes");
         }
         if width < 320 || height < 240 || fps == 0 {
-            bail!("Android host stream shape is invalid");
+            bail!("Mobile host stream shape is invalid");
         }
         let tcp_socket = Socket::new(Domain::IPV4, Type::STREAM, Some(Protocol::TCP))?;
         tcp_socket.set_reuse_address(true)?;
         tcp_socket
             .bind(&SocketAddr::from(([0, 0, 0, 0], control_port)).into())
-            .with_context(|| format!("bind Android host TCP port {control_port}"))?;
+            .with_context(|| format!("bind mobile host TCP port {control_port}"))?;
         tcp_socket.listen(32)?;
         tcp_socket.set_nonblocking(true)?;
         let listener: TcpListener = tcp_socket.into();
         let actual_port = listener.local_addr()?.port();
         let udp_port = actual_port
             .checked_add(1)
-            .context("Android host UDP port overflow")?;
+            .context("Mobile host UDP port overflow")?;
         let udp_socket = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::UDP))?;
         udp_socket.set_reuse_address(true)?;
         udp_socket
             .bind(&SocketAddr::from(([0, 0, 0, 0], udp_port)).into())
-            .with_context(|| format!("bind Android host UDP port {udp_port}"))?;
+            .with_context(|| format!("bind Mobile host UDP port {udp_port}"))?;
         udp_socket.set_nonblocking(true)?;
         let udp: UdpSocket = udp_socket.into();
         let inner = Arc::new(HostInner {
@@ -234,8 +330,10 @@ impl MobileHostServer {
             height,
             fps: fps.min(60),
             bitrate_kbps: bitrate_kbps.clamp(1_000, 30_000),
-            hostname: "Android Agent".into(),
+            identity,
             active: Mutex::new(None),
+            connections: Mutex::new(Vec::new()),
+            next_connection_id: AtomicU32::new(1),
             auth: AuthThrottle::default(),
         });
 
@@ -282,10 +380,7 @@ impl MobileHostServer {
             data: Arc::from(data),
         };
         if let Ok(mut history) = session.history.lock() {
-            history.push_back(frame.clone());
-            while history.len() > HISTORY_FRAMES {
-                history.pop_front();
-            }
+            history.push(frame.clone());
         }
         let Some(peer) = session.udp_peer.lock().ok().and_then(|p| *p) else {
             return false; // Keep the latest access units until the viewer's authenticated U_HELLO.
@@ -302,7 +397,6 @@ impl MobileHostServer {
             .is_some_and(|s| s.keyframe_requested.swap(false, Ordering::Relaxed))
     }
 
-    #[cfg(target_os = "android")]
     pub fn has_viewer(&self) -> bool {
         self.inner
             .active
@@ -315,6 +409,13 @@ impl MobileHostServer {
     pub fn stop(&self) {
         if self.inner.stop.swap(true, Ordering::Relaxed) {
             return;
+        }
+        // Pending PAKE/Hello connections do not yet belong to active. Cancel those sockets too
+        // so an extension pause/finish cannot leave a blocked worker retaining host secrets.
+        if let Ok(mut connections) = self.inner.connections.lock() {
+            for (_, stream) in connections.drain(..) {
+                let _ = stream.shutdown(std::net::Shutdown::Both);
+            }
         }
         if let Ok(mut active) = self.inner.active.lock() {
             if let Some(session) = active.take() {
@@ -345,6 +446,295 @@ impl Drop for MobileHostServer {
 mod tests {
     use super::*;
     use screenbridge_core::net;
+
+    #[test]
+    fn connection_cap_preserves_active_viewer_and_releases_pending_slots() {
+        use std::io::Read;
+
+        let secret = "bounded mobile host connections test";
+        let server = MobileHostServer::start(secret.as_bytes(), 0, 640, 360, 24, 3_000).unwrap();
+        let params = net::Params {
+            width: 640,
+            height: 360,
+            fps: 24,
+            bitrate_kbps: 3_000,
+            hevc: false,
+            chroma_444: false,
+            cursor_in_video: false,
+            audio: false,
+            clipboard: false,
+            display_id: 0,
+            password: secret.into(),
+            swap_ctrl_cmd: false,
+            viewport: None,
+            screen: None,
+            udp_proxy_addr: None,
+        };
+        let port = server.control_port();
+        let client = net::connect("127.0.0.1", port, &params).unwrap();
+        client.signal_video_ready();
+        let deadline = std::time::Instant::now() + Duration::from_secs(2);
+        while !server.has_viewer() && std::time::Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(10));
+        }
+        assert!(server.has_viewer());
+        let wait_for_count = |expected| {
+            let deadline = std::time::Instant::now() + Duration::from_secs(2);
+            while server.inner.connections.lock().unwrap().len() != expected
+                && std::time::Instant::now() < deadline
+            {
+                thread::sleep(Duration::from_millis(10));
+            }
+            assert_eq!(server.inner.connections.lock().unwrap().len(), expected);
+        };
+        let mut pending: Vec<_> = (1..MAX_CONNECTIONS)
+            .map(|_| TcpStream::connect(("127.0.0.1", port)).unwrap())
+            .collect();
+        wait_for_count(MAX_CONNECTIONS);
+        let mut rejected = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        rejected
+            .set_read_timeout(Some(Duration::from_secs(1)))
+            .unwrap();
+        match rejected.read(&mut [0u8; 1]) {
+            Ok(0) => {}
+            Err(error) if error.kind() == io::ErrorKind::ConnectionReset => {}
+            result => panic!("excess mobile host connection was not closed: {result:?}"),
+        }
+        wait_for_count(MAX_CONNECTIONS);
+        assert!(
+            server.has_viewer(),
+            "connection cap displaced the active viewer"
+        );
+        assert!(server.push_frame(&[0, 0, 0, 1, 0x65, 0x80], true, 0));
+        assert_eq!(
+            client
+                .frames
+                .recv_timeout(Duration::from_secs(1))
+                .unwrap()
+                .data,
+            [0, 0, 0, 1, 0x65, 0x80]
+        );
+
+        drop(pending.pop());
+        wait_for_count(MAX_CONNECTIONS - 1);
+        let mut replacement = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        replacement
+            .set_read_timeout(Some(Duration::from_secs(2)))
+            .unwrap();
+        secure::controller_handshake(&mut replacement, secret.as_bytes(), PakePurpose::Control)
+            .expect("released pending connection slot accepts a fresh authenticated peer");
+        wait_for_count(MAX_CONNECTIONS);
+        drop(replacement);
+        drop(pending);
+        wait_for_count(1);
+        assert!(server.has_viewer());
+        drop(client);
+        wait_for_count(0);
+        assert!(!server.has_viewer());
+        server.stop();
+    }
+
+    #[test]
+    fn stop_closes_idle_and_authenticated_connections_before_hello() {
+        use std::io::Read;
+
+        let secret = b"pending mobile host connection test";
+        let server = MobileHostServer::start(secret, 0, 640, 360, 24, 3_000).unwrap();
+        let port = server.control_port();
+        let retained = Arc::downgrade(&server.inner);
+        let mut authenticated = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        authenticated
+            .set_read_timeout(Some(Duration::from_secs(2)))
+            .unwrap();
+        secure::controller_handshake(&mut authenticated, secret, PakePurpose::Control).unwrap();
+        // Also stop a pre-PAKE peer while authentication throttling is delaying its worker.
+        for _ in 0..6 {
+            server
+                .inner
+                .auth
+                .failed(IpAddr::V4(std::net::Ipv4Addr::LOCALHOST));
+        }
+        let mut idle = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        idle.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+        let deadline = std::time::Instant::now() + Duration::from_secs(2);
+        while server.inner.connections.lock().unwrap().len() != 2
+            && std::time::Instant::now() < deadline
+        {
+            thread::sleep(Duration::from_millis(10));
+        }
+        assert_eq!(server.inner.connections.lock().unwrap().len(), 2);
+        assert!(server.inner.active.lock().unwrap().is_none());
+
+        server.stop();
+        assert!(server.inner.connections.lock().unwrap().is_empty());
+        assert!(!server.has_viewer());
+        for socket in [&mut authenticated, &mut idle] {
+            match socket.read(&mut [0u8; 1]) {
+                Ok(0) => {}
+                Err(error) if error.kind() == io::ErrorKind::ConnectionReset => {}
+                result => panic!("pending host connection survived stop: {result:?}"),
+            }
+        }
+        drop(server);
+        let deadline = std::time::Instant::now() + Duration::from_secs(2);
+        while retained.strong_count() != 0 && std::time::Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(10));
+        }
+        assert_eq!(
+            retained.strong_count(),
+            0,
+            "worker retained listener or credentials after stop"
+        );
+        let rebound = Socket::new(Domain::IPV4, Type::STREAM, Some(Protocol::TCP)).unwrap();
+        rebound.set_reuse_address(true).unwrap();
+        rebound
+            .bind(&SocketAddr::from(([0, 0, 0, 0], port)).into())
+            .unwrap();
+        rebound.listen(1).unwrap();
+    }
+
+    #[test]
+    fn frame_history_keeps_recent_repairs_within_count_and_byte_budgets() {
+        let mut history = FrameHistory::default();
+        let data: Arc<[u8]> = vec![0; 512 * 1024].into();
+        for id in 1..=40 {
+            history.push(EncodedFrame {
+                id,
+                capture_us: 0,
+                keyframe: id == 40,
+                data: data.clone(),
+            });
+            assert!(history.bytes <= HISTORY_BYTES);
+            assert!(history.frames.len() <= HISTORY_FRAMES);
+        }
+        assert_eq!(history.frames.len(), 16);
+        assert!(history.find(1).is_none());
+        assert!(history.find(40).unwrap().keyframe);
+        history.push(EncodedFrame {
+            id: 41,
+            capture_us: 0,
+            keyframe: true,
+            data: vec![0; MAX_ENCODED_FRAME_BYTES].into(),
+        });
+        assert_eq!(history.frames.len(), 1);
+        assert_eq!(history.bytes, MAX_ENCODED_FRAME_BYTES);
+        assert!(history.find(41).unwrap().keyframe);
+    }
+
+    #[test]
+    fn first_frame_is_retained_before_authenticated_viewer_arrives() {
+        let secret = "first frame before viewer test secret";
+        let server = MobileHostServer::start(
+            secret.as_bytes(),
+            0,
+            640,
+            360,
+            30,
+            4_000,
+        )
+        .unwrap();
+        let params = net::Params {
+            width: 640,
+            height: 360,
+            fps: 30,
+            bitrate_kbps: 4_000,
+            hevc: false,
+            chroma_444: false,
+            cursor_in_video: false,
+            audio: false,
+            clipboard: false,
+            display_id: 0,
+            password: secret.into(),
+            swap_ctrl_cmd: false,
+            viewport: None,
+            screen: None,
+            udp_proxy_addr: None,
+        };
+        let client = net::connect("127.0.0.1", server.control_port(), &params)
+            .expect("v3 control channel authenticates before UDP hello");
+        assert!(!server.has_viewer());
+
+        // The API reports false because no authenticated UDP peer can receive the frame yet,
+        // but the host retains the access unit for a later U_HELLO/recovery flow.
+        assert!(!server.push_frame(&[0, 0, 0, 1, 0x65, 0x80], true, 0));
+        let session = server
+            .inner
+            .active
+            .lock()
+            .unwrap()
+            .clone()
+            .expect("new mobile host session");
+        let history = session.history.lock().unwrap();
+        assert_eq!(history.frames.len(), 1);
+        assert_eq!(history.frames[0].data.as_ref(), &[0, 0, 0, 1, 0x65, 0x80]);
+        drop(history);
+        drop(client);
+        server.stop();
+    }
+
+    #[test]
+    fn ios_host_identifies_replaykit_and_keeps_capture_time_unknown() {
+        let server = MobileHostServer::start_with_identity(
+            b"ios view-only host test secret",
+            0,
+            640,
+            360,
+            24,
+            3_000,
+            IOS_IDENTITY,
+        )
+        .unwrap();
+        assert!(!server.has_viewer());
+        let params = net::Params {
+            width: 640,
+            height: 360,
+            fps: 24,
+            bitrate_kbps: 3_000,
+            hevc: false,
+            chroma_444: false,
+            cursor_in_video: false,
+            audio: false,
+            clipboard: false,
+            display_id: 0,
+            password: "ios view-only host test secret".into(),
+            swap_ctrl_cmd: false,
+            viewport: None,
+            screen: None,
+            udp_proxy_addr: None,
+        };
+        let client = net::connect("127.0.0.1", server.control_port(), &params).unwrap();
+        assert_eq!(client.info.host_os, proto::OS_IOS);
+        assert_eq!(client.info.host_name, "iOS ReplayKit");
+        assert_eq!(client.info.displays[0].name, "iOS broadcast");
+        assert!(!client.info.audio && !client.info.clipboard && !client.info.file_browse);
+        let notice = client.events.recv_timeout(Duration::from_secs(1)).unwrap();
+        assert!(
+            matches!(notice, net::Event::HostNotice(text) if text.contains("iOS ReplayKit") && text.contains("不支持远程触控"))
+        );
+        client.signal_video_ready();
+        let deadline = std::time::Instant::now() + Duration::from_secs(2);
+        while !server.has_viewer() && std::time::Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(10));
+        }
+        assert!(server.has_viewer());
+        while client.stats.rtt_us.load(Ordering::Relaxed) == 0
+            && std::time::Instant::now() < deadline
+        {
+            thread::sleep(Duration::from_millis(10));
+        }
+        assert!(server.push_frame(&[0, 0, 0, 1, 0x65, 0x80], true, 0));
+        let frame = client.frames.recv_timeout(Duration::from_secs(1)).unwrap();
+        assert_eq!(frame.capture_us, None);
+        assert_eq!(client.stats.net_n.load(Ordering::Relaxed), 0);
+        server.stop();
+        assert!(!server.has_viewer());
+        assert!(!server.push_frame(&[0, 0, 0, 1, 0x65, 0x80], true, 0));
+        assert!(server.inner.active.lock().unwrap().is_none());
+        assert!(server.inner.connections.lock().unwrap().is_empty());
+        drop(client);
+        assert!(!screenbridge_mobile_host_has_viewer(0));
+        assert!(screenbridge_mobile_host_now_us() > 0);
+    }
 
     #[test]
     fn android_mobile_host_completes_v3_pake_ack_udp_and_notice() {
@@ -416,11 +806,7 @@ mod tests {
             keyframe: false,
             data: Arc::from(frame.clone()),
         };
-        session
-            .history
-            .lock()
-            .unwrap()
-            .push_back(repaired_frame.clone());
+        session.history.lock().unwrap().push(repaired_frame.clone());
         let count = repaired_frame.data.len().div_ceil(FRAGMENT_BYTES);
         for index in [0usize, 2usize, 3usize] {
             resend_frame(&session, &repaired_frame, peer, Some(index.min(count - 1)));
@@ -452,6 +838,12 @@ mod tests {
             "UDP ping/pong did not complete"
         );
         drop(client);
+        let deadline = std::time::Instant::now() + Duration::from_secs(2);
+        while server.has_viewer() && std::time::Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(10));
+        }
+        assert!(!server.has_viewer(), "disconnected viewer remained active");
+        assert!(server.inner.active.lock().unwrap().is_none());
         server.stop();
     }
 
@@ -490,10 +882,30 @@ fn accept_loop(inner: Arc<HostInner>) {
     while !inner.stop.load(Ordering::Relaxed) {
         match inner.listener.accept() {
             Ok((stream, _)) => {
+                let Ok(mut connections) = inner.connections.lock() else {
+                    continue;
+                };
+                if inner.stop.load(Ordering::Relaxed) || connections.len() >= MAX_CONNECTIONS {
+                    let _ = stream.shutdown(std::net::Shutdown::Both);
+                    continue;
+                }
+                let Ok(shutdown) = stream.try_clone() else {
+                    continue;
+                };
+                let id = inner.next_connection_id.fetch_add(1, Ordering::Relaxed);
+                connections.push((id, shutdown));
+                drop(connections);
                 let session_inner = inner.clone();
+                let guard = ConnectionGuard {
+                    inner: inner.clone(),
+                    id,
+                };
                 let _ = thread::Builder::new()
                     .name("screenbridge-mobile-host-session".into())
-                    .spawn(move || serve_controller(session_inner, stream));
+                    .spawn(move || {
+                        let _guard = guard;
+                        serve_controller(session_inner, stream);
+                    });
             }
             Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
                 thread::sleep(Duration::from_millis(10));
@@ -514,9 +926,16 @@ fn serve_controller(inner: Arc<HostInner>, mut stream: TcpStream) {
     let _ = stream.set_nonblocking(false);
     let _ = stream.set_read_timeout(Some(Duration::from_secs(15)));
     let Ok(peer) = stream.peer_addr() else { return };
-    let delay = inner.auth.before_attempt(peer.ip());
-    if !delay.is_zero() {
-        thread::sleep(delay);
+    let retry_at = std::time::Instant::now() + inner.auth.before_attempt(peer.ip());
+    while !inner.stop.load(Ordering::Relaxed) {
+        let remaining = retry_at.saturating_duration_since(std::time::Instant::now());
+        if remaining.is_zero() {
+            break;
+        }
+        thread::park_timeout(remaining.min(Duration::from_millis(25)));
+    }
+    if inner.stop.load(Ordering::Relaxed) {
+        return;
     }
     let Ok((kind, init)) = secure::read_handshake_message(&mut stream) else {
         return;
@@ -533,7 +952,7 @@ fn serve_controller(inner: Arc<HostInner>, mut stream: TcpStream) {
             Err(error) => {
                 inner.auth.failed(peer.ip());
                 crate::log(&format!(
-                    "Android host PAKE failed for {}: {error}",
+                    "Mobile host PAKE failed for {}: {error}",
                     peer.ip()
                 ));
                 return;
@@ -542,7 +961,10 @@ fn serve_controller(inner: Arc<HostInner>, mut stream: TcpStream) {
     if purpose != PakePurpose::Control {
         return;
     }
-    let _ = stream.set_read_timeout(None);
+    if inner.stop.load(Ordering::Relaxed) {
+        return;
+    }
+    // Retain the handshake deadline until the authenticated peer has supplied Hello.
     let Ok((kind, hello)) = tcp_open.read_message(&mut stream) else {
         return;
     };
@@ -581,10 +1003,13 @@ fn serve_controller(inner: Arc<HostInner>, mut stream: TcpStream) {
         stop: AtomicBool::new(false),
         keyframe_requested: AtomicBool::new(true),
         next_frame_id: AtomicU32::new(0),
-        history: Mutex::new(VecDeque::new()),
+        history: Mutex::new(FrameHistory::default()),
         last_heartbeat_us: Mutex::new(0),
     });
     if let Ok(mut active) = inner.active.lock() {
+        if inner.stop.load(Ordering::Relaxed) {
+            return;
+        }
         if active
             .as_ref()
             .is_some_and(|s| !s.stop.load(Ordering::Relaxed))
@@ -593,12 +1018,13 @@ fn serve_controller(inner: Arc<HostInner>, mut stream: TcpStream) {
                 &mut tcp_seal,
                 &mut stream,
                 3,
-                b"Android Agent already has an active controller",
+                b"Mobile screen-sharing host already has an active controller",
             );
             return;
         }
         *active = Some(session.clone());
     }
+    let _ = stream.set_read_timeout(None);
     let ack = build_hello_ack(&inner, &session);
     if tcp_seal
         .write_message(&mut stream, proto::T_HELLO_ACK, &ack)
@@ -611,7 +1037,7 @@ fn serve_controller(inner: Arc<HostInner>, mut stream: TcpStream) {
     let _ = tcp_seal.write_message(
         &mut stream,
         proto::T_HOST_NOTICE,
-        VIEW_ONLY_NOTICE.as_bytes(),
+        inner.identity.notice.as_bytes(),
     );
 
     while !inner.stop.load(Ordering::Relaxed) && !session.stop.load(Ordering::Relaxed) {
@@ -623,7 +1049,7 @@ fn serve_controller(inner: Arc<HostInner>, mut stream: TcpStream) {
             Ok((proto::T_VISIBILITY | proto::T_VIEWPORT, _)) => {}
             Ok((_unknown, _)) => {}
             Err(error) => {
-                crate::log(&format!("Android host controller disconnected: {error}"));
+                crate::log(&format!("Mobile host controller disconnected: {error}"));
                 break;
             }
         }
@@ -655,7 +1081,7 @@ fn build_hello_ack(inner: &HostInner, session: &MobileHostSession) -> Vec<u8> {
         width: session.width,
         height: session.height,
         main: true,
-        name: "Android screen".into(),
+        name: inner.identity.display_name.into(),
     }];
     let mut w = Writer::with_capacity(128);
     w.u8(0)
@@ -669,7 +1095,7 @@ fn build_hello_ack(inner: &HostInner, session: &MobileHostSession) -> Vec<u8> {
         .u8(0) // no optional capabilities are implemented by this view-only prototype
         .u32(0);
     proto::write_displays(&mut w, &displays);
-    w.str8(&inner.hostname).u8(proto::OS_ANDROID);
+    w.str8(inner.identity.name).u8(inner.identity.os);
     w.0
 }
 
@@ -716,7 +1142,7 @@ fn udp_loop(inner: Arc<HostInner>) {
             }
             Err(error) => {
                 if !inner.stop.load(Ordering::Relaxed) {
-                    crate::log(&format!("Android host UDP receive failed: {error}"));
+                    crate::log(&format!("Mobile host UDP receive failed: {error}"));
                     thread::sleep(Duration::from_millis(10));
                 }
             }
@@ -773,7 +1199,7 @@ fn handle_udp(session: &MobileHostSession, encrypted: &[u8], from: SocketAddr) {
                 .history
                 .lock()
                 .ok()
-                .and_then(|history| history.iter().find(|f| f.id == frame_id).cloned());
+                .and_then(|history| history.find(frame_id));
             if let Some(frame) = frame {
                 if count == 0 {
                     resend_frame(session, &frame, media_peer, None);
@@ -794,7 +1220,7 @@ fn send_udp(session: &MobileHostSession, packet: &[u8], peer: SocketAddr) -> Res
     let encrypted = session
         .udp_seal
         .lock()
-        .map_err(|_| anyhow::anyhow!("Android host UDP sealer poisoned"))?
+        .map_err(|_| anyhow::anyhow!("Mobile host UDP sealer poisoned"))?
         .seal(&packet[..8], &packet[8..])?;
     session.udp.send_to(&encrypted, peer)?;
     Ok(())
@@ -823,7 +1249,7 @@ fn send_heartbeat(session: &MobileHostSession) {
 fn send_frame(session: &MobileHostSession, frame: &EncodedFrame, peer: SocketAddr) -> Result<()> {
     let count = frame.data.len().div_ceil(FRAGMENT_BYTES);
     if count == 0 || count > u16::MAX as usize {
-        bail!("Android encoded frame has invalid fragment count");
+        bail!("Mobile encoded frame has invalid fragment count");
     }
     for idx in 0..count {
         resend_frame(session, frame, peer, Some(idx));

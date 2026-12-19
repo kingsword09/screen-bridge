@@ -16,8 +16,9 @@
 
 #[cfg(target_os = "android")]
 mod jni_android;
-#[cfg(any(target_os = "android", test))]
+#[cfg(any(target_os = "android", target_os = "ios", test))]
 mod mobile_host;
+mod trackpad;
 
 use screenbridge_core::config::{self, Config, Settings};
 use screenbridge_core::discovery;
@@ -154,6 +155,7 @@ struct Window {
 
 pub struct NetSession {
     pub(crate) info: SessionInfo,
+    trackpad: Mutex<trackpad::Trackpad>,
     password: Zeroizing<Vec<u8>>,
     pub(crate) tcp_fd: i32,
     pub(crate) input: Arc<InputSender>,
@@ -842,6 +844,7 @@ pub(crate) fn net_connect_impl(params_json: &str) -> Result<Box<NetSession>, Str
     let tcp_fd = -1;
     Ok(Box::new(NetSession {
         info: c.info,
+        trackpad: Mutex::default(),
         password: c.password,
         tcp_fd,
         input: c.input,
@@ -899,6 +902,7 @@ pub(crate) fn net_info_impl(s: &NetSession) -> String {
         "displays": displays,
         "host_name": i.host_name,
         "host_os": i.host_os,
+        "mac_trackpad": i.mac_trackpad,
         "peer_ip": i.addr.ip().to_string(),
         "tcp_fd": s.tcp_fd,
         "network_path": s.internet_tunnel.as_ref().map(InternetViewerTunnel::path),
@@ -1180,10 +1184,38 @@ pub unsafe extern "C" fn screenbridge_net_scroll(h: *const NetSession, dx: i16, 
     }
 }
 
+fn trackpad_input(s: &NetSession, action: u8, points: &[f32], width: f32, flags: u8) -> u8 {
+    if !s.info.mac_trackpad || s.info.host_os != screenbridge_core::proto::OS_MAC {
+        return 0;
+    }
+    let Ok(mut state) = s.trackpad.lock() else { return 0 };
+    state.input(action, points, width, flags, net::now_us() / 1000, |p| {
+        s.input.trackpad(p.0 as u8, p.1, p.2, p.3);
+    }) as u8
+}
+
+/// # Safety
+/// The live session and up to eight floats must remain readable during this call.
+#[no_mangle]
+pub unsafe extern "C" fn screenbridge_net_trackpad(
+    h: *const NetSession, action: u8, points: *const f32, len: usize, width: f32, flags: u8,
+) -> u8 {
+    let Some(s) = h.as_ref() else { return 0 };
+    let xy = if !points.is_null() && (1..=8).contains(&len) {
+        std::slice::from_raw_parts(points, len)
+    } else {
+        &[]
+    };
+    trackpad_input(s, action, xy, width, flags)
+}
+
 #[no_mangle]
 pub unsafe extern "C" fn screenbridge_net_release_all(h: *const NetSession) {
-    if !h.is_null() {
-        (*h).input.release_all();
+    if let Some(s) = h.as_ref() {
+        if let Ok(mut pad) = s.trackpad.lock() {
+            *pad = trackpad::Trackpad::default();
+        }
+        s.input.release_all();
     }
 }
 
@@ -1988,6 +2020,66 @@ mod tests {
             .get_or_init(|| Mutex::new(()))
             .lock()
             .unwrap_or_else(|e| e.into_inner())
+    }
+
+    #[test]
+    fn mobile_trackpad_over_secure_control_stream() {
+        use screenbridge_core::proto::{Writer, T_HELLO, T_HELLO_ACK, T_RELEASE_ALL, T_TRACKPAD};
+
+        const TEST_PASSPHRASE: &str = "gesture-test";
+        // Loopback only. Exercise real HelloAck parsing, the mobile C ABI, and the v3 writer.
+        for advertised in [false, true] {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let addr = listener.local_addr().unwrap();
+            let host = std::thread::spawn(move || {
+                let (mut stream, _) = listener.accept().unwrap();
+                stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+                let (_, init) = secure::read_handshake_message(&mut stream).unwrap();
+                let (mut rx, mut tx, _, _, _) =
+                    secure::host_handshake(&mut stream, TEST_PASSPHRASE.as_bytes(), &init).unwrap();
+                assert_eq!(rx.read_message(&mut stream).unwrap().0, T_HELLO);
+                let mut ack = Writer::default();
+                ack.u8(0).u32(1).u16(addr.port()).u16(1280).u16(720).u16(60)
+                    .u32(10000).u8(0).u8(0).u32(1).u8(0).str8("Mac").u8(OS_MAC);
+                if advertised {
+                    ack.bytes(b"TP\x01");
+                }
+                tx.write_message(&mut stream, T_HELLO_ACK, &ack.0).unwrap();
+                let mut packets = Vec::new();
+                loop {
+                    let (kind, payload) = rx.read_message(&mut stream).unwrap();
+                    if kind == T_RELEASE_ALL {
+                        break;
+                    }
+                    assert_eq!(kind, T_TRACKPAD);
+                    packets.push(payload);
+                }
+                packets
+            });
+            let params = json!({"host": "127.0.0.1", "port": addr.port(), "password": TEST_PASSPHRASE});
+            let session = net_connect_impl(&params.to_string()).unwrap();
+            assert_eq!(session.info.mac_trackpad, advertised);
+            let input = |action, xy: &[f32]| unsafe {
+                screenbridge_net_trackpad(&*session, action, xy.as_ptr(), xy.len(), 400., 1)
+            };
+            input(0, &[50., 80., 150., 80.]);
+            input(1, &[40., 80., 160., 80.]);
+            input(2, &[]);
+            input(0, &[20., 80., 60., 80., 100., 80.]);
+            input(1, &[20., 10., 60., 10., 100., 10.]);
+            input(2, &[]);
+            unsafe { screenbridge_net_release_all(&*session) };
+            let packets = host.join().unwrap();
+            if advertised {
+                assert_eq!(packets, [
+                    [2, 1, 0, 0, 0, 0], [2, 2, 0xd0, 7, 0, 0],
+                    [2, 4, 0, 0, 0, 0], [9, 0, 0, 0, 0, 0],
+                ]);
+            } else {
+                assert!(packets.is_empty());
+            }
+            net_close_impl(&session);
+        }
     }
 
     #[cfg(unix)]

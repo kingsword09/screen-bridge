@@ -57,6 +57,12 @@ enum AppAppearance: String, CaseIterable, Codable, Identifiable {
     }
 }
 
+struct MacGesturePrefs: Equatable, Codable {
+    var enabled = false
+    var threeFingerDrag = false
+    var swipePages = false
+}
+
 struct MobileControlPrefs: Equatable, Codable {
     var defaultInputMode: TouchInputMode = .trackpad
     var pointerSensitivity: Double = 1.0
@@ -64,6 +70,12 @@ struct MobileControlPrefs: Equatable, Codable {
     var hapticFeedback: Bool = true
     var keepScreenAwake: Bool = true
     var showTouchCursor: Bool = true
+    // Optional storage keeps older Codable preference blobs readable.
+    private var storedMacGestures: MacGesturePrefs?
+    var macGestures: MacGesturePrefs {
+        get { storedMacGestures ?? MacGesturePrefs() }
+        set { storedMacGestures = newValue }
+    }
 
     private static let storageKey = "screenbridge.mobile.controlPrefs"
     /// Migrate control preferences saved by versions branded as uulan.

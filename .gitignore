@@ -6,6 +6,7 @@ local/
 *.h264
 *.h265
 mobile/android/.gradle/
+mobile/android/.kotlin/
 mobile/android/build/
 mobile/android/app/build/
 mobile/android/keystore.properties
@@ -17,3 +18,7 @@ mobile/ios/Frameworks/
 mobile/ios/ScreenBridgeIOS.xcodeproj/
 mobile/ios/build/
 mobile/ios/DerivedData/
+# Operator-specific signaling/TURN deployment inputs; never commit secrets or private keys.
+deploy/connectivity/.env
+deploy/connectivity/certs/
+__pycache__/

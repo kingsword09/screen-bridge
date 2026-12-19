@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "archive_task_date": "2026-12-13",
+  "evidence_collected_at_utc": "2026-12-12T23:19:20Z",
+  "scope": "local_direct_candidate_path_diagnostic_only",
+  "overall_status": "partial_nonloopback_path_failed",
+  "platform": "macOS_27.2.1_arm64",
+  "rustc": "1.97.1",
+  "profile": "dev_unoptimized_debuginfo",
+  "source_sha256": "5169bfdccd27f1c534a57981c2c6eeee2b790fc185cbdf42ecce35ee281561ee",
+  "binary_sha256": "460e7f33bc73ae32e02eea379062c1dbaa831349287098d8f27251eeddbfd280",
+  "production_settings_observation": "direct_explicit_SettingEngine_default_matches_webrtc_builder_default_and_setter_only_assigns",
+  "direct_ice_checks": [
+    {
+      "scope": "local_no_signaling_direct_candidate_diagnostic",
+      "mode": "loopback",
+      "ready": true,
+      "stage": "completed",
+      "offer_candidate_counts": {"host": 2, "srflx": 0, "prflx": 0, "relay": 0, "unknown": 0},
+      "answer_candidate_counts": {"host": 2, "srflx": 0, "prflx": 0, "relay": 0, "unknown": 0},
+      "viewer_selected_direct": true,
+      "host_selected_direct": true,
+      "control_echo_verified": true,
+      "public_network_nat_ui_media_performance": "not_checked"
+    },
+    {
+      "scope": "local_no_signaling_direct_candidate_diagnostic",
+      "mode": "wildcard",
+      "ready": false,
+      "stage": "finish_offer",
+      "reason": "finish_offer_failed",
+      "offer_candidate_counts": {"host": 2, "srflx": 0, "prflx": 0, "relay": 0, "unknown": 0},
+      "answer_candidate_counts": {"host": 2, "srflx": 0, "prflx": 0, "relay": 0, "unknown": 0},
+      "public_network_nat_ui_media_performance": "not_checked"
+    }
+  ],
+  "self_udp_check": {
+    "scope": "python_self_nonloopback_ipv4_udp_only",
+    "interface_enumeration_succeeded": true,
+    "nonloopback_ipv4_count": 1,
+    "results": {"bound_interfaces": 1, "receive_timeout": 1},
+    "same_rust_probe_process_identity": "not_checked",
+    "network_peer_nat_ice_pake_ui_media": "not_checked"
+  },
+  "not_checked": [
+    "signaling", "pake", "remote_network_endpoint", "nat_or_firewall_cause",
+    "permission_or_tcc_cause", "ui_path_label", "actual_video", "performance"
+  ],
+  "resource_boundary": "ephemeral_self_sockets_only_no_external_peer_no_container_no_permission_or_signing_changes"
+}

@@ -1,0 +1,84 @@
+{
+  "schema": "screenbridge.android-unsigned-release-build-evidence",
+  "schema_version": 1,
+  "observed_at_utc": "2026-12-14T07:39:24Z",
+  "source": {
+    "git_head": "abc37f2",
+    "worktree_dirty_path_count": 204,
+    "lock_mode": "locked_offline",
+    "dependency_verification": "strict"
+  },
+  "build": {
+    "gradle": "9.9.2",
+    "rust_toolchain": "stable",
+    "android_ndk": "27.2.12479018",
+    "release_keystore_configured": false,
+    "release_gradle_assembly": "passed",
+    "signed_packaging_wrapper": "rejected_missing_release_key_before_dist_copy",
+    "dist_written": false
+  },
+  "artifacts": [
+    {
+      "variant": "controller",
+      "application_id": "io.github.kingsword09.screenbridge",
+      "version": "0.1.0",
+      "version_code": 100,
+      "sha256": "f8362c42529387320c75d7a4d3ef49dfdb8311c31dd594c1be8c42460de22418",
+      "size_bytes": 22390873,
+      "signature_status": "unsigned",
+      "identity_inspection": "apk_signature_missing"
+    },
+    {
+      "variant": "agent",
+      "application_id": "io.github.kingsword09.screenbridge.agent",
+      "version": "0.1.0-agent",
+      "version_code": 100,
+      "sha256": "6c055a8764475e89cff1229ce83e1c0ddc40c47e3299710c3cc2b05f7cd0f05b",
+      "size_bytes": 38283129,
+      "signature_status": "unsigned",
+      "identity_inspection": "apk_signature_missing"
+    }
+  ],
+  "package_inventory": {
+    "sha256": "dc921b3a165427a01f960fe85710bf7469064660093e0d9c77930a6f87e7bf4a",
+    "apk_count": 2,
+    "zip_members_per_apk": 125,
+    "native_libraries_per_apk": 4,
+    "all_eight_native_libraries_16k_load_and_zip_aligned": true
+  },
+  "native_source_mapping": {
+    "sha256": "e4390f2381983c1d18571e834dba298d1ef019e139e35796bc8da10e06df290e",
+    "distinct_native_library_hashes": 4,
+    "all_packaged_native_library_hashes_exactly_mapped": true
+  },
+  "dex_class_name_attribution": [
+    {
+      "variant": "controller",
+      "report_sha256": "9e311b530cbab83e785036ee08ff13af8825a7848120c63324850c1ecdacd236",
+      "defined_classes": 17091,
+      "gradle_class_name_matches": 12032,
+      "project_compile_output_name_matches": 201,
+      "unattributed": 4858
+    },
+    {
+      "variant": "agent",
+      "report_sha256": "048541f38932f97aa0f5488d2c899d571b2c8b945356c9b5c2a676e645202731",
+      "defined_classes": 17096,
+      "gradle_class_name_matches": 12032,
+      "project_compile_output_name_matches": 204,
+      "unattributed": 4860
+    }
+  ],
+  "release_readiness": {
+    "established_release_signer": "not_available",
+    "device_install_or_upgrade": "not_checked",
+    "real_media_capture": "not_checked",
+    "binary_provenance_or_complete_sbom": "not_established",
+    "publishable": false
+  },
+  "limitations": [
+    "DEX attribution matches class names only and does not prove bytecode equivalence or complete source provenance.",
+    "Unsigned Release APKs cannot serve as installable release candidates.",
+    "No APK was copied to dist, installed, or launched on a device."
+  ]
+}

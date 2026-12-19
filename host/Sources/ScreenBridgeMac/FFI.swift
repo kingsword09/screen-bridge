@@ -195,6 +195,163 @@ public func ls_permissions() -> UInt32 {
     (HostPermissions.screenRecording ? 1 : 0) | (HostPermissions.accessibility ? 2 : 0)
 }
 
+/// Permissions required by the opt-in RDP desktop session.
+@_cdecl("ls_rdp_desktop_permissions")
+public func ls_rdp_desktop_permissions() -> UInt32 {
+    (HostPermissions.screenRecording ? 1 : 0) |
+        (HostPermissions.accessibility ? 2 : 0) |
+        (HostPermissions.postEvents ? 4 : 0)
+}
+
+@_cdecl("ls_rdp_desktop_request_permissions")
+public func ls_rdp_desktop_request_permissions() {
+    if !HostPermissions.screenRecording { _ = CGRequestScreenCaptureAccess() }
+    if !HostPermissions.accessibility {
+        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+        _ = AXIsProcessTrustedWithOptions(options)
+    }
+    if !HostPermissions.postEvents { _ = CGRequestPostEventAccess() }
+}
+
+@_cdecl("ls_rdp_desktop_size")
+public func ls_rdp_desktop_size(_ width: UnsafeMutablePointer<UInt32>?, _ height: UnsafeMutablePointer<UInt32>?) -> Bool {
+    guard let width, let height else { return false }
+    let displayID = CGMainDisplayID()
+    let nativeWidth = Int(CGDisplayPixelsWide(displayID))
+    let nativeHeight = Int(CGDisplayPixelsHigh(displayID))
+    guard let size = RdpDesktopCapturePolicy.boundedSize(nativeWidth: nativeWidth, nativeHeight: nativeHeight) else {
+        width.pointee = 0
+        height.pointee = 0
+        return false
+    }
+    width.pointee = UInt32(size.width)
+    height.pointee = UInt32(size.height)
+    return true
+}
+
+private func rdpSession(_ pointer: UnsafeRawPointer?) -> RdpDesktopSession? {
+    guard let pointer else { return nil }
+    return Unmanaged<RdpDesktopSession>.fromOpaque(UnsafeMutableRawPointer(mutating: pointer)).takeUnretainedValue()
+}
+
+@_cdecl("ls_rdp_desktop_healthy")
+public func ls_rdp_desktop_healthy(_ desktop: UnsafeRawPointer?) -> Bool {
+    rdpSession(desktop)?.isHealthy() == true
+}
+
+@_cdecl("ls_rdp_desktop_create")
+public func ls_rdp_desktop_create() -> UnsafeMutableRawPointer {
+    Unmanaged.passRetained(RdpDesktopSession()).toOpaque()
+}
+
+@_cdecl("ls_rdp_desktop_start")
+public func ls_rdp_desktop_start(
+    _ desktop: UnsafeMutableRawPointer?,
+    _ width: UnsafeMutablePointer<UInt32>?,
+    _ height: UnsafeMutablePointer<UInt32>?,
+    _ err: UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>?
+) -> UnsafeMutableRawPointer? {
+    guard let width, let height else {
+        if let err { err.pointee = cString("RDP desktop output parameters are missing") }
+        return nil
+    }
+    guard let desktop else {
+        if let err { err.pointee = cString("RDP desktop handle is missing") }
+        return nil
+    }
+    let session = Unmanaged<RdpDesktopSession>.fromOpaque(desktop).takeUnretainedValue()
+    do {
+        let info = try session.start()
+        width.pointee = UInt32(info.width)
+        height.pointee = UInt32(info.height)
+        return desktop
+    } catch {
+        if let err { err.pointee = cString(error.localizedDescription) }
+        session.stop()
+        return nil
+    }
+}
+
+@_cdecl("ls_rdp_desktop_copy_frame")
+public func ls_rdp_desktop_copy_frame(
+    _ desktop: UnsafeRawPointer?,
+    _ afterSequence: UInt64,
+    _ sequence: UnsafeMutablePointer<UInt64>?,
+    _ width: UnsafeMutablePointer<UInt32>?,
+    _ height: UnsafeMutablePointer<UInt32>?,
+    _ stride: UnsafeMutablePointer<UInt32>?,
+    _ bytes: UnsafeMutablePointer<UInt8>?,
+    _ capacity: Int,
+    _ length: UnsafeMutablePointer<Int>?
+) -> Bool {
+    guard let desktop, let sequence, let width, let height, let stride, let length,
+          let frame = rdpSession(desktop)?.copyLatestFrame(after: afterSequence) else { return false }
+    let (rowBytes, rowOverflow) = frame.width.multipliedReportingOverflow(by: 4)
+    let (requiredBytes, totalOverflow) = rowBytes.multipliedReportingOverflow(by: frame.height)
+    guard !rowOverflow, !totalOverflow, requiredBytes == frame.bgra.count else { return false }
+    sequence.pointee = frame.sequence
+    width.pointee = UInt32(frame.width)
+    height.pointee = UInt32(frame.height)
+    stride.pointee = UInt32(rowBytes)
+    length.pointee = requiredBytes
+    guard capacity >= requiredBytes, let bytes else { return false }
+    frame.bgra.withUnsafeBytes { source in
+        guard let base = source.baseAddress else { return }
+        bytes.update(from: base.assumingMemoryBound(to: UInt8.self), count: requiredBytes)
+    }
+    return true
+}
+
+@_cdecl("ls_rdp_desktop_key")
+public func ls_rdp_desktop_key(_ desktop: UnsafeRawPointer?, _ code: UInt8, _ extended: Bool, _ extended1: Bool, _ down: Bool) {
+    rdpSession(desktop)?.key(code: code, extended: extended, extended1: extended1, down: down)
+}
+
+@_cdecl("ls_rdp_desktop_unicode")
+public func ls_rdp_desktop_unicode(_ desktop: UnsafeRawPointer?, _ unit: UInt16, _ down: Bool) {
+    rdpSession(desktop)?.unicode(unit, down: down)
+}
+
+@_cdecl("ls_rdp_desktop_mouse_move")
+public func ls_rdp_desktop_mouse_move(_ desktop: UnsafeRawPointer?, _ x: UInt16, _ y: UInt16) {
+    rdpSession(desktop)?.mouseMove(x: x, y: y)
+}
+
+@_cdecl("ls_rdp_desktop_mouse_button")
+public func ls_rdp_desktop_mouse_button(_ desktop: UnsafeRawPointer?, _ button: UInt8, _ down: Bool, _ x: UInt16, _ y: UInt16) {
+    rdpSession(desktop)?.mouseButton(button, down: down, x: x, y: y)
+}
+
+@_cdecl("ls_rdp_desktop_mouse_button_relative")
+public func ls_rdp_desktop_mouse_button_relative(_ desktop: UnsafeRawPointer?, _ button: UInt8, _ down: Bool, _ dx: Int32, _ dy: Int32) {
+    rdpSession(desktop)?.mouseButtonRelative(button, down: down, dx: dx, dy: dy)
+}
+
+@_cdecl("ls_rdp_desktop_mouse_relative")
+public func ls_rdp_desktop_mouse_relative(_ desktop: UnsafeRawPointer?, _ dx: Int32, _ dy: Int32) {
+    rdpSession(desktop)?.mouseRelative(dx: dx, dy: dy)
+}
+
+@_cdecl("ls_rdp_desktop_scroll")
+public func ls_rdp_desktop_scroll(_ desktop: UnsafeRawPointer?, _ dx: Int16, _ dy: Int16) {
+    rdpSession(desktop)?.scroll(dx: dx, dy: dy)
+}
+
+@_cdecl("ls_rdp_desktop_release_all")
+public func ls_rdp_desktop_release_all(_ desktop: UnsafeRawPointer?) { rdpSession(desktop)?.releaseAll() }
+
+@_cdecl("ls_rdp_desktop_stop")
+public func ls_rdp_desktop_stop(_ desktop: UnsafeMutableRawPointer?) {
+    guard let desktop else { return }
+    Unmanaged<RdpDesktopSession>.fromOpaque(desktop).takeUnretainedValue().stop()
+}
+
+@_cdecl("ls_rdp_desktop_destroy")
+public func ls_rdp_desktop_destroy(_ desktop: UnsafeMutableRawPointer?) {
+    guard let desktop else { return }
+    Unmanaged<RdpDesktopSession>.fromOpaque(desktop).release()
+}
+
 @_cdecl("ls_request_permissions")
 public func ls_request_permissions() { onMain { HostPermissions.request() } }
 

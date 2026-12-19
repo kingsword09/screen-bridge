@@ -91,7 +91,7 @@ pub fn install(state: &Entity<AppState>, cx: &mut App) {
         let s = state.read(cx);
         let in_session = s.running.is_some();
         let host_os = s.running.as_ref().and_then(|r| *r.ctl.host_os.lock().unwrap());
-        let swap_enabled = in_session && host_os != Some(screenbridge_core::proto::OS_MAC);
+        let swap_enabled = in_session && host_os == Some(screenbridge_core::proto::OS_WINDOWS);
         let regular = in_session || main_window_open(cx);
         if last != Some((regular, in_session, swap_enabled)) {
             last = Some((regular, in_session, swap_enabled));

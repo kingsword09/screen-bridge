@@ -1,0 +1,2939 @@
+{
+  "schema": "screenbridge.android-gradle-runtime-dependency-inventory",
+  "schema_version": 1,
+  "captured_at_utc": "2026-12-13T16:03:49Z",
+  "git_head": "abc37f2",
+  "dirty_worktree_path_count": 174,
+  "inventory_tool_sha256": "b3d1119bbd4b05d0c3cf4ba5d6a03cd83fc534221aa3ff36d36d5ec9f6ec0ecc",
+  "scope": {
+    "resolution": "Gradle 9.9.2 offline resolved release runtime classpaths",
+    "configurations": [
+      "controllerReleaseRuntimeClasspath",
+      "agentReleaseRuntimeClasspath"
+    ],
+    "component_count": 85,
+    "gradle_resolved_artifact_entry_count": 172,
+    "resolved_artifact_file_count": 170,
+    "license_metadata_pending_count": 1,
+    "gradle_dependency_lockfiles": [
+      "app/gradle.lockfile",
+      "settings-gradle.lockfile"
+    ],
+    "gradle_dependency_lockfiles_present": true,
+    "gradle_dependency_verification_metadata_present": true,
+    "limits": [
+      "This is the Gradle release runtime artifact set; it is not proof of final APK binary composition.",
+      "Gradle plugin/buildscript dependencies, Android SDK/framework, Rust static libraries, CI actions, and OS runtime components are excluded.",
+      "Maven license declarations are raw publisher metadata, not normalized SPDX expressions or legal approval.",
+      "Public POM lookup records license metadata but does not prove which repository supplied the resolved binary artifact.",
+      "Artifact hashes identify the Gradle-cached AAR/JAR bytes used by this offline resolution."
+    ]
+  },
+  "resolution_inputs_sha256": {
+    "mobile/android/build.gradle.kts": "e5531f277ccc9d892e70e9a6ff7c49b951d8e0d0789b0d47e01412d61df6575e",
+    "mobile/android/app/build.gradle.kts": "20f21aeee94409d0e91bb5565b8c06e84d3bb7a41b223e830180979c43881722",
+    "mobile/android/settings.gradle.kts": "f3246e0e8752cf8a0a818c79d9c7a28c6653f67daf862ad9240db7b21eb5818a",
+    "mobile/android/gradle/libs.versions.toml": "103d628a49bed6ec5899d56e6a03c2e65cef61da4cfe3527ab37e2ac1965b29d",
+    "mobile/android/gradle.properties": "678c35a27eeda302d6a960484179d118d08fb1edf05c1b40745bc7aed6e88f03",
+    "mobile/android/gradle/wrapper/gradle-wrapper.jar": "621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8",
+    "mobile/android/gradle/wrapper/gradle-wrapper.properties": "e0b173cf06bdbe839a65c47046444a0e487459e514326bc84796ffda0bee025b",
+    "mobile/android/app/gradle.lockfile": "6f8e67014e284093221e9e315240595c3a4a851ed9776425556c0b509603d920",
+    "mobile/android/settings-gradle.lockfile": "e58bb2ed80db9f829601a658d7c33b9802eb7d2191c31e79c28e01f14c225926",
+    "mobile/android/gradle/verification-metadata.xml": "0e07a2af8e5288dc9a3713a581ca9d63ee6d256e76afc3f8c003421b48c60174",
+    "mobile/android/version.properties": "c43e9ed6f1589dc6c469d0ae54782abeec2be00c7c782fc18501745d5545d6a8",
+    "Cargo.lock": "97fa1f7c2abc22d51286c2061e75611fb67bbd6c655619eecedc4d2e199fa91f"
+  },
+  "components": [
+    {
+      "group": "androidx.activity",
+      "name": "activity",
+      "version": "1.13.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "a5c53e074754835d30621618616e783b5b71875c2e7988ab06082348152e314e",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.activity",
+      "name": "activity-compose",
+      "version": "1.13.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "cb6a8ff89ffb7f107f214050e9fb32b0d0b0f665d8de7c9e4e2a4d5fea9951e9",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.activity",
+      "name": "activity-ktx",
+      "version": "1.13.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "79d63d7b13c43f92faf63ade9fc6a4ab45e8e42493dbaa138c7a736184a4c775",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.annotation",
+      "name": "annotation-experimental",
+      "version": "1.4.1",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "fe57b228417f4d7c677903dc61fb4a7cf993d603499de26d8d8113e477cc4f1b",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.annotation",
+      "name": "annotation-jvm",
+      "version": "1.10.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "5eece0903b4810aa1da85414dc4c2746046d878a543aa12dd4f1fe74171f7506",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.arch.core",
+      "name": "core-common",
+      "version": "2.2.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "1e17d4af8d6425be2a69f8af4d654a87e0456259a9eef1542869bcb023547e28",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.arch.core",
+      "name": "core-runtime",
+      "version": "2.2.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "0f953706598140d9d8735cdd5aeb1fa35933f4e2f31c0bf3eb81a053a4c8c1a5",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.autofill",
+      "name": "autofill",
+      "version": "1.0.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "3677abead5d4e06cf76cbacb954151e051779c2274494451fb424e375aa9e450",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.collection",
+      "name": "collection-jvm",
+      "version": "1.6.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "87a94bb3e8b6a1472f3b0ddc177a9f121ef71aa01e1e30491d1a065b57d70712",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.collection",
+      "name": "collection-ktx",
+      "version": "1.6.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "3ab4624b71ed2294dedca050ac68437799d1ec3c901b7345942c27db014f6258",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.compose.animation",
+      "name": "animation-android",
+      "version": "1.13.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "5e428062db7536949ec167cbd6df9cdcc1dcf20b933f44cd8aea867de2276c70",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.compose.animation",
+      "name": "animation-core-android",
+      "version": "1.13.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "976ed8b2da24d7b56b1ebe5a2504bcc89c15a68cdc0461b3b7910d1e91283f58",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.compose.foundation",
+      "name": "foundation-android",
+      "version": "1.13.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "6019dd70bd3373eea78d1767b2d31c2a6d5fdcb64218c9e639e8d6f255f76412",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.compose.foundation",
+      "name": "foundation-layout-android",
+      "version": "1.13.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "c23307d737014010e1d39894f17d8958692164024b35f1abbd8353dd1f6e3e91",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.compose.material3",
+      "name": "material3-window-size-class-android",
+      "version": "1.5.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "b18644113b3b8cf095c13f1bb19efd4bfdfeba51abea33a349fcce1ddffdd399",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.compose.runtime",
+      "name": "runtime-android",
+      "version": "1.13.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "198f605b3af41e662c4430b0cce896063dc183f9b6cd2be912f3134f3456911d",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.compose.runtime",
+      "name": "runtime-annotation-android",
+      "version": "1.13.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "c3771c6abc8a379c536ed93151b96ef392880529318ba446e2bcb673a3e36f33",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.compose.runtime",
+      "name": "runtime-retain-android",
+      "version": "1.13.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "f578f5cc96ae38054f059c76d685aa290ba6d4967afb50df046104b7133fa5ee",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.compose.runtime",
+      "name": "runtime-saveable-android",
+      "version": "1.13.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "5b53fdc38da095f236bd3ffb0bf98c806021bef0bef3817dc4811e854ebee5a5",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.compose.ui",
+      "name": "ui-android",
+      "version": "1.13.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "df44b540314b4b22bc9cee75713ce4d86778faa6e4254d31acbd57295f7d01a7",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.compose.ui",
+      "name": "ui-geometry-android",
+      "version": "1.13.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "f95e472f1ff9e230aee3ee527eb48cf3d445fc4218c9dde94582834e403f329b",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.compose.ui",
+      "name": "ui-graphics-android",
+      "version": "1.13.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "264d4f5638b771a77fa1451733c4c6c338a82d3a20eb7410bedfee61132684c2",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.compose.ui",
+      "name": "ui-text-android",
+      "version": "1.13.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "7153495bff64b8b9ddbecc0b490d0f34d2c5747515fc93b505be22254928b03c",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.compose.ui",
+      "name": "ui-unit-android",
+      "version": "1.13.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "ca15c0262488a192fc2a5cb2848427cc5efb8a6a565d7b027110b7614ef50b70",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.compose.ui",
+      "name": "ui-util-android",
+      "version": "1.13.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "4258949a2e23422bfb93d97a4b27f39f5c619b61cbdb6e05377d4954f56a8da1",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.concurrent",
+      "name": "concurrent-futures",
+      "version": "1.1.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "748a34eb5d13d19d187adecaea82667fded5f1b0b98a655e13ed2e4a8b3d8ae6",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.core",
+      "name": "core",
+      "version": "1.19.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "1a99fe690775ed0e84788d5895f4a55664479176737ca0986336319ecfce8538",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.core",
+      "name": "core-ktx",
+      "version": "1.19.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "b8fe1568a1cb462c99c660cebaf80348c2dd1881054be5d9659c1a2589cc3ba8",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.core",
+      "name": "core-viewtree",
+      "version": "1.0.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "d4f2ed1176fa8c5612b80f74c952a8799142a9ed36022a1a238fde5b140580d9",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.customview",
+      "name": "customview-poolingcontainer",
+      "version": "1.0.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "9fa62196c4c4e79b6a58dbb38a8c022bef8db21989d7dae2da0f6f5b66289a9c",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.emoji2",
+      "name": "emoji2",
+      "version": "1.7.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "ae1844ff8beaf74ae953346d5e3cc1581fda05372f3a267a3469b2276932465e",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.graphics",
+      "name": "graphics-path",
+      "version": "1.1.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "5f190798b00fe8fd49887962f2f9b7aab4315491f9087d8935449399bedbd3de",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.graphics",
+      "name": "graphics-shapes-android",
+      "version": "1.1.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "488c33dd2b8f99d8de7c3d6e3752bf9194179095f6467fbe2d371b0aba58b1bc",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.interpolator",
+      "name": "interpolator",
+      "version": "1.0.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "0ddc07cc39699f48ecd9ec894b5830c0f09e22e82959294edf37217224c88b7b",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-common-jvm",
+      "version": "2.11.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "421918e01dd8508b0c376207a9e98159ef77fed11eb1d9098294344ed67750c7",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-livedata-core",
+      "version": "2.11.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "bedbe8c2230f207c7b27c15a67fa85aff7df681b145a45fd4fd9d6ccedafb2d4",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-process",
+      "version": "2.11.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "63f3303cb0f0ece424fedaba55cd3984e44422e7dd5071debca4a4423216c420",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-runtime-android",
+      "version": "2.11.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "1dfd1f739d71957166a0511a6fb2cbfc8da766c1840d5664063898ed6dac8aa6",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-runtime-compose-android",
+      "version": "2.11.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "006872b13e979a262c15b40e1422eaebce90bab240b1a08ac9fd7f6020fcca8e",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-runtime-ktx-android",
+      "version": "2.11.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "a5e598838f5ce314cff3b7b5cd4ed53119ae7a307a51a9a519fef9f1fe95d57f",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-viewmodel-android",
+      "version": "2.11.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "c6d78741c43ccf10d5da5f0e040dedfffda20b9748caa038dc58be25d35c90a3",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-viewmodel-ktx",
+      "version": "2.11.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "98cee40062344063eef3f71f9d66032d69e6304ba0858561fc823d73c61b63b4",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-viewmodel-savedstate-android",
+      "version": "2.11.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "658d326b66a0768ccd35df85c7487494569c63951e090c3a1b019b97bb8a0110",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.navigationevent",
+      "name": "navigationevent-android",
+      "version": "1.2.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "c0a6cada593f6eb82af0048079e9129ee95a0e2f867df56dd9ecc37f0200b680",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.navigationevent",
+      "name": "navigationevent-compose-android",
+      "version": "1.2.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "b25351f48bab96de6d72c1a94bf1efbebf7a7f005b992028c430669832341d3a",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.profileinstaller",
+      "name": "profileinstaller",
+      "version": "1.4.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "d5fe39981a3b4b7c39585130da0bfc93835054c834a438d3e63e065e5f78be55",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.savedstate",
+      "name": "savedstate-android",
+      "version": "1.5.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "1b270ea1272838d496583dab77791f4706a3098f153e116eb23e919eeae33bfd",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.savedstate",
+      "name": "savedstate-compose-android",
+      "version": "1.5.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "e854c31eefbf8de709a1026fbdf6d07aed0f0c40adef0a178c3ca4bc9c23d1d3",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.savedstate",
+      "name": "savedstate-ktx",
+      "version": "1.5.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "ea6df978e1dccaff1d96c95a3942fca040a2d6ed6060fdddeab2f4bb7d8e6d72",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.startup",
+      "name": "startup-runtime",
+      "version": "1.1.1",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "f4114b5c6859bb1bc3caf281cb6d6f25998fa7f7292c64ceaea74a93210e746b",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.tracing",
+      "name": "tracing",
+      "version": "1.2.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "f34bec4eb58871d31002901377108aaa1ebfe77fa6d882b8b86200b158e26ea1",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.versionedparcelable",
+      "name": "versionedparcelable",
+      "version": "1.1.1",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "5f51e65873ca612de3838fa90d2ee95b8d040efd31b9c390a19bf94d615cdb2f",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.window",
+      "name": "window",
+      "version": "1.5.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "d4f22b991a69600e2ffc36b42ac199626fd96d5f1648c3beeccd35de06fcc351",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "androidx.window",
+      "name": "window-core-android",
+      "version": "1.5.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "463c50b22a969c6274ebdb7b5f56ba1ea1dde352e9679f0a0ba90f3971dbcd57",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "com.google.guava",
+      "name": "listenablefuture",
+      "version": "1.0",
+      "license_metadata": {
+        "status": "no_license_declared",
+        "licenses": [],
+        "pom_sha256": "53873caf26bc1ed8a567ea6c939ab2aaa3f47a5e32d5cade95ddf5080d23238a",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "com.materialkolor",
+      "name": "material-color-utilities-android",
+      "version": "6.1.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The MIT License",
+            "url": "https://github.com/jordond/materialkolor/blob/master/LICENSE"
+          },
+          {
+            "name": "Apache License, Version 2.0 (upstream Material Color Utilities)",
+            "url": "https://www.apache.org/licenses/LICENSE-2.0"
+          }
+        ],
+        "pom_sha256": "b9c193506902d2fc74881d9dab459abe783c4b4e06ee6977f8c0b4e1fffe7546",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "dev.drewhamilton.poko",
+      "name": "poko-annotations-jvm",
+      "version": "0.23.2",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "86363e8e1af79be7bb6c2beddd475274b00f56a7688df78e35e13523406f8b1f",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "org.jetbrains",
+      "name": "annotations",
+      "version": "23.0.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "c9490f655132328df2cfbcfdf743f53fc3916d6c1d10437175a6ca6e3a67771c",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "org.jetbrains.androidx.lifecycle",
+      "name": "lifecycle-common-jvm",
+      "version": "2.11.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "0fb681b0cbf0df024f7815bc107a878be8bcbdc3521085878245cda05ea9497d",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "org.jetbrains.androidx.lifecycle",
+      "name": "lifecycle-runtime-android",
+      "version": "2.11.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "4fad20a8369710a04bf449f4d2cf81bee947e05a8c8a6680f93dd322d5d465e4",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "org.jetbrains.androidx.lifecycle",
+      "name": "lifecycle-runtime-compose-android",
+      "version": "2.11.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "fe42777cf62cf3e5fe506b88f523aa032ca49e4609f06a8e81096c1f3206233d",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "org.jetbrains.compose.animation",
+      "name": "animation-android",
+      "version": "1.13.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "7d578f0d8fb817e4c4494f08aadfe57a2123557453bef2dc6102eafede7db1cc",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "org.jetbrains.compose.animation",
+      "name": "animation-core-android",
+      "version": "1.13.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "62dffd88f57e7b4b6bbca4bdf5c10c648bb7413c5f409d7d81347fc7c75e3895",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "org.jetbrains.compose.foundation",
+      "name": "foundation-android",
+      "version": "1.13.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "3199067e0dc2328d427dcd503761c2ff632656dcc80b8fab30a0546a1dc81890",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "org.jetbrains.compose.foundation",
+      "name": "foundation-layout-android",
+      "version": "1.13.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "572611d54e240cc77099aef56b0ca51f2ab4979d42278af6a906a89fe70d5688",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "org.jetbrains.compose.material3",
+      "name": "material3-window-size-class-android",
+      "version": "1.13.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "e59d7052f3ec77f239bc0b1c11640c06263291024d4e09be5e2721b21b8e50df",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "org.jetbrains.compose.runtime",
+      "name": "runtime-android",
+      "version": "1.13.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "5ef4bfce5478da1a116371a3c91586f8f5dd95598f7595eea0854f88cef0efd6",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "org.jetbrains.compose.runtime",
+      "name": "runtime-saveable-android",
+      "version": "1.13.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "18009210cbe1d2b190a7835f03da271ebce90703f8ad443e001de6671ece4fcb",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "org.jetbrains.compose.ui",
+      "name": "ui-android",
+      "version": "1.13.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "f5c503d74928306c75c14b50aad684a391c523708ac572ec53e3098bb317bbbe",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "org.jetbrains.compose.ui",
+      "name": "ui-geometry-android",
+      "version": "1.13.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "2b7a7f83165dbd2e6e0073f3bc76a0ffbcc36d9545d09175c3d8fb2fe1b72ac0",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "org.jetbrains.compose.ui",
+      "name": "ui-graphics-android",
+      "version": "1.13.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "be9d32b94aba4bc3ae4837c72031f836674b6a41d2c014297e561a84f47acc1f",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "org.jetbrains.compose.ui",
+      "name": "ui-text-android",
+      "version": "1.13.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "549588db4c9c0b4b237035a3e10fb0d1fa3f854f6847b977ea69f2438def6d19",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "org.jetbrains.compose.ui",
+      "name": "ui-unit-android",
+      "version": "1.13.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "1b3be9cbc4428136aa71c7bcfa842d5879dcce5695f04e466fd74eeef5ca2485",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "org.jetbrains.compose.ui",
+      "name": "ui-util-android",
+      "version": "1.13.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "c14cf510f52fcea12e30ee6ed4e52c844d5e90f406d4051369c75e9f9bbca76e",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "org.jetbrains.kotlin",
+      "name": "kotlin-stdlib",
+      "version": "2.5.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "Apache-2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "973b92508b62cc1571f5aad582a8e1c0702b7fc327ff06c40ba488e0272cb292",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "org.jetbrains.kotlinx",
+      "name": "kotlinx-coroutines-android",
+      "version": "1.10.2",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "Apache-2.0",
+            "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "b92d3672e7f9e8f4c4e2ab187c3e31fecc506496396f4a5f27ee1c957a42b319",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "org.jetbrains.kotlinx",
+      "name": "kotlinx-coroutines-core-jvm",
+      "version": "1.10.2",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "Apache-2.0",
+            "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "658f576b96c832e7382406adb197d64d8e2e97de10e96dfa3700decfa2a60def",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "org.jetbrains.kotlinx",
+      "name": "kotlinx-serialization-core-jvm",
+      "version": "1.7.3",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "734f5f749208dd0bef3d98caa594cf9222afdf0fee5b6843347a8fe64e240427",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "org.jspecify",
+      "name": "jspecify",
+      "version": "1.0.0",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache License, Version 2.0",
+            "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+          }
+        ],
+        "pom_sha256": "cdab929a3b95211f43d2090c5e2d0dfe8465960e378bc32b35841dab324433a6",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "top.yukonga.miuix.kmp",
+      "name": "miuix-core-android",
+      "version": "0.9.5-rc05",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "https://github.com/compose-miuix-ui/miuix/blob/main/LICENSE"
+          }
+        ],
+        "pom_sha256": "d864eb1c33f4bf3f0b73daca96abcc3ab0c1ff0adaa7931ed53e9b839b73cb0e",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "top.yukonga.miuix.kmp",
+      "name": "miuix-icons-symbol-android",
+      "version": "0.9.5-rc05",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "https://github.com/compose-miuix-ui/miuix/blob/main/LICENSE"
+          }
+        ],
+        "pom_sha256": "3b57e4b06ae4ef8ca5b484fe98f70156050a4108ce43b44e86d31b6788ae0b73",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "top.yukonga.miuix.kmp",
+      "name": "miuix-material-android",
+      "version": "0.9.5-rc05",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "https://github.com/compose-miuix-ui/miuix/blob/main/LICENSE"
+          }
+        ],
+        "pom_sha256": "dc1b2faff021c3334dee77b1acc7a722fc92214d9979cfdfded43836e1b4673b",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "top.yukonga.miuix.kmp",
+      "name": "miuix-preference-android",
+      "version": "0.9.5-rc05",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "https://github.com/compose-miuix-ui/miuix/blob/main/LICENSE"
+          }
+        ],
+        "pom_sha256": "7d0cd31c0a64e8e7ebeec7ce5d0784cb01c040c9bdb959152f92180ca5ea22d0",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "top.yukonga.miuix.kmp",
+      "name": "miuix-squircle-android",
+      "version": "0.9.5-rc05",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "https://github.com/compose-miuix-ui/miuix/blob/main/LICENSE"
+          }
+        ],
+        "pom_sha256": "75e17e4269b5523d2a3f9da3ba129acc56580040db7db8290f21163837aefda3",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    },
+    {
+      "group": "top.yukonga.miuix.kmp",
+      "name": "miuix-ui-android",
+      "version": "0.9.5-rc05",
+      "license_metadata": {
+        "status": "declared",
+        "licenses": [
+          {
+            "name": "The Apache Software License, Version 2.0",
+            "url": "https://github.com/compose-miuix-ui/miuix/blob/main/LICENSE"
+          }
+        ],
+        "pom_sha256": "5339540a2565713577a1e387f20c0864841e20c7b262519cc025d0d7f02462ed",
+        "metadata_source": "local_gradle_metadata_cache"
+      }
+    }
+  ],
+  "artifacts": [
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.activity",
+      "name": "activity",
+      "version": "1.13.0",
+      "artifact": "activity-1.13.0.aar",
+      "bytes": 222940,
+      "sha256": "bd4f19a5f00effed0eecad0a310b1f2169b9fc66236a3ba743a222eb77747ee1"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.activity",
+      "name": "activity-compose",
+      "version": "1.13.0",
+      "artifact": "activity-compose-1.13.0.aar",
+      "bytes": 144321,
+      "sha256": "2b5da3033d4924e833868e140c3edfc0c03208710b6b9fb2c9d9a47560ba55fa"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.activity",
+      "name": "activity-ktx",
+      "version": "1.13.0",
+      "artifact": "activity-ktx-1.13.0.aar",
+      "bytes": 5745,
+      "sha256": "b5541dc5f74e35389f1e9fdca8b5770c49d2c1360de16f398ce5c1e07a003244"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.annotation",
+      "name": "annotation-experimental",
+      "version": "1.4.1",
+      "artifact": "annotation-experimental-1.4.1.aar",
+      "bytes": 39841,
+      "sha256": "6bd4c7c7476f8260cd3bdbb81183583e93fc9f790c27dea7dc314181cbf87aa0"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.annotation",
+      "name": "annotation-jvm",
+      "version": "1.10.0",
+      "artifact": "annotation-jvm-1.10.0.jar",
+      "bytes": 62171,
+      "sha256": "ddd072ddbb553178e205517ce777b2f05aa9e412982d9ecb4eedc74f1212f697"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.arch.core",
+      "name": "core-common",
+      "version": "2.2.0",
+      "artifact": "core-common-2.2.0.jar",
+      "bytes": 11657,
+      "sha256": "65308a06b1c00ee186cb9e19321383f043b993813f1522c47f4a3e3303bdba41"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.arch.core",
+      "name": "core-runtime",
+      "version": "2.2.0",
+      "artifact": "core-runtime-2.2.0.aar",
+      "bytes": 7577,
+      "sha256": "a1be5e0caa2b07623862af6ae21b3ab0718123245184d0e30dea81b53f990a47"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.autofill",
+      "name": "autofill",
+      "version": "1.0.0",
+      "artifact": "autofill-1.0.0.aar",
+      "bytes": 4280,
+      "sha256": "c9468f56e05006ea151a426c54957cd0799b8b83a579d2846dd22061f33e5ecd"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.collection",
+      "name": "collection-jvm",
+      "version": "1.6.0",
+      "artifact": "collection-jvm-1.6.0.jar",
+      "bytes": 914238,
+      "sha256": "839fcec147704611a222159fa84e3e062f68eee80caa549ddd1222d5210a13df"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.collection",
+      "name": "collection-ktx",
+      "version": "1.6.0",
+      "artifact": "collection-ktx-1.6.0.jar",
+      "bytes": 4799,
+      "sha256": "939b4a8697640e77d83e4e8b4c4a9d18f8130198c5961194af8dd9db9dc7c353"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.compose.animation",
+      "name": "animation-android",
+      "version": "1.13.0",
+      "artifact": "animation.aar",
+      "bytes": 553039,
+      "sha256": "2ee220773b320285f19ae6234c01912e46aaf10eda55a7099875e4f9f22ce873"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.compose.animation",
+      "name": "animation-core-android",
+      "version": "1.13.0",
+      "artifact": "animation-core.aar",
+      "bytes": 439874,
+      "sha256": "2b8fc2beedd30bff72faeb44515110ad5c0b651304dcf5b25fc61f251d589b79"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.compose.foundation",
+      "name": "foundation-android",
+      "version": "1.13.0",
+      "artifact": "foundation.aar",
+      "bytes": 4863759,
+      "sha256": "9c97dbb937321607311a081ac095551f160293b78624df51129e17b25b627f2c"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.compose.foundation",
+      "name": "foundation-layout-android",
+      "version": "1.13.0",
+      "artifact": "foundation-layout.aar",
+      "bytes": 695643,
+      "sha256": "32d2dd25683e8b18fd88370241072acab1cf275646e37cfb6b7677f52e107975"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.compose.material3",
+      "name": "material3-window-size-class-android",
+      "version": "1.5.0",
+      "artifact": "material3-window-size-class.aar",
+      "bytes": 21397,
+      "sha256": "0b26ccd3c634de6a8d418adef4affb22a025033cc0061821719be4b842c372e2"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.compose.runtime",
+      "name": "runtime-android",
+      "version": "1.13.0",
+      "artifact": "runtime.aar",
+      "bytes": 2097015,
+      "sha256": "39caa686185abd9b3366c04eb4691eb38828af9469d5df1cd6455b89d3b43bd3"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.compose.runtime",
+      "name": "runtime-annotation-android",
+      "version": "1.13.0",
+      "artifact": "runtime-annotation.aar",
+      "bytes": 8953,
+      "sha256": "e2a54a464a34924dd824d54c4208cc69b3765adc981ad773bdc11297b1ce0781"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.compose.runtime",
+      "name": "runtime-retain-android",
+      "version": "1.13.0",
+      "artifact": "runtime-retain.aar",
+      "bytes": 109910,
+      "sha256": "cdd5001eaf098540aa7bf8d8b0b52c6d0f34deb116cdbd1eb6ef5bb02fa95c0b"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.compose.runtime",
+      "name": "runtime-saveable-android",
+      "version": "1.13.0",
+      "artifact": "runtime-saveable.aar",
+      "bytes": 108610,
+      "sha256": "b4adce846e4c5c5f557cb727897a329a46b8293d772b9f2f1be6e860b016ae49"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.compose.ui",
+      "name": "ui-android",
+      "version": "1.13.0",
+      "artifact": "ui.aar",
+      "bytes": 4152474,
+      "sha256": "b5d23c05886f9c441e3cb004f8ac4614f96e9c1901795742bd9ddb5b8bad1b61"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.compose.ui",
+      "name": "ui-geometry-android",
+      "version": "1.13.0",
+      "artifact": "ui-geometry.aar",
+      "bytes": 59318,
+      "sha256": "d86f77f8f78b27c50755753d3e68bf4215c7071f9ee9ce6d3335f30b91eb0b18"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.compose.ui",
+      "name": "ui-graphics-android",
+      "version": "1.13.0",
+      "artifact": "ui-graphics.aar",
+      "bytes": 863968,
+      "sha256": "4b0db977082ad677338f471a2b97776162e7fcbf578c74a55af712c843cc5917"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.compose.ui",
+      "name": "ui-text-android",
+      "version": "1.13.0",
+      "artifact": "ui-text.aar",
+      "bytes": 838453,
+      "sha256": "da7a21ac01fde97c5377926719e8731ee4035e30a9bde77fae8ec56d1a09d115"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.compose.ui",
+      "name": "ui-unit-android",
+      "version": "1.13.0",
+      "artifact": "ui-unit.aar",
+      "bytes": 100566,
+      "sha256": "51dbb2719c5ffca99fb96afc7531b22225a69d2c455677558a4c6a89f40fe70e"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.compose.ui",
+      "name": "ui-util-android",
+      "version": "1.13.0",
+      "artifact": "ui-util.aar",
+      "bytes": 22571,
+      "sha256": "ef6862049e8eafc4e478e295aee38e015e11f6e35e3026c5ff45cdd626879f34"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.concurrent",
+      "name": "concurrent-futures",
+      "version": "1.1.0",
+      "artifact": "concurrent-futures-1.1.0.jar",
+      "bytes": 25987,
+      "sha256": "0ce067c514a0d1049d1bebdf709e344ed3266fe9744275682937cdcb13334e9e"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.core",
+      "name": "core",
+      "version": "1.19.0",
+      "artifact": "core-1.19.0.aar",
+      "bytes": 1604981,
+      "sha256": "55445ad0ff025963929892569a0bfc6b4c68e60d8b7c965dcffba09048c36c8e"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.core",
+      "name": "core-ktx",
+      "version": "1.19.0",
+      "artifact": "core-ktx-1.19.0.aar",
+      "bytes": 5530,
+      "sha256": "db1ae24b15c36358ad46497d561b19c325642565432d56479ebe47ee3baa0d7e"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.core",
+      "name": "core-viewtree",
+      "version": "1.0.0",
+      "artifact": "core-viewtree-1.0.0.aar",
+      "bytes": 6980,
+      "sha256": "dc1b678d58ebcf2bfa1587be68ff826694ce3d221251b9ef30d4d4b36297e6de"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.customview",
+      "name": "customview-poolingcontainer",
+      "version": "1.0.0",
+      "artifact": "customview-poolingcontainer-1.0.0.aar",
+      "bytes": 6608,
+      "sha256": "3584102fc49bf399c56e3b7be4bfe12000c46112320cd8cf85cc0a8f93f3e752"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.emoji2",
+      "name": "emoji2",
+      "version": "1.7.0",
+      "artifact": "emoji2-1.7.0.aar",
+      "bytes": 160251,
+      "sha256": "121738bd60060c7bb3742f10c034edc93f2a38b6de8ca8648bc799eda65b1bbf"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.graphics",
+      "name": "graphics-path",
+      "version": "1.1.0",
+      "artifact": "graphics-path-1.1.0.aar",
+      "bytes": 49094,
+      "sha256": "d031370d45ba4129a175fe9de913328a512b01a3c267e0eaf6b9b759f35842ae"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.graphics",
+      "name": "graphics-shapes-android",
+      "version": "1.1.0",
+      "artifact": "graphics-shapes.aar",
+      "bytes": 127379,
+      "sha256": "1c959206c3c917f261897b33c2fe9d8263686475091a497ce08f0210a0ff0eec"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.interpolator",
+      "name": "interpolator",
+      "version": "1.0.0",
+      "artifact": "interpolator-1.0.0.aar",
+      "bytes": 7669,
+      "sha256": "33193135a64fe21fa2c35eec6688f1a76e512606c0fc83dc1b689e37add7732a"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-common-jvm",
+      "version": "2.11.0",
+      "artifact": "lifecycle-common-jvm-2.11.0.jar",
+      "bytes": 65749,
+      "sha256": "e6a66e67b9f63a0fb6344f165c1d872376e5fe6d235bffb138af45122cf452a9"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-livedata-core",
+      "version": "2.11.0",
+      "artifact": "lifecycle-livedata-core-2.11.0.aar",
+      "bytes": 34157,
+      "sha256": "39b26ef1e081fc88d7054ff1a63d0a5d71876373c33a711ab789c8228d025ad1"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-process",
+      "version": "2.11.0",
+      "artifact": "lifecycle-process-2.11.0.aar",
+      "bytes": 19824,
+      "sha256": "9743f0c7baf27d34497b7e9a1cd497d8260251b03124507963abfaad66c3f552"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-runtime-android",
+      "version": "2.11.0",
+      "artifact": "lifecycle-runtime.aar",
+      "bytes": 85066,
+      "sha256": "8711865f8d3603bc05decc03bb42aab2faa8d8bc55b3b12a0a8e516b562b60ca"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-runtime-compose-android",
+      "version": "2.11.0",
+      "artifact": "lifecycle-runtime-compose.aar",
+      "bytes": 95484,
+      "sha256": "7b31489e6e162143c481f14e1ae5a4dc089f8ec58e65976a0502b910c641987f"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-runtime-ktx-android",
+      "version": "2.11.0",
+      "artifact": "lifecycle-runtime-ktx.aar",
+      "bytes": 5166,
+      "sha256": "1fead96607f8b4ebd2bc5840c6fcf08b09fc47ceb1665e4b381dce80b19f32a0"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-viewmodel-android",
+      "version": "2.11.0",
+      "artifact": "lifecycle-viewmodel.aar",
+      "bytes": 68783,
+      "sha256": "509aa5c0711e61a1571024b4f8431dc9aa20960d23cbadb01f21a33fd864352a"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-viewmodel-ktx",
+      "version": "2.11.0",
+      "artifact": "lifecycle-viewmodel-ktx-2.11.0.aar",
+      "bytes": 5641,
+      "sha256": "230af6c866076d320d92c22c7c44bb52afca97f6892ddf987e2906ef2919998f"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-viewmodel-savedstate-android",
+      "version": "2.11.0",
+      "artifact": "lifecycle-viewmodel-savedstate.aar",
+      "bytes": 81632,
+      "sha256": "1761707c1ddee002bd97e1a0889a5016f7cd6bd8e0b6b069bcba8b2523d63723"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.navigationevent",
+      "name": "navigationevent-android",
+      "version": "1.2.0",
+      "artifact": "navigationevent.aar",
+      "bytes": 53171,
+      "sha256": "14fade4ff0637f23fa540b4059e3e847d3882f2cd1015febcf97992bc3dbdc73"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.navigationevent",
+      "name": "navigationevent-compose-android",
+      "version": "1.2.0",
+      "artifact": "navigationevent-compose.aar",
+      "bytes": 31423,
+      "sha256": "e4a00dc4b80ca81aff7e6f4db3222237614b410fe478c10be8d8665445275767"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.profileinstaller",
+      "name": "profileinstaller",
+      "version": "1.4.0",
+      "artifact": "profileinstaller-1.4.0.aar",
+      "bytes": 53890,
+      "sha256": "d502141fcce902430f62b674c32aecd0f75262e7ee2cd15c74adb617cd13130a"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.savedstate",
+      "name": "savedstate-android",
+      "version": "1.5.0",
+      "artifact": "savedstate.aar",
+      "bytes": 261402,
+      "sha256": "c191b2b0d3ed2f765743e634f213c0e8150825547810789fc13487332bfc9cd3"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.savedstate",
+      "name": "savedstate-compose-android",
+      "version": "1.5.0",
+      "artifact": "savedstate-compose.aar",
+      "bytes": 18437,
+      "sha256": "01682c0de6796d31f9c7863bb18e65443e512e4dc95a13cc8c3d0d4931c2c10b"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.savedstate",
+      "name": "savedstate-ktx",
+      "version": "1.5.0",
+      "artifact": "savedstate-ktx-1.5.0.aar",
+      "bytes": 5593,
+      "sha256": "1de99f31e90d55828e1f00f856274410e6e3e997605a40d478e7065c38b3252e"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.startup",
+      "name": "startup-runtime",
+      "version": "1.1.1",
+      "artifact": "startup-runtime-1.1.1.aar",
+      "bytes": 19371,
+      "sha256": "e0a6329a371262fe4c450372b70fdaf33b769ef6917094723787cfce896b1dd3"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.tracing",
+      "name": "tracing",
+      "version": "1.2.0",
+      "artifact": "tracing-1.2.0.aar",
+      "bytes": 6060,
+      "sha256": "6faa90390d1fdbf0adb9a99bf99de67b94c6c6f35aea9510593a9d17973736a2"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.versionedparcelable",
+      "name": "versionedparcelable",
+      "version": "1.1.1",
+      "artifact": "versionedparcelable-1.1.1.aar",
+      "bytes": 31061,
+      "sha256": "57e8d93260d18d5b9007c9eed3c64ad159de90c8609ebfc74a347cbd514535a4"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.window",
+      "name": "window",
+      "version": "1.5.0",
+      "artifact": "window-1.5.0.aar",
+      "bytes": 485264,
+      "sha256": "5de2d48aa578402f46deb5294a955cee62f0c7d8c1840ef626fc7afb8abe22f9"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "androidx.window",
+      "name": "window-core-android",
+      "version": "1.5.0",
+      "artifact": "window-core.aar",
+      "bytes": 18779,
+      "sha256": "d0d50db0756194a6d49a66ad8dafd17b24b4c5fbd8379375056e2eb9bdfeaf22"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "com.google.guava",
+      "name": "listenablefuture",
+      "version": "1.0",
+      "artifact": "listenablefuture-1.0.jar",
+      "bytes": 3149,
+      "sha256": "e4ad7607e5c0477c6f890ef26a49cb8d1bb4dffb650bab4502afee64644e3069"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "com.materialkolor",
+      "name": "material-color-utilities-android",
+      "version": "6.1.0",
+      "artifact": "material-color-utilities.aar",
+      "bytes": 261292,
+      "sha256": "5513acb63dd714c8fe55258ac61d1d4a66511b8b5731626b01e0fa7d606b95ff"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "dev.drewhamilton.poko",
+      "name": "poko-annotations-jvm",
+      "version": "0.23.2",
+      "artifact": "poko-annotations-jvm-0.23.2.jar",
+      "bytes": 6728,
+      "sha256": "9042e6da375ffa8e201d349e7ac926d1bab7694a818102c3a6a2f7d6e014bcc8"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "org.jetbrains",
+      "name": "annotations",
+      "version": "23.0.0",
+      "artifact": "annotations-23.0.0.jar",
+      "bytes": 29371,
+      "sha256": "7b0f19724082cbfcbc66e5abea2b9bc92cf08a1ea11e191933ed43801eb3cd05"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "org.jetbrains.androidx.lifecycle",
+      "name": "lifecycle-common-jvm",
+      "version": "2.11.0",
+      "artifact": "lifecycle-common-jvm-2.11.0.jar",
+      "bytes": 4939,
+      "sha256": "50a826ef0d1bd27ff384e4dd9d147bd1f343cc78d044f7b32a7ec6ce9b3fd2ba"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "org.jetbrains.androidx.lifecycle",
+      "name": "lifecycle-runtime-android",
+      "version": "2.11.0",
+      "artifact": "lifecycle-runtime.aar",
+      "bytes": 6508,
+      "sha256": "add9ef2b1874d8dd5a8615c8930f9f54d3ddd69b2b2c9d83a226470ed401e32c"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "org.jetbrains.androidx.lifecycle",
+      "name": "lifecycle-runtime-compose-android",
+      "version": "2.11.0",
+      "artifact": "lifecycle-runtime-compose.aar",
+      "bytes": 5742,
+      "sha256": "101ca4dc4e93a1a523f0db94b3360a7c05c8bbb34e0f314f59f113e913596eec"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "org.jetbrains.compose.animation",
+      "name": "animation-android",
+      "version": "1.13.0",
+      "artifact": "animation.aar",
+      "bytes": 5504,
+      "sha256": "0642aff4e12eb2a7ab97f6e69d1378b0e62c8e9805b40c2461b902210ed0ee5b"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "org.jetbrains.compose.animation",
+      "name": "animation-core-android",
+      "version": "1.13.0",
+      "artifact": "animation-core.aar",
+      "bytes": 5703,
+      "sha256": "b82d7323d6565beb83750313ef84c08cb4a722bc84f5eff07c404dff97c1cd39"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "org.jetbrains.compose.foundation",
+      "name": "foundation-android",
+      "version": "1.13.0",
+      "artifact": "foundation.aar",
+      "bytes": 6144,
+      "sha256": "3be773458cf5c7a4ce250d0b455eac96b1b147d9baa3a06f3345db9702e28baf"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "org.jetbrains.compose.foundation",
+      "name": "foundation-layout-android",
+      "version": "1.13.0",
+      "artifact": "foundation-layout.aar",
+      "bytes": 5729,
+      "sha256": "ae2301283de4093d4e889291a24041421323508800d8520c3fd4dbbc3268590f"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "org.jetbrains.compose.material3",
+      "name": "material3-window-size-class-android",
+      "version": "1.13.0",
+      "artifact": "material3-window-size-class.aar",
+      "bytes": 5780,
+      "sha256": "a1618e1045c42436604d1e7d2125366633f4cbf45c73be1ace8b3af9f2cdbae6"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "org.jetbrains.compose.runtime",
+      "name": "runtime-android",
+      "version": "1.13.0",
+      "artifact": "runtime.aar",
+      "bytes": 5649,
+      "sha256": "296fbd792a4c8f16af530c835a02f18fd3dac978fa04224dd1865caf4bc7c3bb"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "org.jetbrains.compose.runtime",
+      "name": "runtime-saveable-android",
+      "version": "1.13.0",
+      "artifact": "runtime-saveable.aar",
+      "bytes": 5701,
+      "sha256": "8ebe7274b0e28fa3ef7ba293193b793422f988b652d4452a577f91dfc16c452e"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "org.jetbrains.compose.ui",
+      "name": "ui-android",
+      "version": "1.13.0",
+      "artifact": "ui.aar",
+      "bytes": 6051,
+      "sha256": "38bc9f09a0a5a07185cfec005327c6b19dd0099baed60a8f8d6fca739a6f8416"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "org.jetbrains.compose.ui",
+      "name": "ui-geometry-android",
+      "version": "1.13.0",
+      "artifact": "ui-geometry.aar",
+      "bytes": 5645,
+      "sha256": "2a561476e922837494395814b18087c30439e6fbeb8ea4f1e93fd82e102790ea"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "org.jetbrains.compose.ui",
+      "name": "ui-graphics-android",
+      "version": "1.13.0",
+      "artifact": "ui-graphics.aar",
+      "bytes": 6102,
+      "sha256": "ba509d329aefb685ebf42e9c2292a998ed43b18049bc7ce084671ae55da51ca4"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "org.jetbrains.compose.ui",
+      "name": "ui-text-android",
+      "version": "1.13.0",
+      "artifact": "ui-text.aar",
+      "bytes": 6079,
+      "sha256": "bc5e32ea3fde2e0a7c2d0ab516fa965fc351cdebaf7119f219cb3b34797cf40d"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "org.jetbrains.compose.ui",
+      "name": "ui-unit-android",
+      "version": "1.13.0",
+      "artifact": "ui-unit.aar",
+      "bytes": 5622,
+      "sha256": "8d1add3b57449d0bf23a2a329a8f814ffc8bf18ec34b09ad35678da7d6851294"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "org.jetbrains.compose.ui",
+      "name": "ui-util-android",
+      "version": "1.13.0",
+      "artifact": "ui-util.aar",
+      "bytes": 5622,
+      "sha256": "7718689d929fe6dd724897a58cf0bb4db87032423bb08b35497db097979fd20f"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "org.jetbrains.kotlin",
+      "name": "kotlin-stdlib",
+      "version": "2.5.0",
+      "artifact": "kotlin-stdlib-2.5.0.jar",
+      "bytes": 1906666,
+      "sha256": "6163cdd7e635d01bf9f0329f9b4e7f67bb46454497c235e82d129fee470183a7"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "org.jetbrains.kotlinx",
+      "name": "kotlinx-coroutines-android",
+      "version": "1.10.2",
+      "artifact": "kotlinx-coroutines-android-1.10.2.jar",
+      "bytes": 17826,
+      "sha256": "e713f1f874244115a07571065cffa0f24f5e78300e9720fea16de3af1d75fd41"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "org.jetbrains.kotlinx",
+      "name": "kotlinx-coroutines-core-jvm",
+      "version": "1.10.2",
+      "artifact": "kotlinx-coroutines-core-jvm-1.10.2.jar",
+      "bytes": 1479317,
+      "sha256": "5ca175b38df331fd64155b35cd8cae1251fa9ee369709b36d42e0a288ccce3fd"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "org.jetbrains.kotlinx",
+      "name": "kotlinx-serialization-core-jvm",
+      "version": "1.7.3",
+      "artifact": "kotlinx-serialization-core-jvm-1.7.3.jar",
+      "bytes": 390987,
+      "sha256": "f0adde45864144475385cf4aa7e0b7feb27f61fcf9472665ed98cc971b06b1eb"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "org.jspecify",
+      "name": "jspecify",
+      "version": "1.0.0",
+      "artifact": "jspecify-1.0.0.jar",
+      "bytes": 3819,
+      "sha256": "1fad6e6be7557781e4d33729d49ae1cdc8fdda6fe477bb0cc68ce351eafdfbab"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "top.yukonga.miuix.kmp",
+      "name": "miuix-core-android",
+      "version": "0.9.5-rc05",
+      "artifact": "miuix-core.aar",
+      "bytes": 9899,
+      "sha256": "d12f4fb2b6b737d256c94c8814ce35d5908f61d2a51ffcac5ca4aec93dc7df1f"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "top.yukonga.miuix.kmp",
+      "name": "miuix-icons-symbol-android",
+      "version": "0.9.5-rc05",
+      "artifact": "miuix-icons-symbol.aar",
+      "bytes": 1067435,
+      "sha256": "c8c541387c581d4252db963ae149ddf0720de81d869affe2889143c05d9a8708"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "top.yukonga.miuix.kmp",
+      "name": "miuix-material-android",
+      "version": "0.9.5-rc05",
+      "artifact": "miuix-material.aar",
+      "bytes": 161777,
+      "sha256": "74a92a577d63e3cf8ba3c12a699edab46dce27fab7987a1dc0a32130c7078353"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "top.yukonga.miuix.kmp",
+      "name": "miuix-preference-android",
+      "version": "0.9.5-rc05",
+      "artifact": "miuix-preference.aar",
+      "bytes": 258596,
+      "sha256": "8c5e3d5788ea95f4c62cff1a526025d374e029f402d9e3851bb560e721606dcd"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "top.yukonga.miuix.kmp",
+      "name": "miuix-squircle-android",
+      "version": "0.9.5-rc05",
+      "artifact": "miuix-squircle.aar",
+      "bytes": 91162,
+      "sha256": "e61002bf36640d579ab41fadbc8e2b18a6a9a032ca97b0fa3a8c752222edef50"
+    },
+    {
+      "configuration": "agentReleaseRuntimeClasspath",
+      "group": "top.yukonga.miuix.kmp",
+      "name": "miuix-ui-android",
+      "version": "0.9.5-rc05",
+      "artifact": "miuix-ui.aar",
+      "bytes": 2177288,
+      "sha256": "9c45c0d6f73095a24c77d4d2769abb855251130ef844349f2bd6e4df10129223"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.activity",
+      "name": "activity",
+      "version": "1.13.0",
+      "artifact": "activity-1.13.0.aar",
+      "bytes": 222940,
+      "sha256": "bd4f19a5f00effed0eecad0a310b1f2169b9fc66236a3ba743a222eb77747ee1"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.activity",
+      "name": "activity-compose",
+      "version": "1.13.0",
+      "artifact": "activity-compose-1.13.0.aar",
+      "bytes": 144321,
+      "sha256": "2b5da3033d4924e833868e140c3edfc0c03208710b6b9fb2c9d9a47560ba55fa"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.activity",
+      "name": "activity-ktx",
+      "version": "1.13.0",
+      "artifact": "activity-ktx-1.13.0.aar",
+      "bytes": 5745,
+      "sha256": "b5541dc5f74e35389f1e9fdca8b5770c49d2c1360de16f398ce5c1e07a003244"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.annotation",
+      "name": "annotation-experimental",
+      "version": "1.4.1",
+      "artifact": "annotation-experimental-1.4.1.aar",
+      "bytes": 39841,
+      "sha256": "6bd4c7c7476f8260cd3bdbb81183583e93fc9f790c27dea7dc314181cbf87aa0"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.annotation",
+      "name": "annotation-jvm",
+      "version": "1.10.0",
+      "artifact": "annotation-jvm-1.10.0.jar",
+      "bytes": 62171,
+      "sha256": "ddd072ddbb553178e205517ce777b2f05aa9e412982d9ecb4eedc74f1212f697"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.arch.core",
+      "name": "core-common",
+      "version": "2.2.0",
+      "artifact": "core-common-2.2.0.jar",
+      "bytes": 11657,
+      "sha256": "65308a06b1c00ee186cb9e19321383f043b993813f1522c47f4a3e3303bdba41"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.arch.core",
+      "name": "core-runtime",
+      "version": "2.2.0",
+      "artifact": "core-runtime-2.2.0.aar",
+      "bytes": 7577,
+      "sha256": "a1be5e0caa2b07623862af6ae21b3ab0718123245184d0e30dea81b53f990a47"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.autofill",
+      "name": "autofill",
+      "version": "1.0.0",
+      "artifact": "autofill-1.0.0.aar",
+      "bytes": 4280,
+      "sha256": "c9468f56e05006ea151a426c54957cd0799b8b83a579d2846dd22061f33e5ecd"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.collection",
+      "name": "collection-jvm",
+      "version": "1.6.0",
+      "artifact": "collection-jvm-1.6.0.jar",
+      "bytes": 914238,
+      "sha256": "839fcec147704611a222159fa84e3e062f68eee80caa549ddd1222d5210a13df"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.collection",
+      "name": "collection-ktx",
+      "version": "1.6.0",
+      "artifact": "collection-ktx-1.6.0.jar",
+      "bytes": 4799,
+      "sha256": "939b4a8697640e77d83e4e8b4c4a9d18f8130198c5961194af8dd9db9dc7c353"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.compose.animation",
+      "name": "animation-android",
+      "version": "1.13.0",
+      "artifact": "animation.aar",
+      "bytes": 553039,
+      "sha256": "2ee220773b320285f19ae6234c01912e46aaf10eda55a7099875e4f9f22ce873"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.compose.animation",
+      "name": "animation-core-android",
+      "version": "1.13.0",
+      "artifact": "animation-core.aar",
+      "bytes": 439874,
+      "sha256": "2b8fc2beedd30bff72faeb44515110ad5c0b651304dcf5b25fc61f251d589b79"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.compose.foundation",
+      "name": "foundation-android",
+      "version": "1.13.0",
+      "artifact": "foundation.aar",
+      "bytes": 4863759,
+      "sha256": "9c97dbb937321607311a081ac095551f160293b78624df51129e17b25b627f2c"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.compose.foundation",
+      "name": "foundation-layout-android",
+      "version": "1.13.0",
+      "artifact": "foundation-layout.aar",
+      "bytes": 695643,
+      "sha256": "32d2dd25683e8b18fd88370241072acab1cf275646e37cfb6b7677f52e107975"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.compose.material3",
+      "name": "material3-window-size-class-android",
+      "version": "1.5.0",
+      "artifact": "material3-window-size-class.aar",
+      "bytes": 21397,
+      "sha256": "0b26ccd3c634de6a8d418adef4affb22a025033cc0061821719be4b842c372e2"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.compose.runtime",
+      "name": "runtime-android",
+      "version": "1.13.0",
+      "artifact": "runtime.aar",
+      "bytes": 2097015,
+      "sha256": "39caa686185abd9b3366c04eb4691eb38828af9469d5df1cd6455b89d3b43bd3"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.compose.runtime",
+      "name": "runtime-annotation-android",
+      "version": "1.13.0",
+      "artifact": "runtime-annotation.aar",
+      "bytes": 8953,
+      "sha256": "e2a54a464a34924dd824d54c4208cc69b3765adc981ad773bdc11297b1ce0781"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.compose.runtime",
+      "name": "runtime-retain-android",
+      "version": "1.13.0",
+      "artifact": "runtime-retain.aar",
+      "bytes": 109910,
+      "sha256": "cdd5001eaf098540aa7bf8d8b0b52c6d0f34deb116cdbd1eb6ef5bb02fa95c0b"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.compose.runtime",
+      "name": "runtime-saveable-android",
+      "version": "1.13.0",
+      "artifact": "runtime-saveable.aar",
+      "bytes": 108610,
+      "sha256": "b4adce846e4c5c5f557cb727897a329a46b8293d772b9f2f1be6e860b016ae49"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.compose.ui",
+      "name": "ui-android",
+      "version": "1.13.0",
+      "artifact": "ui.aar",
+      "bytes": 4152474,
+      "sha256": "b5d23c05886f9c441e3cb004f8ac4614f96e9c1901795742bd9ddb5b8bad1b61"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.compose.ui",
+      "name": "ui-geometry-android",
+      "version": "1.13.0",
+      "artifact": "ui-geometry.aar",
+      "bytes": 59318,
+      "sha256": "d86f77f8f78b27c50755753d3e68bf4215c7071f9ee9ce6d3335f30b91eb0b18"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.compose.ui",
+      "name": "ui-graphics-android",
+      "version": "1.13.0",
+      "artifact": "ui-graphics.aar",
+      "bytes": 863968,
+      "sha256": "4b0db977082ad677338f471a2b97776162e7fcbf578c74a55af712c843cc5917"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.compose.ui",
+      "name": "ui-text-android",
+      "version": "1.13.0",
+      "artifact": "ui-text.aar",
+      "bytes": 838453,
+      "sha256": "da7a21ac01fde97c5377926719e8731ee4035e30a9bde77fae8ec56d1a09d115"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.compose.ui",
+      "name": "ui-unit-android",
+      "version": "1.13.0",
+      "artifact": "ui-unit.aar",
+      "bytes": 100566,
+      "sha256": "51dbb2719c5ffca99fb96afc7531b22225a69d2c455677558a4c6a89f40fe70e"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.compose.ui",
+      "name": "ui-util-android",
+      "version": "1.13.0",
+      "artifact": "ui-util.aar",
+      "bytes": 22571,
+      "sha256": "ef6862049e8eafc4e478e295aee38e015e11f6e35e3026c5ff45cdd626879f34"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.concurrent",
+      "name": "concurrent-futures",
+      "version": "1.1.0",
+      "artifact": "concurrent-futures-1.1.0.jar",
+      "bytes": 25987,
+      "sha256": "0ce067c514a0d1049d1bebdf709e344ed3266fe9744275682937cdcb13334e9e"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.core",
+      "name": "core",
+      "version": "1.19.0",
+      "artifact": "core-1.19.0.aar",
+      "bytes": 1604981,
+      "sha256": "55445ad0ff025963929892569a0bfc6b4c68e60d8b7c965dcffba09048c36c8e"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.core",
+      "name": "core-ktx",
+      "version": "1.19.0",
+      "artifact": "core-ktx-1.19.0.aar",
+      "bytes": 5530,
+      "sha256": "db1ae24b15c36358ad46497d561b19c325642565432d56479ebe47ee3baa0d7e"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.core",
+      "name": "core-viewtree",
+      "version": "1.0.0",
+      "artifact": "core-viewtree-1.0.0.aar",
+      "bytes": 6980,
+      "sha256": "dc1b678d58ebcf2bfa1587be68ff826694ce3d221251b9ef30d4d4b36297e6de"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.customview",
+      "name": "customview-poolingcontainer",
+      "version": "1.0.0",
+      "artifact": "customview-poolingcontainer-1.0.0.aar",
+      "bytes": 6608,
+      "sha256": "3584102fc49bf399c56e3b7be4bfe12000c46112320cd8cf85cc0a8f93f3e752"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.emoji2",
+      "name": "emoji2",
+      "version": "1.7.0",
+      "artifact": "emoji2-1.7.0.aar",
+      "bytes": 160251,
+      "sha256": "121738bd60060c7bb3742f10c034edc93f2a38b6de8ca8648bc799eda65b1bbf"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.graphics",
+      "name": "graphics-path",
+      "version": "1.1.0",
+      "artifact": "graphics-path-1.1.0.aar",
+      "bytes": 49094,
+      "sha256": "d031370d45ba4129a175fe9de913328a512b01a3c267e0eaf6b9b759f35842ae"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.graphics",
+      "name": "graphics-shapes-android",
+      "version": "1.1.0",
+      "artifact": "graphics-shapes.aar",
+      "bytes": 127379,
+      "sha256": "1c959206c3c917f261897b33c2fe9d8263686475091a497ce08f0210a0ff0eec"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.interpolator",
+      "name": "interpolator",
+      "version": "1.0.0",
+      "artifact": "interpolator-1.0.0.aar",
+      "bytes": 7669,
+      "sha256": "33193135a64fe21fa2c35eec6688f1a76e512606c0fc83dc1b689e37add7732a"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-common-jvm",
+      "version": "2.11.0",
+      "artifact": "lifecycle-common-jvm-2.11.0.jar",
+      "bytes": 65749,
+      "sha256": "e6a66e67b9f63a0fb6344f165c1d872376e5fe6d235bffb138af45122cf452a9"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-livedata-core",
+      "version": "2.11.0",
+      "artifact": "lifecycle-livedata-core-2.11.0.aar",
+      "bytes": 34157,
+      "sha256": "39b26ef1e081fc88d7054ff1a63d0a5d71876373c33a711ab789c8228d025ad1"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-process",
+      "version": "2.11.0",
+      "artifact": "lifecycle-process-2.11.0.aar",
+      "bytes": 19824,
+      "sha256": "9743f0c7baf27d34497b7e9a1cd497d8260251b03124507963abfaad66c3f552"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-runtime-android",
+      "version": "2.11.0",
+      "artifact": "lifecycle-runtime.aar",
+      "bytes": 85066,
+      "sha256": "8711865f8d3603bc05decc03bb42aab2faa8d8bc55b3b12a0a8e516b562b60ca"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-runtime-compose-android",
+      "version": "2.11.0",
+      "artifact": "lifecycle-runtime-compose.aar",
+      "bytes": 95484,
+      "sha256": "7b31489e6e162143c481f14e1ae5a4dc089f8ec58e65976a0502b910c641987f"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-runtime-ktx-android",
+      "version": "2.11.0",
+      "artifact": "lifecycle-runtime-ktx.aar",
+      "bytes": 5166,
+      "sha256": "1fead96607f8b4ebd2bc5840c6fcf08b09fc47ceb1665e4b381dce80b19f32a0"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-viewmodel-android",
+      "version": "2.11.0",
+      "artifact": "lifecycle-viewmodel.aar",
+      "bytes": 68783,
+      "sha256": "509aa5c0711e61a1571024b4f8431dc9aa20960d23cbadb01f21a33fd864352a"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-viewmodel-ktx",
+      "version": "2.11.0",
+      "artifact": "lifecycle-viewmodel-ktx-2.11.0.aar",
+      "bytes": 5641,
+      "sha256": "230af6c866076d320d92c22c7c44bb52afca97f6892ddf987e2906ef2919998f"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.lifecycle",
+      "name": "lifecycle-viewmodel-savedstate-android",
+      "version": "2.11.0",
+      "artifact": "lifecycle-viewmodel-savedstate.aar",
+      "bytes": 81632,
+      "sha256": "1761707c1ddee002bd97e1a0889a5016f7cd6bd8e0b6b069bcba8b2523d63723"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.navigationevent",
+      "name": "navigationevent-android",
+      "version": "1.2.0",
+      "artifact": "navigationevent.aar",
+      "bytes": 53171,
+      "sha256": "14fade4ff0637f23fa540b4059e3e847d3882f2cd1015febcf97992bc3dbdc73"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.navigationevent",
+      "name": "navigationevent-compose-android",
+      "version": "1.2.0",
+      "artifact": "navigationevent-compose.aar",
+      "bytes": 31423,
+      "sha256": "e4a00dc4b80ca81aff7e6f4db3222237614b410fe478c10be8d8665445275767"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.profileinstaller",
+      "name": "profileinstaller",
+      "version": "1.4.0",
+      "artifact": "profileinstaller-1.4.0.aar",
+      "bytes": 53890,
+      "sha256": "d502141fcce902430f62b674c32aecd0f75262e7ee2cd15c74adb617cd13130a"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.savedstate",
+      "name": "savedstate-android",
+      "version": "1.5.0",
+      "artifact": "savedstate.aar",
+      "bytes": 261402,
+      "sha256": "c191b2b0d3ed2f765743e634f213c0e8150825547810789fc13487332bfc9cd3"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.savedstate",
+      "name": "savedstate-compose-android",
+      "version": "1.5.0",
+      "artifact": "savedstate-compose.aar",
+      "bytes": 18437,
+      "sha256": "01682c0de6796d31f9c7863bb18e65443e512e4dc95a13cc8c3d0d4931c2c10b"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.savedstate",
+      "name": "savedstate-ktx",
+      "version": "1.5.0",
+      "artifact": "savedstate-ktx-1.5.0.aar",
+      "bytes": 5593,
+      "sha256": "1de99f31e90d55828e1f00f856274410e6e3e997605a40d478e7065c38b3252e"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.startup",
+      "name": "startup-runtime",
+      "version": "1.1.1",
+      "artifact": "startup-runtime-1.1.1.aar",
+      "bytes": 19371,
+      "sha256": "e0a6329a371262fe4c450372b70fdaf33b769ef6917094723787cfce896b1dd3"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.tracing",
+      "name": "tracing",
+      "version": "1.2.0",
+      "artifact": "tracing-1.2.0.aar",
+      "bytes": 6060,
+      "sha256": "6faa90390d1fdbf0adb9a99bf99de67b94c6c6f35aea9510593a9d17973736a2"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.versionedparcelable",
+      "name": "versionedparcelable",
+      "version": "1.1.1",
+      "artifact": "versionedparcelable-1.1.1.aar",
+      "bytes": 31061,
+      "sha256": "57e8d93260d18d5b9007c9eed3c64ad159de90c8609ebfc74a347cbd514535a4"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.window",
+      "name": "window",
+      "version": "1.5.0",
+      "artifact": "window-1.5.0.aar",
+      "bytes": 485264,
+      "sha256": "5de2d48aa578402f46deb5294a955cee62f0c7d8c1840ef626fc7afb8abe22f9"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "androidx.window",
+      "name": "window-core-android",
+      "version": "1.5.0",
+      "artifact": "window-core.aar",
+      "bytes": 18779,
+      "sha256": "d0d50db0756194a6d49a66ad8dafd17b24b4c5fbd8379375056e2eb9bdfeaf22"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "com.google.guava",
+      "name": "listenablefuture",
+      "version": "1.0",
+      "artifact": "listenablefuture-1.0.jar",
+      "bytes": 3149,
+      "sha256": "e4ad7607e5c0477c6f890ef26a49cb8d1bb4dffb650bab4502afee64644e3069"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "com.materialkolor",
+      "name": "material-color-utilities-android",
+      "version": "6.1.0",
+      "artifact": "material-color-utilities.aar",
+      "bytes": 261292,
+      "sha256": "5513acb63dd714c8fe55258ac61d1d4a66511b8b5731626b01e0fa7d606b95ff"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "dev.drewhamilton.poko",
+      "name": "poko-annotations-jvm",
+      "version": "0.23.2",
+      "artifact": "poko-annotations-jvm-0.23.2.jar",
+      "bytes": 6728,
+      "sha256": "9042e6da375ffa8e201d349e7ac926d1bab7694a818102c3a6a2f7d6e014bcc8"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "org.jetbrains",
+      "name": "annotations",
+      "version": "23.0.0",
+      "artifact": "annotations-23.0.0.jar",
+      "bytes": 29371,
+      "sha256": "7b0f19724082cbfcbc66e5abea2b9bc92cf08a1ea11e191933ed43801eb3cd05"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "org.jetbrains.androidx.lifecycle",
+      "name": "lifecycle-common-jvm",
+      "version": "2.11.0",
+      "artifact": "lifecycle-common-jvm-2.11.0.jar",
+      "bytes": 4939,
+      "sha256": "50a826ef0d1bd27ff384e4dd9d147bd1f343cc78d044f7b32a7ec6ce9b3fd2ba"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "org.jetbrains.androidx.lifecycle",
+      "name": "lifecycle-runtime-android",
+      "version": "2.11.0",
+      "artifact": "lifecycle-runtime.aar",
+      "bytes": 6508,
+      "sha256": "add9ef2b1874d8dd5a8615c8930f9f54d3ddd69b2b2c9d83a226470ed401e32c"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "org.jetbrains.androidx.lifecycle",
+      "name": "lifecycle-runtime-compose-android",
+      "version": "2.11.0",
+      "artifact": "lifecycle-runtime-compose.aar",
+      "bytes": 5742,
+      "sha256": "101ca4dc4e93a1a523f0db94b3360a7c05c8bbb34e0f314f59f113e913596eec"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "org.jetbrains.compose.animation",
+      "name": "animation-android",
+      "version": "1.13.0",
+      "artifact": "animation.aar",
+      "bytes": 5504,
+      "sha256": "0642aff4e12eb2a7ab97f6e69d1378b0e62c8e9805b40c2461b902210ed0ee5b"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "org.jetbrains.compose.animation",
+      "name": "animation-core-android",
+      "version": "1.13.0",
+      "artifact": "animation-core.aar",
+      "bytes": 5703,
+      "sha256": "b82d7323d6565beb83750313ef84c08cb4a722bc84f5eff07c404dff97c1cd39"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "org.jetbrains.compose.foundation",
+      "name": "foundation-android",
+      "version": "1.13.0",
+      "artifact": "foundation.aar",
+      "bytes": 6144,
+      "sha256": "3be773458cf5c7a4ce250d0b455eac96b1b147d9baa3a06f3345db9702e28baf"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "org.jetbrains.compose.foundation",
+      "name": "foundation-layout-android",
+      "version": "1.13.0",
+      "artifact": "foundation-layout.aar",
+      "bytes": 5729,
+      "sha256": "ae2301283de4093d4e889291a24041421323508800d8520c3fd4dbbc3268590f"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "org.jetbrains.compose.material3",
+      "name": "material3-window-size-class-android",
+      "version": "1.13.0",
+      "artifact": "material3-window-size-class.aar",
+      "bytes": 5780,
+      "sha256": "a1618e1045c42436604d1e7d2125366633f4cbf45c73be1ace8b3af9f2cdbae6"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "org.jetbrains.compose.runtime",
+      "name": "runtime-android",
+      "version": "1.13.0",
+      "artifact": "runtime.aar",
+      "bytes": 5649,
+      "sha256": "296fbd792a4c8f16af530c835a02f18fd3dac978fa04224dd1865caf4bc7c3bb"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "org.jetbrains.compose.runtime",
+      "name": "runtime-saveable-android",
+      "version": "1.13.0",
+      "artifact": "runtime-saveable.aar",
+      "bytes": 5701,
+      "sha256": "8ebe7274b0e28fa3ef7ba293193b793422f988b652d4452a577f91dfc16c452e"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "org.jetbrains.compose.ui",
+      "name": "ui-android",
+      "version": "1.13.0",
+      "artifact": "ui.aar",
+      "bytes": 6051,
+      "sha256": "38bc9f09a0a5a07185cfec005327c6b19dd0099baed60a8f8d6fca739a6f8416"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "org.jetbrains.compose.ui",
+      "name": "ui-geometry-android",
+      "version": "1.13.0",
+      "artifact": "ui-geometry.aar",
+      "bytes": 5645,
+      "sha256": "2a561476e922837494395814b18087c30439e6fbeb8ea4f1e93fd82e102790ea"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "org.jetbrains.compose.ui",
+      "name": "ui-graphics-android",
+      "version": "1.13.0",
+      "artifact": "ui-graphics.aar",
+      "bytes": 6102,
+      "sha256": "ba509d329aefb685ebf42e9c2292a998ed43b18049bc7ce084671ae55da51ca4"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "org.jetbrains.compose.ui",
+      "name": "ui-text-android",
+      "version": "1.13.0",
+      "artifact": "ui-text.aar",
+      "bytes": 6079,
+      "sha256": "bc5e32ea3fde2e0a7c2d0ab516fa965fc351cdebaf7119f219cb3b34797cf40d"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "org.jetbrains.compose.ui",
+      "name": "ui-unit-android",
+      "version": "1.13.0",
+      "artifact": "ui-unit.aar",
+      "bytes": 5622,
+      "sha256": "8d1add3b57449d0bf23a2a329a8f814ffc8bf18ec34b09ad35678da7d6851294"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "org.jetbrains.compose.ui",
+      "name": "ui-util-android",
+      "version": "1.13.0",
+      "artifact": "ui-util.aar",
+      "bytes": 5622,
+      "sha256": "7718689d929fe6dd724897a58cf0bb4db87032423bb08b35497db097979fd20f"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "org.jetbrains.kotlin",
+      "name": "kotlin-stdlib",
+      "version": "2.5.0",
+      "artifact": "kotlin-stdlib-2.5.0.jar",
+      "bytes": 1906666,
+      "sha256": "6163cdd7e635d01bf9f0329f9b4e7f67bb46454497c235e82d129fee470183a7"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "org.jetbrains.kotlinx",
+      "name": "kotlinx-coroutines-android",
+      "version": "1.10.2",
+      "artifact": "kotlinx-coroutines-android-1.10.2.jar",
+      "bytes": 17826,
+      "sha256": "e713f1f874244115a07571065cffa0f24f5e78300e9720fea16de3af1d75fd41"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "org.jetbrains.kotlinx",
+      "name": "kotlinx-coroutines-core-jvm",
+      "version": "1.10.2",
+      "artifact": "kotlinx-coroutines-core-jvm-1.10.2.jar",
+      "bytes": 1479317,
+      "sha256": "5ca175b38df331fd64155b35cd8cae1251fa9ee369709b36d42e0a288ccce3fd"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "org.jetbrains.kotlinx",
+      "name": "kotlinx-serialization-core-jvm",
+      "version": "1.7.3",
+      "artifact": "kotlinx-serialization-core-jvm-1.7.3.jar",
+      "bytes": 390987,
+      "sha256": "f0adde45864144475385cf4aa7e0b7feb27f61fcf9472665ed98cc971b06b1eb"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "org.jspecify",
+      "name": "jspecify",
+      "version": "1.0.0",
+      "artifact": "jspecify-1.0.0.jar",
+      "bytes": 3819,
+      "sha256": "1fad6e6be7557781e4d33729d49ae1cdc8fdda6fe477bb0cc68ce351eafdfbab"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "top.yukonga.miuix.kmp",
+      "name": "miuix-core-android",
+      "version": "0.9.5-rc05",
+      "artifact": "miuix-core.aar",
+      "bytes": 9899,
+      "sha256": "d12f4fb2b6b737d256c94c8814ce35d5908f61d2a51ffcac5ca4aec93dc7df1f"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "top.yukonga.miuix.kmp",
+      "name": "miuix-icons-symbol-android",
+      "version": "0.9.5-rc05",
+      "artifact": "miuix-icons-symbol.aar",
+      "bytes": 1067435,
+      "sha256": "c8c541387c581d4252db963ae149ddf0720de81d869affe2889143c05d9a8708"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "top.yukonga.miuix.kmp",
+      "name": "miuix-material-android",
+      "version": "0.9.5-rc05",
+      "artifact": "miuix-material.aar",
+      "bytes": 161777,
+      "sha256": "74a92a577d63e3cf8ba3c12a699edab46dce27fab7987a1dc0a32130c7078353"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "top.yukonga.miuix.kmp",
+      "name": "miuix-preference-android",
+      "version": "0.9.5-rc05",
+      "artifact": "miuix-preference.aar",
+      "bytes": 258596,
+      "sha256": "8c5e3d5788ea95f4c62cff1a526025d374e029f402d9e3851bb560e721606dcd"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "top.yukonga.miuix.kmp",
+      "name": "miuix-squircle-android",
+      "version": "0.9.5-rc05",
+      "artifact": "miuix-squircle.aar",
+      "bytes": 91162,
+      "sha256": "e61002bf36640d579ab41fadbc8e2b18a6a9a032ca97b0fa3a8c752222edef50"
+    },
+    {
+      "configuration": "controllerReleaseRuntimeClasspath",
+      "group": "top.yukonga.miuix.kmp",
+      "name": "miuix-ui-android",
+      "version": "0.9.5-rc05",
+      "artifact": "miuix-ui.aar",
+      "bytes": 2177288,
+      "sha256": "9c45c0d6f73095a24c77d4d2769abb855251130ef844349f2bd6e4df10129223"
+    }
+  ]
+}

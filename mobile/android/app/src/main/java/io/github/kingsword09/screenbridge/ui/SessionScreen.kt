@@ -59,7 +59,7 @@ fun SessionScreen(
     var backOpenedAt by remember { mutableLongStateOf(0L) }
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
-    val viewOnly = session.info.hostOs == ScreenBridgeNative.OS_ANDROID
+    val viewOnly = session.info.isViewOnly
 
     LaunchedEffect(session.host, session.port) {
         elapsedSeconds = 0L
@@ -149,7 +149,7 @@ fun SessionScreen(
 
         val toggleKeyboard: () -> Unit = {
             if (viewOnly) {
-                engine.showNotice("Android Agent 当前仅共享屏幕，不能远程输入")
+                engine.showNotice("移动屏幕共享端当前仅共享屏幕，不能远程输入")
             } else {
                 val next = !showKeyboardBar
                 showKeyboardBar = next
@@ -209,6 +209,13 @@ fun SessionScreen(
                     // Only what the host granted: hosts that can't draw it keep sending pointer shapes.
                     cursorInVideo = session.info.cursorInVideo,
                     hostIsMac = session.info.hostOs == ScreenBridgeNative.OS_MAC,
+                    macOptions = if (session.info.macTrackpad && !session.reconnecting && !session.gameMode &&
+                        mobilePrefs.touchMode == TouchMode.Trackpad && mobilePrefs.macGestures
+                    ) {
+                        (if (mobilePrefs.naturalScroll) 1 else 0) or
+                            (if (mobilePrefs.macThreeFingerDrag) 2 else 0) or
+                            (if (mobilePrefs.macSwipePages) 4 else 0)
+                    } else null,
                     swapCtrlCmd = session.settings.swapCtrlCmd,
                     coveredBottomPx = coveredBottomPx,
                     coveredRightPx = effectiveCoveredRightPx,
@@ -309,7 +316,7 @@ fun SessionScreen(
             virtualMouseOpen = showVirtualMouse,
             onToggleKeyboardBar = toggleKeyboard,
             onToggleVirtualMouse = {
-                if (viewOnly) engine.showNotice("Android Agent 当前仅共享屏幕，不能远程输入")
+                if (viewOnly) engine.showNotice("移动屏幕共享端当前仅共享屏幕，不能远程输入")
                 else showVirtualMouse = !showVirtualMouse
             },
             onOpenFiles = { showFilesSheet = true },

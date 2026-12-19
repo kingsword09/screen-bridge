@@ -1,0 +1,33 @@
+{
+  "schema": "screenbridge.windows-artifact-metadata",
+  "schema_version": 1,
+  "scope": "windows_pe_and_version_resource_metadata_only",
+  "application": {
+    "file_name": "screenbridge.exe",
+    "expected_name": "screenbridge.exe",
+    "architecture": "x64",
+    "expected_architecture": "x64",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "signature_status": "unsigned",
+    "signer_sha256": null,
+    "product_name": "",
+    "file_description": "",
+    "file_version": "",
+    "product_version": "",
+    "original_filename": ""
+  },
+  "installer": {
+    "file_name": "screenbridge-windows-x64-setup.exe",
+    "expected_name": "screenbridge-windows-x64-setup.exe",
+    "architecture": "x86",
+    "expected_architecture": "x86",
+    "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "signature_status": "unsigned",
+    "signer_sha256": null,
+    "product_name": "ScreenBridge",
+    "file_description": "ScreenBridge 安装程序",
+    "file_version": "0.5.0.0",
+    "product_version": "0.5.0",
+    "original_filename": "screenbridge-setup.exe"
+  }
+}

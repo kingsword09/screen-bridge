@@ -17,6 +17,7 @@ targets:
     deploymentTarget: "16.0"
     sources:
       - path: Sources
+      - path: Shared
     dependencies:
       - package: ScreenBridgeHost
         product: ScreenBridgeAppleCore
@@ -29,6 +30,7 @@ targets:
       - sdk: CoreMedia.framework
       - sdk: CoreVideo.framework
       - sdk: ReplayKit.framework
+      - sdk: Security.framework
       - sdk: VideoToolbox.framework
       - sdk: UniformTypeIdentifiers.framework
     settings:
@@ -51,6 +53,7 @@ targets:
         CODE_SIGN_IDENTITY: ""
         CODE_SIGNING_REQUIRED: NO
         CODE_SIGNING_ALLOWED: NO
+        CODE_SIGN_ENTITLEMENTS: ScreenBridge.entitlements
         "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
         FRAMEWORK_SEARCH_PATHS:
           - "$(inherited)"
@@ -65,8 +68,18 @@ targets:
     deploymentTarget: "16.0"
     sources:
       - path: Broadcast
+        excludes:
+          - "*.entitlements"
+      - path: Shared
     dependencies:
       - sdk: ReplayKit.framework
+      - sdk: VideoToolbox.framework
+      - sdk: CoreImage.framework
+      - sdk: CoreMedia.framework
+      - sdk: CoreVideo.framework
+      - sdk: Security.framework
+      - framework: Frameworks/ScreenBridgeMobileFFI.xcframework
+        embed: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.kingsword09.screenbridge.broadcast
@@ -80,6 +93,14 @@ targets:
         CODE_SIGN_IDENTITY: ""
         CODE_SIGNING_REQUIRED: NO
         CODE_SIGNING_ALLOWED: NO
+        CODE_SIGN_ENTITLEMENTS: Broadcast/ScreenBridgeBroadcast.entitlements
+        "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
+        FRAMEWORK_SEARCH_PATHS:
+          - "$(inherited)"
+          - "$(PROJECT_DIR)/Frameworks"
+        OTHER_LDFLAGS:
+          - "$(inherited)"
+          - "-lresolv"
         GENERATE_INFOPLIST_FILE: NO
         TARGETED_DEVICE_FAMILY: "1,2"
       configs:

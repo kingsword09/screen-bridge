@@ -58,7 +58,7 @@ export CARGO_TARGET_X86_64_LINUX_ANDROID_RUSTFLAGS="${CARGO_TARGET_X86_64_LINUX_
 echo "Building screenbridge-mobile-ffi for Android (NDK: $NDK_DIR, API $API_LEVEL)..."
 # The crate is a Rust library (the Mac app links it as one); the shared object is asked for here.
 for target in aarch64-linux-android x86_64-linux-android; do
-  cargo rustc --release -p screenbridge-mobile-ffi --lib --target "$target" --crate-type cdylib
+  cargo +stable rustc --release -p screenbridge-mobile-ffi --lib --target "$target" --crate-type cdylib
 done
 
 JNILIBS="$ROOT/mobile/android/app/src/main/jniLibs"

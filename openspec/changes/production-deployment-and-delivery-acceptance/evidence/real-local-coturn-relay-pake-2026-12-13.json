@@ -1,0 +1,129 @@
+{
+  "schema_version": 1,
+  "archive_task_date": "2026-12-13",
+  "evidence_collected_at_utc": "2026-12-12T23:02:49Z",
+  "source_state": "uncommitted_current_worktree",
+  "source_sha256": {
+    "Cargo.lock": "97fa1f7c2abc22d51286c2061e75611fb67bbd6c655619eecedc4d2e199fa91f",
+    "crates/internet-transport/Cargo.toml": "16a28e85b41b4134f86c31d4bc6c309506956c835d65573448de8788f7874ed0",
+    "crates/internet-transport/src/peer.rs": "7cad393e81fea794ecad479bf30e28d36d432d5e9de595bf2009fab6640541e5",
+    "crates/internet-transport/src/lib.rs": "3acf2fa738ec55655f74588263d7507fda5bfda6f1f8c92def0b7f58be32168b",
+    "crates/internet-transport/examples/coturn_relay_probe.rs": "8631a60431dcbfa59f3294061f2f23a187a00f4d8c6f3a323f697118ba795f4e",
+    "deploy/connectivity/coturn_relay_probe.py": "81cb73c63626fb50aa01cb4cb31079d6c0f250d3392ef88cac31a616c2f2c742",
+    "deploy/connectivity/test_coturn_relay_probe.py": "9328e6cced48849d6935f3fc916dc634f1246c48a31726afc59ab7e606527b2f"
+  },
+  "images": {
+    "builder": "rust:1.91-bookworm",
+    "turn": "coturn/coturn:4.6.3",
+    "probe": "debian:bookworm-slim"
+  },
+  "result": {
+    "scope": "internal_real_coturn_selected_relay_pake_synthetic_payload",
+    "ready": true,
+    "network": "docker_internal_no_published_ports",
+    "signaling": "production_binary_loopback_only_ws_in_probe_container",
+    "signaling_binary_sha256": "46f043c29746e484fe9f72905bfe6788086d1051407c9f0d0c4c65944f49e5ec",
+    "probe_binary_sha256": "1082e3d0f929c80389d6ce4e65add35468df32ec10673723c8f39d476c45afb0",
+    "runner_sha256": "81cb73c63626fb50aa01cb4cb31079d6c0f250d3392ef88cac31a616c2f2c742",
+    "public_dns_wss_nat_physical_device_and_ui": "not_checked",
+    "cleanup": "completed",
+    "relay_pake": {
+      "ready": true,
+      "scope": "internal_real_coturn_relay_pake_synthetic_payload",
+      "viewer": {
+        "selected_local_type": "relay",
+        "selected_remote_type": "relay",
+        "local_candidate_counts": {
+          "host": 0,
+          "srflx": 0,
+          "prflx": 0,
+          "relay": 2,
+          "unknown": 0
+        },
+        "remote_candidate_counts": {
+          "host": 0,
+          "srflx": 0,
+          "prflx": 0,
+          "relay": 2,
+          "unknown": 0
+        }
+      },
+      "host": {
+        "selected_local_type": "relay",
+        "selected_remote_type": "relay",
+        "local_candidate_counts": {
+          "host": 0,
+          "srflx": 0,
+          "prflx": 0,
+          "relay": 2,
+          "unknown": 0
+        },
+        "remote_candidate_counts": {
+          "host": 0,
+          "srflx": 0,
+          "prflx": 0,
+          "relay": 2,
+          "unknown": 0
+        }
+      },
+      "pake_confirmed": true,
+      "bidirectional_control_verified": true,
+      "large_control_fragmentation_verified": true,
+      "bidirectional_media_verified": true,
+      "fresh_wrong_pake_rejected_by_both_peers": true,
+      "public_network_nat_device_media_and_ui": "not_checked"
+    }
+  },
+  "wrong_pake_failure_attribution": "controller_typed_pakery_spake2_Spake2Error_ConfirmationFailed_and_host_error",
+  "initialization_diagnosis": {
+    "scope": "internal_no_turn_peer_initialization_capability_mdns_comparison",
+    "probe_binary_sha256": "6d9c0680e357b22f3985cd6aabe66381e78d6f1b93a5329ed9f941663be96dcc",
+    "checks": [
+      {
+        "capabilities": "all_dropped",
+        "mdns_disabled": false,
+        "ready": false,
+        "api": "build_peer",
+        "reason": "webrtc_other_error"
+      },
+      {
+        "capabilities": "all_dropped",
+        "mdns_disabled": true,
+        "ready": true,
+        "api": "completed",
+        "reason": "peer_initialization_passed"
+      },
+      {
+        "capabilities": "image_default",
+        "mdns_disabled": false,
+        "ready": false,
+        "api": "build_peer",
+        "reason": "webrtc_other_error"
+      },
+      {
+        "capabilities": "image_default",
+        "mdns_disabled": true,
+        "ready": true,
+        "api": "completed",
+        "reason": "peer_initialization_passed"
+      }
+    ],
+    "cleanup": "completed"
+  },
+  "verification": {
+    "linux_locked_release_build": "passed",
+    "linux_library_evidence_tests_passed": 2,
+    "linux_example_tests_passed": 2,
+    "python_relay_runner_tests_passed": 9
+  },
+  "not_checked": [
+    "public_dns",
+    "public_wss_trust",
+    "external_nat_or_firewall",
+    "ice_direct_public_path",
+    "physical_device_video",
+    "user_interface_path_label",
+    "real_media_encoding_or_decoding",
+    "latency_loss_or_performance"
+  ]
+}

@@ -1,0 +1,167 @@
+{
+  "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+  "created_utc": "2026-12-14T12:19:50Z",
+  "inputs": {
+    "cargo_lock_sha256": "1ddfd374d699c44a03d3d22ac12fd5578807957a9f83284f0fd732b58aabc683",
+    "rustsec_advisory_database_commit": "9af89d8dc6de67777f9d58b78106c8add835ea2b",
+    "rustsec_audit_json": "rustsec-lockfile-audit-2026-12-14.json",
+    "rustsec_audit_json_sha256": "e6d1a81f828e60e1705983dc4f41cbfdfada4967260f46a4780b9c222bbf5e99"
+  },
+  "limitations": [
+    "Cargo tree proves the locked graph path for the requested dependency edge set, not final binary composition or runtime execution.",
+    "Target=all and normal/build edges include platform-specific dependency paths; the report does not assert each package is used on every platform.",
+    "Unmaintained and unsound findings remain unsuppressed and have no security severity/disposition assigned here.",
+    "Independent non-author security review remains required."
+  ],
+  "packages": [
+    {
+      "advisory_ids": [
+        "RUSTSEC-2023-0089"
+      ],
+      "dependency_tree_command": "cargo +1.100.1 tree --locked --offline --target all -i atomic-polyfill@1.0.3 -e normal,build",
+      "inverse_dependency_tree": "atomic-polyfill v1.0.3\n└── heapless v0.7.17\n    └── iso7816 v0.1.4\n        └── winscard v0.4.0\n            └── sspi v0.23.0\n                └── ironrdp-connector v0.12.0\n                    ├── ironrdp-async v0.12.0\n                    │   ├── ironrdp-tokio v0.12.0\n                    │   │   └── screenbridge-rdp-connector v0.1.0 (${WORKSPACE}/crates/rdp-connector)\n                    │   └── screenbridge-rdp-connector v0.1.0 (${WORKSPACE}/crates/rdp-connector)\n                    ├── ironrdp-tokio v0.12.0 (*)\n                    └── screenbridge-rdp-connector v0.1.0 (${WORKSPACE}/crates/rdp-connector)",
+      "package": "atomic-polyfill",
+      "scope_group": "rdp_candidate_only",
+      "scope_note": "Reverse path terminates in the separate screenbridge-rdp-connector workspace crate; this is not a shipped-client reachability claim.",
+      "tree_sha256": "afe884a3ea5b3773ea30d82c055bad3419061363e83df587c81c1ecb0ef5f877",
+      "version": "1.0.3"
+    },
+    {
+      "advisory_ids": [
+        "RUSTSEC-2026-0543"
+      ],
+      "dependency_tree_command": "cargo +1.100.1 tree --locked --offline --target all -i chrono@0.4.45 -e normal,build",
+      "inverse_dependency_tree": "chrono v0.4.45\n├── gpui-pre v0.3.15\n│   ├── gpui-base v0.12.0\n│   │   ├── gpui-component v0.12.0\n│   │   │   └── gpui-kit v0.12.0\n│   │   │       └── screenbridge-ui v0.5.0 (${WORKSPACE}/crates/ui)\n│   │   │           └── screenbridge v0.5.0 (${WORKSPACE}/client)\n│   │   └── gpui-kit v0.12.0 (*)\n│   ├── gpui-component v0.12.0 (*)\n│   ├── gpui-kit v0.12.0 (*)\n│   ├── gpui-kit-assets v0.12.0\n│   │   ├── gpui-component v0.12.0 (*)\n│   │   └── gpui-kit v0.12.0 (*)\n│   ├── gpui-pre-apple v0.3.15\n│   │   ├── gpui-pre-ios v0.3.15\n│   │   │   └── gpui-pre-platform v0.3.15\n│   │   │       └── gpui-kit v0.12.0 (*)\n│   │   └── gpui-pre-macos v0.3.15\n│   │       └── gpui-pre-platform v0.3.15 (*)\n│   ├── gpui-pre-ios v0.3.15 (*)\n│   ├── gpui-pre-linux v0.3.15\n│   │   └── gpui-pre-platform v0.3.15 (*)\n│   ├── gpui-pre-macos v0.3.15 (*)\n│   ├── gpui-pre-platform v0.3.15 (*)\n│   ├── gpui-pre-web v0.3.15\n│   │   ├── gpui-kit v0.12.0 (*)\n│   │   └── gpui-pre-platform v0.3.15 (*)\n│   ├── gpui-pre-wgpu v0.3.15\n│   │   ├── gpui-pre-linux v0.3.15 (*)\n│   │   └── gpui-pre-web v0.3.15 (*)\n│   └── gpui-pre-windows v0.3.15\n│       └── gpui-pre-platform v0.3.15 (*)\n├── gpui-pre-scheduler v0.3.15\n│   ├── gpui-pre v0.3.15 (*)\n│   ├── gpui-pre-macos v0.3.15 (*)\n│   ├── gpui-pre-web v0.3.15 (*)\n│   └── gpui-pre-windows v0.3.15 (*)\n└── screenbridge-ui v0.5.0 (${WORKSPACE}/crates/ui) (*)",
+      "package": "chrono",
+      "scope_group": "desktop_dependency_graph",
+      "scope_note": "At least one target=all normal/build reverse path reaches screenbridge-ui and the screenbridge client; this is dependency-graph presence, not proof of inclusion in every binary.",
+      "tree_sha256": "8452a0c7ced11b40011bbcfaee29003321f862747759d6fad9600913b280ba9e",
+      "version": "0.4.45"
+    },
+    {
+      "advisory_ids": [
+        "RUSTSEC-2024-0384"
+      ],
+      "dependency_tree_command": "cargo +1.100.1 tree --locked --offline --target all -i instant@0.1.13 -e normal,build",
+      "inverse_dependency_tree": "instant v0.1.13\n├── gpui-base v0.12.0\n│   ├── gpui-component v0.12.0\n│   │   └── gpui-kit v0.12.0\n│   │       └── screenbridge-ui v0.5.0 (${WORKSPACE}/crates/ui)\n│   │           └── screenbridge v0.5.0 (${WORKSPACE}/client)\n│   └── gpui-kit v0.12.0 (*)\n└── gpui-component v0.12.0 (*)",
+      "package": "instant",
+      "scope_group": "desktop_dependency_graph",
+      "scope_note": "At least one target=all normal/build reverse path reaches screenbridge-ui and the screenbridge client; this is dependency-graph presence, not proof of inclusion in every binary.",
+      "tree_sha256": "c86211b410913517c8898381a2583089ca3d4ab2b6c97ba6b6ff0e8b0f9a5116",
+      "version": "0.1.13"
+    },
+    {
+      "advisory_ids": [
+        "RUSTSEC-2024-0436"
+      ],
+      "dependency_tree_command": "cargo +1.100.1 tree --locked --offline --target all -i paste@1.0.15 -e normal,build",
+      "inverse_dependency_tree": "paste v1.0.15 (proc-macro)\n└── gpui-component v0.12.0\n    └── gpui-kit v0.12.0\n        └── screenbridge-ui v0.5.0 (${WORKSPACE}/crates/ui)\n            └── screenbridge v0.5.0 (${WORKSPACE}/client)",
+      "package": "paste",
+      "scope_group": "desktop_dependency_graph",
+      "scope_note": "At least one target=all normal/build reverse path reaches screenbridge-ui and the screenbridge client; this is dependency-graph presence, not proof of inclusion in every binary.",
+      "tree_sha256": "d042d81cc750de4f41fb2929ca05bf7c643551e664f638a7dc1adcc180c8f68c",
+      "version": "1.0.15"
+    },
+    {
+      "advisory_ids": [
+        "RUSTSEC-2026-0441"
+      ],
+      "dependency_tree_command": "cargo +1.100.1 tree --locked --offline --target all -i pin-utils@0.1.1 -e normal,build",
+      "inverse_dependency_tree": "pin-utils v0.1.1\n└── async-dnssd v0.5.1\n    └── sspi v0.23.0\n        └── ironrdp-connector v0.12.0\n            ├── ironrdp-async v0.12.0\n            │   ├── ironrdp-tokio v0.12.0\n            │   │   └── screenbridge-rdp-connector v0.1.0 (${WORKSPACE}/crates/rdp-connector)\n            │   └── screenbridge-rdp-connector v0.1.0 (${WORKSPACE}/crates/rdp-connector)\n            ├── ironrdp-tokio v0.12.0 (*)\n            └── screenbridge-rdp-connector v0.1.0 (${WORKSPACE}/crates/rdp-connector)",
+      "package": "pin-utils",
+      "scope_group": "rdp_candidate_only",
+      "scope_note": "Reverse path terminates in the separate screenbridge-rdp-connector workspace crate; this is not a shipped-client reachability claim.",
+      "tree_sha256": "e65bff3fb5b874c82916486e36c853027d9ae46ce747f40e13c2fd42ff23ec07",
+      "version": "0.1.1"
+    },
+    {
+      "advisory_ids": [
+        "RUSTSEC-2025-0134"
+      ],
+      "dependency_tree_command": "cargo +1.100.1 tree --locked --offline --target all -i rustls-pemfile@2.2.0 -e normal,build",
+      "inverse_dependency_tree": "rustls-pemfile v2.2.0\n└── gpui-pre-reqwest v0.12.15\n    └── gpui-kit-assets v0.12.0\n        ├── gpui-component v0.12.0\n        │   └── gpui-kit v0.12.0\n        │       └── screenbridge-ui v0.5.0 (${WORKSPACE}/crates/ui)\n        │           └── screenbridge v0.5.0 (${WORKSPACE}/client)\n        └── gpui-kit v0.12.0 (*)",
+      "package": "rustls-pemfile",
+      "scope_group": "desktop_dependency_graph",
+      "scope_note": "At least one target=all normal/build reverse path reaches screenbridge-ui and the screenbridge client; this is dependency-graph presence, not proof of inclusion in every binary.",
+      "tree_sha256": "0d6fc4933d14e319d97140ad70207e7395f61fcebec58c8e0b754a9d3fc42328",
+      "version": "2.2.0"
+    },
+    {
+      "advisory_ids": [
+        "RUSTSEC-2026-0192"
+      ],
+      "dependency_tree_command": "cargo +1.100.1 tree --locked --offline --target all -i ttf-parser@0.25.1 -e normal,build",
+      "inverse_dependency_tree": "ttf-parser v0.25.1\n├── fontdb v0.23.0\n│   └── cosmic-text v0.19.0\n│       └── gpui-pre-wgpu v0.3.15\n│           ├── gpui-pre-linux v0.3.15\n│           │   └── gpui-pre-platform v0.3.15\n│           │       └── gpui-kit v0.12.0\n│           │           └── screenbridge-ui v0.5.0 (${WORKSPACE}/crates/ui)\n│           │               └── screenbridge v0.5.0 (${WORKSPACE}/client)\n│           └── gpui-pre-web v0.3.15\n│               ├── gpui-kit v0.12.0 (*)\n│               └── gpui-pre-platform v0.3.15 (*)\n└── gpui-pre v0.3.15\n    ├── gpui-base v0.12.0\n    │   ├── gpui-component v0.12.0\n    │   │   └── gpui-kit v0.12.0 (*)\n    │   └── gpui-kit v0.12.0 (*)\n    ├── gpui-component v0.12.0 (*)\n    ├── gpui-kit v0.12.0 (*)\n    ├── gpui-kit-assets v0.12.0\n    │   ├── gpui-component v0.12.0 (*)\n    │   └── gpui-kit v0.12.0 (*)\n    ├── gpui-pre-apple v0.3.15\n    │   ├── gpui-pre-ios v0.3.15\n    │   │   └── gpui-pre-platform v0.3.15 (*)\n    │   └── gpui-pre-macos v0.3.15\n    │       └── gpui-pre-platform v0.3.15 (*)\n    ├── gpui-pre-ios v0.3.15 (*)\n    ├── gpui-pre-linux v0.3.15 (*)\n    ├── gpui-pre-macos v0.3.15 (*)\n    ├── gpui-pre-platform v0.3.15 (*)\n    ├── gpui-pre-web v0.3.15 (*)\n    ├── gpui-pre-wgpu v0.3.15 (*)\n    └── gpui-pre-windows v0.3.15\n        └── gpui-pre-platform v0.3.15 (*)",
+      "package": "ttf-parser",
+      "scope_group": "desktop_dependency_graph",
+      "scope_note": "At least one target=all normal/build reverse path reaches screenbridge-ui and the screenbridge client; this is dependency-graph presence, not proof of inclusion in every binary.",
+      "tree_sha256": "97aae3056543099bd17a306d8884f305293fb2a143bf50af61a7abfbf240292d",
+      "version": "0.25.1"
+    },
+    {
+      "advisory_ids": [
+        "RUSTSEC-2026-0371"
+      ],
+      "dependency_tree_command": "cargo +1.100.1 tree --locked --offline --target all -i zbus_names@4.3.5 -e normal,build",
+      "inverse_dependency_tree": "zbus_names v4.3.5\n├── atspi-common v0.13.0\n│   ├── accesskit_atspi_common v0.21.1\n│   │   └── accesskit_unix v0.24.1\n│   │       └── gpui-pre-linux v0.3.15\n│   │           └── gpui-pre-platform v0.3.15\n│   │               └── gpui-kit v0.12.0\n│   │                   └── screenbridge-ui v0.5.0 (${WORKSPACE}/crates/ui)\n│   │                       └── screenbridge v0.5.0 (${WORKSPACE}/client)\n│   ├── atspi v0.29.0\n│   │   └── accesskit_unix v0.24.1 (*)\n│   └── atspi-proxies v0.13.0\n│       └── atspi v0.29.0 (*)\n├── zbus v5.19.0\n│   ├── accesskit_unix v0.24.1 (*)\n│   ├── ashpd v0.13.13\n│   │   ├── gpui-base v0.12.0\n│   │   │   ├── gpui-component v0.12.0\n│   │   │   │   └── gpui-kit v0.12.0 (*)\n│   │   │   └── gpui-kit v0.12.0 (*)\n│   │   ├── gpui-pre-linux v0.3.15 (*)\n│   │   └── oo7 v0.6.0\n│   │       └── gpui-pre-linux v0.3.15 (*)\n│   ├── atspi-common v0.13.0 (*)\n│   ├── atspi-proxies v0.13.0 (*)\n│   └── oo7 v0.6.0 (*)\n├── zbus_macros v5.19.0 (proc-macro)\n│   ├── oo7 v0.6.0 (*)\n│   └── zbus v5.19.0 (*)\n└── zbus_xml v5.2.1\n    ├── zbus-lockstep v0.5.2\n    │   ├── atspi-common v0.13.0 (*)\n    │   └── zbus-lockstep-macros v0.5.2 (proc-macro)\n    │       └── atspi-common v0.13.0 (*)\n    └── zbus-lockstep-macros v0.5.2 (proc-macro) (*)",
+      "package": "zbus_names",
+      "scope_group": "desktop_dependency_graph",
+      "scope_note": "At least one target=all normal/build reverse path reaches screenbridge-ui and the screenbridge client; this is dependency-graph presence, not proof of inclusion in every binary.",
+      "tree_sha256": "6a1e859f1f3ade29d0a3568146603d816b532c2ee02328da479083297105aeaf",
+      "version": "4.3.5"
+    },
+    {
+      "advisory_ids": [
+        "RUSTSEC-2026-0370"
+      ],
+      "dependency_tree_command": "cargo +1.100.1 tree --locked --offline --target all -i zvariant@5.15.1 -e normal,build",
+      "inverse_dependency_tree": "zvariant v5.15.1\n├── zbus-lockstep-macros v0.5.2 (proc-macro)\n│   └── atspi-common v0.13.0\n│       ├── accesskit_atspi_common v0.21.1\n│       │   └── accesskit_unix v0.24.1\n│       │       └── gpui-pre-linux v0.3.15\n│       │           └── gpui-pre-platform v0.3.15\n│       │               └── gpui-kit v0.12.0\n│       │                   └── screenbridge-ui v0.5.0 (${WORKSPACE}/crates/ui)\n│       │                       └── screenbridge v0.5.0 (${WORKSPACE}/client)\n│       ├── atspi v0.29.0\n│       │   └── accesskit_unix v0.24.1 (*)\n│       └── atspi-proxies v0.13.0\n│           └── atspi v0.29.0 (*)\n├── zbus_macros v5.19.0 (proc-macro)\n│   ├── oo7 v0.6.0\n│   │   └── gpui-pre-linux v0.3.15 (*)\n│   └── zbus v5.19.0\n│       ├── accesskit_unix v0.24.1 (*)\n│       ├── ashpd v0.13.13\n│       │   ├── gpui-base v0.12.0\n│       │   │   ├── gpui-component v0.12.0\n│       │   │   │   └── gpui-kit v0.12.0 (*)\n│       │   │   └── gpui-kit v0.12.0 (*)\n│       │   ├── gpui-pre-linux v0.3.15 (*)\n│       │   └── oo7 v0.6.0 (*)\n│       ├── atspi-common v0.13.0 (*)\n│       ├── atspi-proxies v0.13.0 (*)\n│       └── oo7 v0.6.0 (*)\n└── zbus_names v4.3.5\n    ├── atspi-common v0.13.0 (*)\n    ├── zbus v5.19.0 (*)\n    ├── zbus_macros v5.19.0 (proc-macro) (*)\n    └── zbus_xml v5.2.1\n        ├── zbus-lockstep v0.5.2\n        │   ├── atspi-common v0.13.0 (*)\n        │   └── zbus-lockstep-macros v0.5.2 (proc-macro) (*)\n        └── zbus-lockstep-macros v0.5.2 (proc-macro) (*)\n\nzvariant v5.15.1\n├── accesskit_atspi_common v0.21.1 (*)\n├── atspi-common v0.13.0 (*)\n├── oo7 v0.6.0 (*)\n├── zbus v5.19.0 (*)\n├── zbus-lockstep v0.5.2 (*)\n└── zbus_xml v5.2.1 (*)",
+      "package": "zvariant",
+      "scope_group": "desktop_dependency_graph",
+      "scope_note": "At least one target=all normal/build reverse path reaches screenbridge-ui and the screenbridge client; this is dependency-graph presence, not proof of inclusion in every binary.",
+      "tree_sha256": "0fe4c241a52e0e37c6fa498cdec2ad816778c65c147073a6272f8ca4f397039a",
+      "version": "5.15.1"
+    },
+    {
+      "advisory_ids": [
+        "RUSTSEC-2026-0372"
+      ],
+      "dependency_tree_command": "cargo +1.100.1 tree --locked --offline --target all -i zvariant_derive@5.15.1 -e normal,build",
+      "inverse_dependency_tree": "zvariant_derive v5.15.1 (proc-macro)\n├── zvariant v5.15.1\n│   ├── zbus-lockstep-macros v0.5.2 (proc-macro)\n│   │   └── atspi-common v0.13.0\n│   │       ├── accesskit_atspi_common v0.21.1\n│   │       │   └── accesskit_unix v0.24.1\n│   │       │       └── gpui-pre-linux v0.3.15\n│   │       │           └── gpui-pre-platform v0.3.15\n│   │       │               └── gpui-kit v0.12.0\n│   │       │                   └── screenbridge-ui v0.5.0 (${WORKSPACE}/crates/ui)\n│   │       │                       └── screenbridge v0.5.0 (${WORKSPACE}/client)\n│   │       ├── atspi v0.29.0\n│   │       │   └── accesskit_unix v0.24.1 (*)\n│   │       └── atspi-proxies v0.13.0\n│   │           └── atspi v0.29.0 (*)\n│   ├── zbus_macros v5.19.0 (proc-macro)\n│   │   ├── oo7 v0.6.0\n│   │   │   └── gpui-pre-linux v0.3.15 (*)\n│   │   └── zbus v5.19.0\n│   │       ├── accesskit_unix v0.24.1 (*)\n│   │       ├── ashpd v0.13.13\n│   │       │   ├── gpui-base v0.12.0\n│   │       │   │   ├── gpui-component v0.12.0\n│   │       │   │   │   └── gpui-kit v0.12.0 (*)\n│   │       │   │   └── gpui-kit v0.12.0 (*)\n│   │       │   ├── gpui-pre-linux v0.3.15 (*)\n│   │       │   └── oo7 v0.6.0 (*)\n│   │       ├── atspi-common v0.13.0 (*)\n│   │       ├── atspi-proxies v0.13.0 (*)\n│   │       └── oo7 v0.6.0 (*)\n│   └── zbus_names v4.3.5\n│       ├── atspi-common v0.13.0 (*)\n│       ├── zbus v5.19.0 (*)\n│       ├── zbus_macros v5.19.0 (proc-macro) (*)\n│       └── zbus_xml v5.2.1\n│           ├── zbus-lockstep v0.5.2\n│           │   ├── atspi-common v0.13.0 (*)\n│           │   └── zbus-lockstep-macros v0.5.2 (proc-macro) (*)\n│           └── zbus-lockstep-macros v0.5.2 (proc-macro) (*)\n└── zvariant v5.15.1\n    ├── accesskit_atspi_common v0.21.1 (*)\n    ├── atspi-common v0.13.0 (*)\n    ├── oo7 v0.6.0 (*)\n    ├── zbus v5.19.0 (*)\n    ├── zbus-lockstep v0.5.2 (*)\n    └── zbus_xml v5.2.1 (*)",
+      "package": "zvariant_derive",
+      "scope_group": "desktop_dependency_graph",
+      "scope_note": "At least one target=all normal/build reverse path reaches screenbridge-ui and the screenbridge client; this is dependency-graph presence, not proof of inclusion in every binary.",
+      "tree_sha256": "d7c774e40e1a5a0908262b0500f7108525d4da6816382b589701981c487d8a1e",
+      "version": "5.15.1"
+    },
+    {
+      "advisory_ids": [
+        "RUSTSEC-2026-0574",
+        "RUSTSEC-2026-0575",
+        "RUSTSEC-2026-0576",
+        "RUSTSEC-2026-0577",
+        "RUSTSEC-2026-0578",
+        "RUSTSEC-2026-0579",
+        "RUSTSEC-2026-0580",
+        "RUSTSEC-2026-0581",
+        "RUSTSEC-2026-0582"
+      ],
+      "dependency_tree_command": "cargo +1.100.1 tree --locked --offline --target all -i heapless@0.7.17 -e normal,build",
+      "inverse_dependency_tree": "heapless v0.7.17\n└── iso7816 v0.1.4\n    └── winscard v0.4.0\n        └── sspi v0.23.0\n            └── ironrdp-connector v0.12.0\n                ├── ironrdp-async v0.12.0\n                │   ├── ironrdp-tokio v0.12.0\n                │   │   └── screenbridge-rdp-connector v0.1.0 (${WORKSPACE}/crates/rdp-connector)\n                │   └── screenbridge-rdp-connector v0.1.0 (${WORKSPACE}/crates/rdp-connector)\n                ├── ironrdp-tokio v0.12.0 (*)\n                └── screenbridge-rdp-connector v0.1.0 (${WORKSPACE}/crates/rdp-connector)",
+      "package": "heapless",
+      "scope_group": "rdp_candidate_only",
+      "scope_note": "Reverse path terminates in the separate screenbridge-rdp-connector workspace crate; this is not a shipped-client reachability claim.",
+      "tree_sha256": "9aa2c932d7e405f50747ca8e824c2fd73f619d2fa7b575aeafe9ce3e39a1709d",
+      "version": "0.7.17"
+    }
+  ],
+  "schema": "screenbridge.rustsec-maintenance-soundness-dependency-paths.v1",
+  "scope": "locked Cargo workspace normal/build dependency reverse paths; all target triples; no advisory suppression or applicability disposition",
+  "summary": {
+    "desktop_dependency_graph_package_versions": 8,
+    "rdp_candidate_only_package_versions": 3,
+    "unique_package_versions": 11,
+    "unmaintained_advisory_findings": 10,
+    "unsound_advisory_findings": 9
+  }
+}

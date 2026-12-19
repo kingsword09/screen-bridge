@@ -46,6 +46,8 @@ final class ScreenCapture: NSObject, SCStreamOutput, SCStreamDelegate {
     var onResumed: (() -> Void)?
     /// The stream was stopped from the system's screen-sharing menu: don't start it again.
     var onStoppedByUser: (() -> Void)?
+    /// A dedicated RDP stream ends its session on capture failure instead of restarting unattended.
+    var onCaptureFailure: (() -> Void)?
 
     struct IntervalStats {
         let frames: Int
@@ -140,7 +142,7 @@ final class ScreenCapture: NSObject, SCStreamOutput, SCStreamDelegate {
         return result
     }
 
-    func start(display: SCDisplay, width: Int, height: Int, fps: Int, showCursor: Bool, audio: Bool = false, chroma444: Bool = false) throws {
+    func start(display: SCDisplay, width: Int, height: Int, fps: Int, showCursor: Bool, audio: Bool = false, chroma444: Bool = false, forceBGRA: Bool = false) throws {
         let hz = displayRefreshRate(display.displayID)
         let clampedFps = max(10, fps)
         let useFractional = Self.needsFractionalPacing(targetFps: clampedFps, displayHz: hz)
@@ -214,7 +216,9 @@ final class ScreenCapture: NSObject, SCStreamOutput, SCStreamDelegate {
 
         let s: SCStream
         let cfg: SCStreamConfiguration
-        if chroma444 {
+        if forceBGRA {
+            (s, cfg) = try attemptStart(kCVPixelFormatType_32BGRA)
+        } else if chroma444 {
             do {
                 (s, cfg) = try attemptStart(kCVPixelFormatType_444YpCbCr8BiPlanarVideoRange)
             } catch {
@@ -504,6 +508,10 @@ final class ScreenCapture: NSObject, SCStreamOutput, SCStreamDelegate {
         lastFrameArrivalUs = 0
         let epoch = sessionEpoch
         lock.unlock()
+        if let onCaptureFailure {
+            onCaptureFailure()
+            return
+        }
         if code == SCStreamError.Code.userStopped.rawValue {
             log("capture stopped from the screen-sharing menu (\(error.localizedDescription))")
             onStoppedByUser?()

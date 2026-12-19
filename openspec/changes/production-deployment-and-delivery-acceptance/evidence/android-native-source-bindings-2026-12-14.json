@@ -1,0 +1,211 @@
+{
+  "schema": "screenbridge.android-apk-native-source-bindings",
+  "schema_version": 1,
+  "captured_at_utc": "2026-12-13T17:34:35Z",
+  "native_library_count": 4,
+  "all_packaged_native_libraries_exactly_mapped": true,
+  "package_inventory_sha256": [
+    {
+      "build_type": "debug",
+      "sha256": "0c70a1bdb89d4f1db430cc3cb998c88b7ea42ffec34146ccb947e772d482d8bd"
+    },
+    {
+      "build_type": "release",
+      "sha256": "47d3738a922d5eb907681893a363612fc10f54f90f24061ebf02d41d21d0814e"
+    }
+  ],
+  "gradle_inventory_sha256": "1d8f2d00dbb013af0a17779ab6efb2660ad06dcb4d69664a01c92c8dc373987f",
+  "rust_scope_sha256": {
+    "aarch64-linux-android": "4c13e3098a8857d8522538778e250f19024ceb1a76a00e00b78c5d1e234567a3",
+    "x86_64-linux-android": "f1ec3d1ed7fb65e79f0d2bb4598e32d40bafd7b84b4be78e5d8e30c5d3c42933"
+  },
+  "rust_spdx_sha256": {
+    "aarch64-linux-android": "33aaaf5e5df8448026ef136317c814760412d65c6f5759d89c71f093186ad78d",
+    "x86_64-linux-android": "9d5272476628d5c533c7d85ab3db04927c91540bff137639d59c2acc1f5c8a1a"
+  },
+  "mapper_tool_sha256": "62afce888e87d244100a016df78ec9cf61892cde336101f79710bbb2ca97b0be",
+  "native_libraries": [
+    {
+      "apk_native_path": "lib/arm64-v8a/libandroidx.graphics.path.so",
+      "sha256": "17ee8d0a8f3c2a7b7b2f0b4e1a93c09e4fbdd1c9bfb335fee238c2767c2c03c1",
+      "abi": "arm64-v8a",
+      "occurrences": [
+        {
+          "build_type": "debug",
+          "variant": "agent",
+          "apk_sha256": "baa87a60c85504f53fe38fc832479af414082a0a2ee2ece46d252080a29ae719"
+        },
+        {
+          "build_type": "debug",
+          "variant": "controller",
+          "apk_sha256": "8b9681d3a981982a1a3ab892af8354bef56e3ef5d017d21dee5d73c960c8e613"
+        },
+        {
+          "build_type": "release",
+          "variant": "agent",
+          "apk_sha256": "a1f4ced9636cb97ff9036884b66e8f6c70cb655b7acb8595f94160269abfc929"
+        },
+        {
+          "build_type": "release",
+          "variant": "controller",
+          "apk_sha256": "23f0df73662dbe75cb1493fa7fa02f386b19dee6736da466ebedcb40c1925d86"
+        }
+      ],
+      "exact_hash_origins": [
+        {
+          "origin_kind": "gradle_runtime_aar_exact_member_hash",
+          "group": "androidx.graphics",
+          "name": "graphics-path",
+          "version": "1.1.0",
+          "aar_artifact": "graphics-path-1.1.0.aar",
+          "aar_sha256": "d031370d45ba4129a175fe9de913328a512b01a3c267e0eaf6b9b759f35842ae",
+          "aar_member": "jni/arm64-v8a/libandroidx.graphics.path.so",
+          "member_sha256": "17ee8d0a8f3c2a7b7b2f0b4e1a93c09e4fbdd1c9bfb335fee238c2767c2c03c1",
+          "license_metadata": {
+            "status": "declared",
+            "licenses": [
+              {
+                "name": "The Apache Software License, Version 2.0",
+                "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+              }
+            ],
+            "pom_sha256": "5f190798b00fe8fd49887962f2f9b7aab4315491f9087d8935449399bedbd3de",
+            "metadata_source": "local_gradle_metadata_cache"
+          }
+        }
+      ]
+    },
+    {
+      "apk_native_path": "lib/arm64-v8a/libscreenbridge_mobile.so",
+      "sha256": "0e585fe1417e78cc78105000afb25992d8d47cf5033cf1dac37441725cbe7b5e",
+      "abi": "arm64-v8a",
+      "occurrences": [
+        {
+          "build_type": "debug",
+          "variant": "agent",
+          "apk_sha256": "baa87a60c85504f53fe38fc832479af414082a0a2ee2ece46d252080a29ae719"
+        },
+        {
+          "build_type": "debug",
+          "variant": "controller",
+          "apk_sha256": "8b9681d3a981982a1a3ab892af8354bef56e3ef5d017d21dee5d73c960c8e613"
+        },
+        {
+          "build_type": "release",
+          "variant": "agent",
+          "apk_sha256": "a1f4ced9636cb97ff9036884b66e8f6c70cb655b7acb8595f94160269abfc929"
+        },
+        {
+          "build_type": "release",
+          "variant": "controller",
+          "apk_sha256": "23f0df73662dbe75cb1493fa7fa02f386b19dee6736da466ebedcb40c1925d86"
+        }
+      ],
+      "exact_hash_origins": [
+        {
+          "origin_kind": "rust_target_source_inventory_artifact_hash",
+          "target": "aarch64-linux-android",
+          "artifact_sha256": "0e585fe1417e78cc78105000afb25992d8d47cf5033cf1dac37441725cbe7b5e",
+          "cargo_lock_sha256": "97fa1f7c2abc22d51286c2061e75611fb67bbd6c655619eecedc4d2e199fa91f",
+          "source_package_count": 278,
+          "toolchain": "rustup-1.97.1",
+          "source_inventory_scope": "partial_rust_source_graph"
+        }
+      ]
+    },
+    {
+      "apk_native_path": "lib/x86_64/libandroidx.graphics.path.so",
+      "sha256": "c48fe70862aae15ba6fdb173d31a0285b3ae7ae2588f5d724f8d502a2208364c",
+      "abi": "x86_64",
+      "occurrences": [
+        {
+          "build_type": "debug",
+          "variant": "agent",
+          "apk_sha256": "baa87a60c85504f53fe38fc832479af414082a0a2ee2ece46d252080a29ae719"
+        },
+        {
+          "build_type": "debug",
+          "variant": "controller",
+          "apk_sha256": "8b9681d3a981982a1a3ab892af8354bef56e3ef5d017d21dee5d73c960c8e613"
+        },
+        {
+          "build_type": "release",
+          "variant": "agent",
+          "apk_sha256": "a1f4ced9636cb97ff9036884b66e8f6c70cb655b7acb8595f94160269abfc929"
+        },
+        {
+          "build_type": "release",
+          "variant": "controller",
+          "apk_sha256": "23f0df73662dbe75cb1493fa7fa02f386b19dee6736da466ebedcb40c1925d86"
+        }
+      ],
+      "exact_hash_origins": [
+        {
+          "origin_kind": "gradle_runtime_aar_exact_member_hash",
+          "group": "androidx.graphics",
+          "name": "graphics-path",
+          "version": "1.1.0",
+          "aar_artifact": "graphics-path-1.1.0.aar",
+          "aar_sha256": "d031370d45ba4129a175fe9de913328a512b01a3c267e0eaf6b9b759f35842ae",
+          "aar_member": "jni/x86_64/libandroidx.graphics.path.so",
+          "member_sha256": "c48fe70862aae15ba6fdb173d31a0285b3ae7ae2588f5d724f8d502a2208364c",
+          "license_metadata": {
+            "status": "declared",
+            "licenses": [
+              {
+                "name": "The Apache Software License, Version 2.0",
+                "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+              }
+            ],
+            "pom_sha256": "5f190798b00fe8fd49887962f2f9b7aab4315491f9087d8935449399bedbd3de",
+            "metadata_source": "local_gradle_metadata_cache"
+          }
+        }
+      ]
+    },
+    {
+      "apk_native_path": "lib/x86_64/libscreenbridge_mobile.so",
+      "sha256": "0f4875ff069df2ea3b94edfb4a2012b6bd7291970a2b30fc96e0b447a76ebddd",
+      "abi": "x86_64",
+      "occurrences": [
+        {
+          "build_type": "debug",
+          "variant": "agent",
+          "apk_sha256": "baa87a60c85504f53fe38fc832479af414082a0a2ee2ece46d252080a29ae719"
+        },
+        {
+          "build_type": "debug",
+          "variant": "controller",
+          "apk_sha256": "8b9681d3a981982a1a3ab892af8354bef56e3ef5d017d21dee5d73c960c8e613"
+        },
+        {
+          "build_type": "release",
+          "variant": "agent",
+          "apk_sha256": "a1f4ced9636cb97ff9036884b66e8f6c70cb655b7acb8595f94160269abfc929"
+        },
+        {
+          "build_type": "release",
+          "variant": "controller",
+          "apk_sha256": "23f0df73662dbe75cb1493fa7fa02f386b19dee6736da466ebedcb40c1925d86"
+        }
+      ],
+      "exact_hash_origins": [
+        {
+          "origin_kind": "rust_target_source_inventory_artifact_hash",
+          "target": "x86_64-linux-android",
+          "artifact_sha256": "0f4875ff069df2ea3b94edfb4a2012b6bd7291970a2b30fc96e0b447a76ebddd",
+          "cargo_lock_sha256": "97fa1f7c2abc22d51286c2061e75611fb67bbd6c655619eecedc4d2e199fa91f",
+          "source_package_count": 278,
+          "toolchain": "rustup-1.97.1",
+          "source_inventory_scope": "partial_rust_source_graph"
+        }
+      ]
+    }
+  ],
+  "limits": [
+    "Exact native-library hashes map to a collected Rust target artifact or to a member of a SHA-256-verified selected Gradle runtime AAR.",
+    "Maven license values are publisher declarations only and artifact-cache hashes do not authenticate initial upstream provenance.",
+    "This does not map classes.dex, resources, Android SDK/framework components, or the complete APK to source packages.",
+    "This is not APK signature verification, a complete SBOM, license approval, or an independent security review."
+  ]
+}

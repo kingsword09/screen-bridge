@@ -14,6 +14,9 @@ data class MobileControlPrefs(
     val keepScreenOn: Boolean = true,
     /** Landscape: the quick rail is folded into a small handle on the right edge. */
     val quickRailCollapsed: Boolean = false,
+    val macGestures: Boolean = false,
+    val macThreeFingerDrag: Boolean = false,
+    val macSwipePages: Boolean = false,
 )
 
 class MobilePrefsStore(context: Context) {
@@ -51,6 +54,9 @@ class MobilePrefsStore(context: Context) {
         hapticFeedback = prefs.getBoolean(KEY_HAPTIC, true),
         keepScreenOn = prefs.getBoolean(KEY_KEEP_SCREEN_ON, true),
         quickRailCollapsed = prefs.getBoolean(KEY_QUICK_RAIL_COLLAPSED, false),
+        macGestures = prefs.getBoolean(KEY_MAC_GESTURES, false),
+        macThreeFingerDrag = prefs.getBoolean(KEY_MAC_DRAG, false),
+        macSwipePages = prefs.getBoolean(KEY_MAC_PAGES, false),
     )
 
     fun save(value: MobileControlPrefs) {
@@ -61,10 +67,16 @@ class MobilePrefsStore(context: Context) {
             .putBoolean(KEY_HAPTIC, value.hapticFeedback)
             .putBoolean(KEY_KEEP_SCREEN_ON, value.keepScreenOn)
             .putBoolean(KEY_QUICK_RAIL_COLLAPSED, value.quickRailCollapsed)
+            .putBoolean(KEY_MAC_GESTURES, value.macGestures)
+            .putBoolean(KEY_MAC_DRAG, value.macThreeFingerDrag)
+            .putBoolean(KEY_MAC_PAGES, value.macSwipePages)
             .apply()
     }
 
     companion object {
+        private const val KEY_MAC_GESTURES = "mac_gestures"
+        private const val KEY_MAC_DRAG = "mac_three_finger_drag"
+        private const val KEY_MAC_PAGES = "mac_swipe_pages"
         private const val KEY_TOUCH_MODE = "touch_mode"
         private const val KEY_SENSITIVITY = "sensitivity"
         private const val KEY_NATURAL_SCROLL = "natural_scroll"

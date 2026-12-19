@@ -227,6 +227,14 @@ final class InputInjector {
         ev.post(tap: .cgSessionEventTap)
     }
 
+    private var gestures = MacTrackpad()
+
+    func trackpad(_ packet: MacTrackpad.Packet) {
+        RemoteActivity.poke()
+        lock.lock(); defer { lock.unlock() }
+        gestures.receive(packet, source: source, flags: modifiers)
+    }
+
     private var keyDiag = 0
 
     func key(scancode: UInt16, down: Bool, isRepeat: Bool) {
@@ -262,6 +270,17 @@ final class InputInjector {
         ev.post(tap: .cghidEventTap)
     }
 
+    /// Injects an RDP Unicode keyboard unit while preserving the same permission and event source.
+    func unicode(_ unit: UInt16, down: Bool) {
+        RemoteActivity.poke()
+        lock.lock(); defer { lock.unlock() }
+        guard let ev = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: down) else { return }
+        var character = unit
+        ev.keyboardSetUnicodeString(stringLength: 1, unicodeString: &character)
+        applyModifiersLocked(to: ev)
+        ev.post(tap: .cghidEventTap)
+    }
+
     /// ⌘V where the focus is: files the viewer pasted are on the pasteboard by now. The viewer
     /// kept its V to itself; Command may still be held or not, the key carries it either way.
     func paste() {
@@ -280,6 +299,7 @@ final class InputInjector {
     /// cannot interleave `.mouseMoved` before `.leftMouseUp`.
     func releaseAll() {
         lock.lock(); defer { lock.unlock() }
+        gestures.cancel(source: source, flags: modifiers)
         let pos = lastPos
         let heldButtons = Array(activePresses)
         for (b, press) in heldButtons {

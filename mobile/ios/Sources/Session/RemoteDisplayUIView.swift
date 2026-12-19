@@ -109,6 +109,7 @@ final class RemoteDisplayUIView: UIView, UIGestureRecognizerDelegate, UIPointerI
     private var isSoftKeyboardPresented = false
 
     // Gesture recognizers
+    private let macTrackpad = MacTrackpadRecognizer(target: nil, action: nil)
     private var trackpadPanGR: UIPanGestureRecognizer!
     private var singleTapGR: UITapGestureRecognizer!
     private var doubleTapGR: UITapGestureRecognizer!
@@ -170,14 +171,22 @@ final class RemoteDisplayUIView: UIView, UIGestureRecognizerDelegate, UIPointerI
 
         setupGestures()
         setupViewModelHooks()
+        NotificationCenter.default.addObserver(self, selector: #selector(cancelMacTrackpad),
+                                               name: UIApplication.willResignActiveNotification, object: nil)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     override var canBecomeFirstResponder: Bool { true }
 
+    // Keep three-finger swipes on the remote surface out of UIKit's edit/undo gestures.
+    override var editingInteractionConfiguration: UIEditingInteractionConfiguration {
+        macTrackpad.isEnabled ? .none : super.editingInteractionConfiguration
+    }
+
     override func didMoveToWindow() {
         super.didMoveToWindow()
+        if window == nil { cancelMacTrackpad() }
         if window != nil && !viewModel.showKeyboard {
             becomeFirstResponder()
         }
@@ -217,7 +226,16 @@ final class RemoteDisplayUIView: UIView, UIGestureRecognizerDelegate, UIPointerI
         trackpadPanGR.isEnabled = !isDirect
         doubleTapDragGR.isEnabled = !isDirect
         holdDragGR.isEnabled = !isDirect
-        threeFingerTapGR.isEnabled = !isDirect
+        let prefs = vm.mobilePrefs.macGestures
+        let enhanced = !isDirect && !vm.gameMode && !vm.isReconnecting && vm.info.macTrackpad && prefs.enabled
+        var flags: UInt8 = vm.mobilePrefs.naturalScroll ? 1 : 0
+        if prefs.threeFingerDrag { flags |= 2 }
+        if prefs.swipePages { flags |= 4 }
+        macTrackpad.configure(session: enhanced ? vm.session : nil, flags: flags)
+        twoFingerPanGR.isEnabled = !enhanced
+        pinchGR.isEnabled = !enhanced
+        twoFingerTapGR.isEnabled = !enhanced
+        threeFingerTapGR.isEnabled = !isDirect && !enhanced
         doubleTapGR.isEnabled = !isDirect
         singleTapGR.isEnabled = !isDirect
 
@@ -474,8 +492,25 @@ final class RemoteDisplayUIView: UIView, UIGestureRecognizerDelegate, UIPointerI
 
     // MARK: - Gestures Setup
 
+    @objc private func cancelMacTrackpad() {
+        macTrackpad.cancelInput()
+    }
+
     private func setupGestures() {
         let directTouch = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
+
+        macTrackpad.isEnabled = false
+        macTrackpad.allowedTouchTypes = directTouch
+        macTrackpad.onButton = { [weak self] button, down in
+            guard let self else { return }
+            let (x, y) = self.currentCursorPair()
+            self.viewModel.session.mouseButton(button, down: down, x, y)
+        }
+        macTrackpad.onDrag = { [weak self] delta, dt in
+            self?.moveCursorByTrackpadDelta(delta, dtSeconds: dt)
+        }
+        macTrackpad.onHaptic = { [weak self] in self?.viewModel.triggerLightHaptic() }
+        addGestureRecognizer(macTrackpad)
 
         // Trackpad: 1-finger pan moves cursor
         trackpadPanGR = UIPanGestureRecognizer(target: self, action: #selector(handleTrackpadPan(_:)))
@@ -1053,6 +1088,7 @@ final class RemoteDisplayUIView: UIView, UIGestureRecognizerDelegate, UIPointerI
     }
 
     private func releaseAllHardwareKeys() {
+        cancelMacTrackpad()
         for sc in pressedHardwareKeys {
             viewModel.session.key(sc, down: false)
         }

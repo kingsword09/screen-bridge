@@ -211,6 +211,11 @@ final class ViewerController: NSObject, NSWindowDelegate, NSMenuDelegate {
     private var statsTimer: Timer?
     private var lastStats = (time: UInt64(0), bytes: 0, frames: 0)
     private var lastStatsText = ""
+    // Opt-in local measurement only. The report never includes peer names, addresses, credentials,
+    // pixels or filenames, and distinguishes layer submission from physical display.
+    private let benchmarkEnabled = ProcessInfo.processInfo.environment["SCREENBRIDGE_VIEWER_BENCHMARK"] == "1"
+    private let benchmarkStartedUs = Clock.nowUs()
+    private var benchmarkFirstReadyMs: Double?
     private var visible = true
     private var closed = false
     private var scrollAcc = (x: 0.0, y: 0.0)
@@ -1179,7 +1184,34 @@ final class ViewerController: NSObject, NSWindowDelegate, NSMenuDelegate {
         let fps = Double(max(0, st.frames - lastStats.frames)) / dt
         let mbps = Double(max(0, st.bytes - lastStats.bytes)) * 8 / dt / 1e6
         lastStats = (now, st.bytes, st.frames)
-        _ = renderer.takeShown()
+        let (submittedFrames, decodeFailures) = renderer.takeShown()
+        if benchmarkEnabled {
+            var report: [String: Any] = [
+                "event": "viewer_benchmark",
+                "scope": "native_viewer_local_observation",
+                "elapsed_ms": Double(now &- benchmarkStartedUs) / 1000,
+                "received_frames_total": st.frames,
+                "received_bytes_total": st.bytes,
+                "layer_submitted_frames_interval": submittedFrames,
+                "decoder_failures_total": decodeFailures,
+                "window_visible": window.isVisible && !window.isMiniaturized,
+                "displayed_frames": "unmeasured",
+                "capture_to_display_ms": "unmeasured",
+            ]
+            if #available(macOS 14.4, *) {
+                let ready = renderer.layer.isReadyForDisplay
+                report["layer_ready_for_display"] = ready
+                if ready && benchmarkFirstReadyMs == nil {
+                    benchmarkFirstReadyMs = Double(now &- benchmarkStartedUs) / 1000
+                }
+                report["first_layer_ready_observed_ms"] = benchmarkFirstReadyMs
+                report["readiness_sample_interval_ms"] = 1000
+            } else {
+                report["layer_ready_for_display"] = "unmeasured_on_this_os"
+            }
+            if let data = try? JSONSerialization.data(withJSONObject: report, options: [.sortedKeys]),
+               let text = String(data: data, encoding: .utf8) { print(text) }
+        }
 
         let w = Int(view.streamSize.width)
         let h = Int(view.streamSize.height)

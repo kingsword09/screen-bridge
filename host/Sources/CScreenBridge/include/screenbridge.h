@@ -11,6 +11,7 @@
 
 typedef struct ScreenBridgeNet ScreenBridgeNet;
 typedef struct ScreenBridgeSecureHostConn ScreenBridgeSecureHostConn;
+typedef struct ScreenBridgeRdpDesktop ScreenBridgeRdpDesktop;
 
 enum {
     SCREENBRIDGE_EV_CURSOR_SHAPE = 1,  // a=id b=hot_x c=hot_y d=w e=h, data = straight-alpha BGRA
@@ -98,6 +99,8 @@ char *screenbridge_viewer_offer_files(uint64_t viewer, const char *paths_json);
 void screenbridge_viewer_clear_files(uint64_t viewer);
 /// Opens (or replaces) viewer `viewer`'s file connection directly (for standalone sessions / selftest).
 bool screenbridge_viewer_file_connect(uint64_t viewer, const char *host, uint16_t port, uint32_t token, char **err);
+/// Associates file-transfer events and secure file links with the viewer's active ScreenBridge session.
+void screenbridge_viewer_bind_net(uint64_t viewer, const ScreenBridgeNet *h);
 /// Closes viewer `viewer`'s file connection and clears its ClipShelf.
 void screenbridge_viewer_file_close(uint64_t viewer);
 
@@ -143,9 +146,57 @@ bool screenbridge_host_files_cancel_recv(uint32_t token);
 /// Host: sends a notice text to the viewer over the file connection.
 void screenbridge_host_notice(uint32_t token, const char *text);
 
+/// macOS RDP desktop bridge. Start only after RDP NLA has authenticated.
+/// Permissions bitmask: bit 0 Screen Recording, bit 1 Accessibility, bit 2 Post Events.
+uint32_t ls_rdp_desktop_permissions(void);
+void ls_rdp_desktop_request_permissions(void);
+bool ls_rdp_desktop_size(uint32_t *width, uint32_t *height);
+ScreenBridgeRdpDesktop *ls_rdp_desktop_create(void);
+bool ls_rdp_desktop_healthy(const ScreenBridgeRdpDesktop *desktop);
+ScreenBridgeRdpDesktop *ls_rdp_desktop_start(ScreenBridgeRdpDesktop *desktop, uint32_t *width, uint32_t *height, char **err);
+/// Copies a newer packed BGRA frame into caller-owned memory. `length` is always set to required bytes.
+bool ls_rdp_desktop_copy_frame(const ScreenBridgeRdpDesktop *desktop, uint64_t after_sequence,
+                               uint64_t *sequence, uint32_t *width, uint32_t *height,
+                               uint32_t *stride, uint8_t *bytes, size_t capacity, size_t *length);
+void ls_rdp_desktop_key(const ScreenBridgeRdpDesktop *desktop, uint8_t code, bool extended, bool extended1, bool down);
+void ls_rdp_desktop_unicode(const ScreenBridgeRdpDesktop *desktop, uint16_t unit, bool down);
+void ls_rdp_desktop_mouse_move(const ScreenBridgeRdpDesktop *desktop, uint16_t x, uint16_t y);
+void ls_rdp_desktop_mouse_button(const ScreenBridgeRdpDesktop *desktop, uint8_t button, bool down, uint16_t x, uint16_t y);
+void ls_rdp_desktop_mouse_button_relative(const ScreenBridgeRdpDesktop *desktop, uint8_t button, bool down, int32_t dx, int32_t dy);
+void ls_rdp_desktop_mouse_relative(const ScreenBridgeRdpDesktop *desktop, int32_t dx, int32_t dy);
+void ls_rdp_desktop_scroll(const ScreenBridgeRdpDesktop *desktop, int16_t dx, int16_t dy);
+void ls_rdp_desktop_release_all(const ScreenBridgeRdpDesktop *desktop);
+void ls_rdp_desktop_stop(ScreenBridgeRdpDesktop *desktop);
+void ls_rdp_desktop_destroy(ScreenBridgeRdpDesktop *desktop);
+
 void screenbridge_net_stats(const ScreenBridgeNet *h, uint64_t *frames, uint64_t *bytes, uint64_t *rtt_us);
 bool screenbridge_net_audio_format(const ScreenBridgeNet *h, uint32_t *rate, uint16_t *channels);
 /// Audio render thread: fills `n` interleaved samples, returns how many were real.
 size_t screenbridge_net_audio_pop(const ScreenBridgeNet *h, int16_t *out, size_t n, uint32_t prebuffer_ms);
+
+/// Candidate native raw-frame window, implemented by ScreenBridgeMac, independent of v3.
+/// Open JSON has exactly {protocol: "windows_rdp"|"apple_screen_sharing", title, width, height};
+/// no endpoint or credentials. Returns 0 on invalid input (no callbacks). All callbacks run on
+/// main and must copy JSON / try-send to a bounded queue without blocking. JSON pointer is valid
+/// only during the callback. Callbacks are synchronous and non-reentrant: they must not call back
+/// into this connector-viewer ABI. Events: input with a typed input object, focus_lost, then one closed.
+/// Input types: pointer_move {x,y} in desktop pixels; pointer_button {button,pressed} with
+/// 0=left,1=right,2=middle; pointer_wheel {horizontal,vertical} in 120 units/notch, each axis
+/// -256..255; key {code,pressed} with PC Set-1 code (optional E0/E1 high-byte prefix).
+/// focus_lost asks the owning session pump to release all tracked keys and buttons.
+/// `closed` is the last callback; retain ctx until that callback returns. Open itself never emits
+/// inline. This presentation ABI does not bypass the connector's product acceptance gate.
+typedef void (*ls_connector_viewer_event_cb)(void *ctx, const char *json);
+uint64_t ls_connector_viewer_open(const char *json, ls_connector_viewer_event_cb cb, void *ctx);
+/// RGBA byte order, opaque sRGB presentation. width/height > 0, stride >= width*4,
+/// len == stride*height <= 64 MiB, all products checked. Copies before returning; false on bad
+/// layout, unknown/closing handle or terminal state. No source pointer is retained.
+bool ls_connector_viewer_push_rgba(uint64_t id, const uint8_t *data, size_t len,
+                                 uint32_t width, uint32_t height, uint32_t stride);
+/// State JSON has exactly {state: connecting|connected|failed|disconnected, reason: string,
+/// mouse_input: bool, keyboard_input: bool}. Only connected permits input. Invalid JSON closes.
+void ls_connector_viewer_set_state(uint64_t id, const char *json);
+/// Rejects subsequent frames immediately; tears down on main and emits the final closed event.
+void ls_connector_viewer_close(uint64_t id);
 
 #endif

@@ -463,12 +463,17 @@ data class SessionInfo(
     val hostOs: Int,
     val peerIp: String,
     val networkPath: String?,
+    val macTrackpad: Boolean = false,
 ) {
+    val isViewOnly: Boolean
+        get() = hostOs == 2 || hostOs == 3
+
     val hostOsName: String
         get() = when (hostOs) {
             0 -> "macOS"
             1 -> "Windows"
             2 -> "Android"
+            3 -> "iOS/iPadOS"
             else -> "未知设备"
         }
 
@@ -502,6 +507,7 @@ data class SessionInfo(
                 displays = DisplayInfo.listFromJson(obj.optJSONArray("displays")),
                 hostName = obj.optString("host_name", ""),
                 hostOs = obj.optInt("host_os", 0),
+                macTrackpad = obj.optInt("host_os", -1) == 0 && obj.optBoolean("mac_trackpad", false),
                 peerIp = obj.optString("peer_ip", ""),
                 networkPath = obj.optString("network_path", "").ifBlank { null },
             )

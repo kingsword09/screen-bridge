@@ -1,0 +1,77 @@
+{
+  "schema": "screenbridge.android-device-readonly-status",
+  "schema_version": 1,
+  "captured_at_utc": "2026-12-14T19:12:02Z",
+  "git_head": "abc37f2123c60a301ca1d479983274e38f1794bd7cab720b2d972ce7ffeccd9f",
+  "worktree": "dirty",
+  "scope": "read_only_android_device_inventory_and_agent_identity",
+  "connected_device_count": 5,
+  "physical_devices": [
+    {
+      "model": "BKL-AL20",
+      "android_release": "10",
+      "api_level": 29,
+      "controller_installed": false,
+      "agent_installed": true,
+      "agent_version_name": "0.1.0-agent",
+      "agent_version_code": 100,
+      "installed_base_apk_sha256": "baa87a60c85504f53fe38fc832479af414082a0a2ee2ece46d252080a29ae719",
+      "current_local_debug_agent_apk_sha256": "4e20f2a21da694d692200227260c96639617805b351b8051c5789c42a189aec9",
+      "installed_matches_current_local_debug_apk": false,
+      "agent_service_active": false,
+      "screenbridge_media_projection_active": false
+    },
+    {
+      "model": "2107119DC",
+      "api_level": 34,
+      "controller_installed": false,
+      "agent_installed": false,
+      "agent_service_active": false,
+      "screenbridge_media_projection_active": false
+    }
+  ],
+  "virtual_devices": [
+    {
+      "model": "sdk_gphone16k_arm64",
+      "api_level": 36,
+      "agent_installed": false,
+      "agent_service_active": false,
+      "screenbridge_media_projection_active": false
+    },
+    {
+      "model": "sdk_gphone64_arm64",
+      "api_level": 35,
+      "agent_installed": true,
+      "agent_service_active": false,
+      "screenbridge_media_projection_active": false
+    },
+    {
+      "model": "sdk_gphone64_arm64",
+      "api_level": 35,
+      "agent_installed": false,
+      "agent_service_active": false,
+      "screenbridge_media_projection_active": false
+    }
+  ],
+  "checks_performed": [
+    "adb devices -l (serials withheld)",
+    "ro.product.model and ro.build.version.sdk",
+    "pm path for ScreenBridge controller and agent packages",
+    "BKL-AL20 agent versionName/versionCode and on-device base.apk SHA-256",
+    "dumpsys media_projection filtered for ScreenBridge Agent",
+    "dumpsys activity services filtered for MobileHostService"
+  ],
+  "checks_not_performed": [
+    "install or update APK",
+    "launch or stop application/service",
+    "tap UI or grant/revoke MediaProjection",
+    "capture or inspect screen contents",
+    "connect to viewer/endpoint",
+    "measure frame delivery, presentation, latency, CPU, memory, battery, or thermals"
+  ],
+  "limitations": [
+    "BKL-AL20 has an older Debug APK than the current local Debug candidate; the read-only observation does not install the candidate.",
+    "No device was streaming during this observation; this is not a media, permission-lifecycle, release-upgrade, or performance result.",
+    "Emulator rows are recorded as virtual devices and are not counted as physical-device evidence."
+  ]
+}

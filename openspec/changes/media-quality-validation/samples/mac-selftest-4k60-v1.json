@@ -1,0 +1,172 @@
+{
+  "schema": "screenbridge.media-measurement-report",
+  "schema_version": "1.0",
+  "run": {
+    "id": "20261212-macos-selftest-loopback",
+    "recorded_at_utc": "2026-12-12T10:13:07.095741Z",
+    "screenbridge_version": "0.5.0",
+    "commit": "829ea1a",
+    "test_type": "local-loopback"
+  },
+  "outcome": {
+    "status": "skipped",
+    "reason": "self-test skipped the media path; no stale telemetry was reused."
+  },
+  "host": {
+    "model": "Mac14,3",
+    "os_version": "macOS 27.2.1 (26B131)",
+    "gpu": "Apple M2",
+    "driver": "系统集成图形驱动；独立驱动版本未测",
+    "media_path": "VideoToolbox hardware encoder",
+    "codec": "unmeasured"
+  },
+  "viewer": {
+    "model": "同一台 Mac14,3（本机 viewer）",
+    "os_version": "macOS 27.2.1 (26B131)",
+    "gpu": "Apple M2",
+    "driver": "系统集成图形驱动；独立驱动版本未测",
+    "media_path": "VideoToolbox decoder",
+    "codec": "unmeasured"
+  },
+  "display": {
+    "model": "DELL U2520DR",
+    "native_mode": "3840 x 2160 (2160p/4K UHD 1 - Ultra High Definition)"
+  },
+  "stream": {
+    "requested": {
+      "width_px": "native",
+      "height_px": "native",
+      "fps": 60,
+      "codec": "unmeasured",
+      "bitrate_mbps": 20.0
+    },
+    "negotiated": {
+      "status": "unmeasured",
+      "reason": "没有符合条件的 self-test session_start 遥测"
+    }
+  },
+  "network": {
+    "type": "local-loopback",
+    "interface": "loopback",
+    "path": "local-loopback",
+    "conditions": "同机 loopback；未测试物理 LAN、Wi-Fi 或公网。peer 地址与主机标识已省略。"
+  },
+  "measurements": {
+    "session_duration_seconds": {
+      "status": "unmeasured",
+      "reason": "该次 self-test 输出没有可验证的该项测量"
+    },
+    "captured_frames": {
+      "status": "unmeasured",
+      "reason": "该次 self-test 输出没有可验证的该项测量"
+    },
+    "encoded_frames": {
+      "status": "unmeasured",
+      "reason": "该次 self-test 输出没有可验证的该项测量"
+    },
+    "received_frames": {
+      "status": "unmeasured",
+      "reason": "该次 self-test 输出没有可验证的该项测量"
+    },
+    "displayed_frames": {
+      "status": "unmeasured",
+      "reason": "该次 self-test 输出没有可验证的该项测量"
+    },
+    "dropped_frames_encoder": {
+      "status": "unmeasured",
+      "reason": "该次 self-test 输出没有可验证的该项测量"
+    },
+    "dropped_frames_network": {
+      "status": "unmeasured",
+      "reason": "该次 self-test 输出没有可验证的该项测量"
+    },
+    "dropped_frames_decode": {
+      "status": "unmeasured",
+      "reason": "该次 self-test 输出没有可验证的该项测量"
+    },
+    "dropped_frames_display": {
+      "status": "unmeasured",
+      "reason": "该次 self-test 输出没有可验证的该项测量"
+    },
+    "capture_fps": {
+      "status": "unmeasured",
+      "reason": "该次 self-test 输出没有可验证的该项测量"
+    },
+    "encode_fps": {
+      "status": "unmeasured",
+      "reason": "该次 self-test 输出没有可验证的该项测量"
+    },
+    "received_fps": {
+      "status": "unmeasured",
+      "reason": "该次 self-test 输出没有可验证的该项测量"
+    },
+    "displayed_fps": {
+      "status": "unmeasured",
+      "reason": "该次 self-test 输出没有可验证的该项测量"
+    },
+    "time_to_first_frame_received_ms": {
+      "status": "unmeasured",
+      "reason": "该次 self-test 输出没有可验证的该项测量"
+    },
+    "time_to_first_frame_decoded_ms": {
+      "status": "unmeasured",
+      "reason": "该次 self-test 输出没有可验证的该项测量"
+    },
+    "time_to_first_frame_displayed_ms": {
+      "status": "unmeasured",
+      "reason": "该次 self-test 输出没有可验证的该项测量"
+    },
+    "encode_time_ms": {
+      "status": "unmeasured",
+      "reason": "该次 self-test 输出没有可验证的该项测量"
+    },
+    "decode_time_ms": {
+      "status": "unmeasured",
+      "reason": "该次 self-test 输出没有可验证的该项测量"
+    },
+    "e2e_p50_ms": {
+      "status": "unmeasured",
+      "reason": "该次 self-test 输出没有可验证的该项测量"
+    },
+    "e2e_p95_ms": {
+      "status": "unmeasured",
+      "reason": "该次 self-test 输出没有可验证的该项测量"
+    },
+    "interval_e2e_summary_ms": {
+      "status": "unmeasured",
+      "reason": "该次 self-test 输出没有可验证的该项测量"
+    },
+    "bitrate_mbps": {
+      "status": "unmeasured",
+      "reason": "该次 self-test 输出没有可验证的该项测量"
+    },
+    "network_rtt_ms": {
+      "status": "unmeasured",
+      "reason": "该次 self-test 输出没有可验证的该项测量"
+    },
+    "packet_loss_percent": {
+      "status": "unmeasured",
+      "reason": "该次 self-test 输出没有可验证的该项测量"
+    },
+    "cpu_percent": {
+      "status": "unmeasured",
+      "reason": "该次 self-test 输出没有可验证的该项测量"
+    },
+    "gpu_percent": {
+      "status": "unmeasured",
+      "reason": "该次 self-test 输出没有可验证的该项测量"
+    },
+    "memory_mib": {
+      "status": "unmeasured",
+      "reason": "该次 self-test 输出没有可验证的该项测量"
+    },
+    "power_watts": {
+      "status": "unmeasured",
+      "reason": "该次 self-test 输出没有可验证的该项测量"
+    },
+    "thermal_state": {
+      "status": "unmeasured",
+      "reason": "该次 self-test 输出没有可验证的该项测量"
+    }
+  }
+}

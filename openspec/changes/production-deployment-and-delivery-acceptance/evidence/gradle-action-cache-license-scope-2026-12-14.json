@@ -1,0 +1,68 @@
+{
+  "action_cache_provider_lines": [
+    {
+      "line": 12,
+      "text": "cache-provider:"
+    },
+    {
+      "line": 15,
+      "text": "'enhanced' (default) uses the full-featured commercial caching service (gradle-actions-caching)."
+    },
+    {
+      "line": 16,
+      "text": "'basic' uses a simple open-source caching implementation based on GitHub Actions cache."
+    },
+    {
+      "line": 19,
+      "text": "default: 'enhanced'"
+    }
+  ],
+  "interpretation": {
+    "caching_license_scope": "The component license text limits use to internal CI/CD purposes and restricts redistribution absent terms/permission.",
+    "legal_disposition": "not_assessed_not_approved",
+    "remaining_uncertainty": "This evidence does not determine whether the proprietary component is still downloaded/bundled by the pinned action when cache-provider=basic, nor the repository/workflow user population or applicable terms. Independent legal/security review remains required.",
+    "root_license_text": "MIT License appears in the root file, which also warns that a vendor-included caching component is proprietary and separately licensed.",
+    "workflow_behavior": "This workflow previously relied on the action default enhanced provider. It now explicitly selects basic, which the pinned action.yml describes as the open-source GitHub Actions cache implementation."
+  },
+  "limitations": [
+    "Hashes bind these upstream text bytes to the declared commit fetch path but are not a signed upstream attestation.",
+    "No legal approval is inferred from GitHub license detection or the MIT portion of the root license.",
+    "The action dependency graph, binaries loaded by setup-gradle, and its workflow user/redistribution terms remain for independent review."
+  ],
+  "schema": "screenbridge.gradle-setup-gradle-cache-license-review.v1",
+  "sources": {
+    "LICENSE": {
+      "bytes": 1615,
+      "sha256": "1630d48dbf619d1bbf9d5718cbc28a597a352117435aad6c2c55d7980852ce19",
+      "url": "https://raw.githubusercontent.com/gradle/actions/8da46b539cd8fe6ab27ca75128919a18d757604c/LICENSE"
+    },
+    "licenses/gradle-actions-caching-license.txt": {
+      "bytes": 1591,
+      "sha256": "f48d6af9f15d2e618e15f839296c10b59e40a21a75417367ca7d94762ec59cc0",
+      "url": "https://raw.githubusercontent.com/gradle/actions/8da46b539cd8fe6ab27ca75128919a18d757604c/licenses/gradle-actions-caching-license.txt"
+    },
+    "setup-gradle/action.yml": {
+      "bytes": 11292,
+      "sha256": "fbea0569ff2b65ec378ba57313ff5538bb64c063ae3acc399caffb57063b08d0",
+      "url": "https://raw.githubusercontent.com/gradle/actions/8da46b539cd8fe6ab27ca75128919a18d757604c/setup-gradle/action.yml"
+    }
+  },
+  "upstream": {
+    "action_reference": "gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c",
+    "commit": "8da46b539cd8fe6ab27ca75128919a18d757604c",
+    "repository": "gradle/actions"
+  },
+  "evidence_status": "historical_intermediate_snapshot",
+  "observed_at_utc": "2026-12-14T13:23:00Z",
+  "workflow_at_capture": {
+    "action_line": 66,
+    "configured_inputs": {
+      "cache-provider": "basic"
+    },
+    "path": ".github/workflows/android.yml",
+    "sha256": "0b3886208898f5ce98789a88fa7be9ccc8290ba0bcd3295b13c0f4b51d41ed44"
+  },
+  "historical_inventory_report_sha256": "39521a4967ad8f8e507971a50b59ae540582775c2e0609ec57e354a9bedc80a7",
+  "superseded_by": "gradle-action-cache-action-removal-2026-12-14.json",
+  "current_workflow_status": "The pinned gradle/actions/setup-gradle action was subsequently removed from the Android workflow; see the superseding removal evidence."
+}

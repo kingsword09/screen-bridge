@@ -1,0 +1,13 @@
+{
+  "schema": "screenbridge.ios-signing-device-prereq-followup.v1",
+  "observed_at_utc": "2026-12-14T14:20:36Z",
+  "scope": "只读取codesigning identity数量、provisioning profile数量与获准ScreenBridge app路径是否存在；未读取profile正文/Team ID/UDID/证书密钥，不安装或启动应用。",
+  "valid_code_signing_identity_count": 1,
+  "apple_development_identity_count": 0,
+  "developer_id_application_identity_count": 0,
+  "provisioning_profile_file_count": 2,
+  "screenbridge_app_group_matching_profile_content": "not_checked",
+  "authorized_screen_recording_app_bundle_present": false,
+  "installation_or_replaykit_started": false,
+  "assessment": "当前缺少Apple Development identity，未验证profile entitlement与目标bundle匹配；获准ScreenBridge bundle缺失。真机ReplayKit验收前置条件仍不满足。"
+}

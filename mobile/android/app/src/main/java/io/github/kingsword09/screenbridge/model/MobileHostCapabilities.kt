@@ -6,6 +6,10 @@ import android.os.Build
 import io.github.kingsword09.screenbridge.BuildConfig
 import org.json.JSONObject
 
+/** Streaming means at least one encoded access unit was offered to the local v3 host adapter.
+ * It does not mean a viewer has connected or physically displayed a frame; those are separate
+ * hostAcceptedFrames and remote-display observations.
+ */
 enum class MobileHostState(val id: String) {
     Starting("starting"),
     Authorized("authorized"),

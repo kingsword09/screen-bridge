@@ -136,3 +136,9 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.org.json)
 }
+
+// Pin resolved versions for debug/test and signed release variants. The checked-in lockfile
+// is generated from the same configurations used by build-android.sh and android.yml releases.
+dependencyLocking {
+    lockAllConfigurations()
+}

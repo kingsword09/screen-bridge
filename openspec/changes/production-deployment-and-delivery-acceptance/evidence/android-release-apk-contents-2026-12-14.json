@@ -1,0 +1,1402 @@
+{
+  "schema": "screenbridge.android-apk-content-inventory",
+  "schema_version": 1,
+  "captured_at_utc": "2026-12-13T16:47:13Z",
+  "scope": "complete_regular_zip_member_hashes_and_required_native_elf_alignment",
+  "build_type": "release",
+  "inventory_tool_sha256": "9cdbb3496e4024c9c0c50bd3e6a44ba11ed7562e903dea26347263a061ec0152",
+  "limits": [
+    "This inventories APK files and native ELF load segments, not their source dependencies or licenses.",
+    "APK signer and APK Signature Scheme blocks are not verified by this tool.",
+    "ZIP member hashes are bound to the whole APK hash but do not prove source-to-binary provenance.",
+    "For each native library, both PT_LOAD alignment and uncompressed ZIP data offset must support 16 KiB pages."
+  ],
+  "artifacts": [
+    {
+      "variant": "agent",
+      "build_type": "release",
+      "sha256": "a1f4ced9636cb97ff9036884b66e8f6c70cb655b7acb8595f94160269abfc929",
+      "size_bytes": 38283129,
+      "zip_file_count": 121,
+      "uncompressed_content_size_bytes": 38333313,
+      "dex_file_count": 2,
+      "native_libraries": [
+        {
+          "path": "lib/arm64-v8a/libandroidx.graphics.path.so",
+          "sha256": "17ee8d0a8f3c2a7b7b2f0b4e1a93c09e4fbdd1c9bfb335fee238c2767c2c03c1",
+          "size_bytes": 9952,
+          "abi": "arm64-v8a",
+          "elf_machine": "aarch64",
+          "elf_class_bits": 64,
+          "load_segment_alignments_bytes": [
+            16384,
+            16384,
+            16384
+          ],
+          "minimum_load_alignment_bytes": 16384,
+          "minimum_16k_page_alignment_pass": true,
+          "zip_compression_method": 0,
+          "zip_data_offset_bytes": 24477696,
+          "zip_data_offset_16k_aligned": true
+        },
+        {
+          "path": "lib/arm64-v8a/libscreenbridge_mobile.so",
+          "sha256": "0e585fe1417e78cc78105000afb25992d8d47cf5033cf1dac37441725cbe7b5e",
+          "size_bytes": 6337272,
+          "abi": "arm64-v8a",
+          "elf_machine": "aarch64",
+          "elf_class_bits": 64,
+          "load_segment_alignments_bytes": [
+            16384,
+            16384,
+            16384,
+            16384
+          ],
+          "minimum_load_alignment_bytes": 16384,
+          "minimum_16k_page_alignment_pass": true,
+          "zip_compression_method": 0,
+          "zip_data_offset_bytes": 24494080,
+          "zip_data_offset_16k_aligned": true
+        },
+        {
+          "path": "lib/x86_64/libandroidx.graphics.path.so",
+          "sha256": "c48fe70862aae15ba6fdb173d31a0285b3ae7ae2588f5d724f8d502a2208364c",
+          "size_bytes": 10104,
+          "abi": "x86_64",
+          "elf_machine": "x86_64",
+          "elf_class_bits": 64,
+          "load_segment_alignments_bytes": [
+            16384,
+            16384,
+            16384
+          ],
+          "minimum_load_alignment_bytes": 16384,
+          "minimum_16k_page_alignment_pass": true,
+          "zip_compression_method": 0,
+          "zip_data_offset_bytes": 30834688,
+          "zip_data_offset_16k_aligned": true
+        },
+        {
+          "path": "lib/x86_64/libscreenbridge_mobile.so",
+          "sha256": "0f4875ff069df2ea3b94edfb4a2012b6bd7291970a2b30fc96e0b447a76ebddd",
+          "size_bytes": 7215576,
+          "abi": "x86_64",
+          "elf_machine": "x86_64",
+          "elf_class_bits": 64,
+          "load_segment_alignments_bytes": [
+            16384,
+            16384,
+            16384,
+            16384
+          ],
+          "minimum_load_alignment_bytes": 16384,
+          "minimum_16k_page_alignment_pass": true,
+          "zip_compression_method": 0,
+          "zip_data_offset_bytes": 30851072,
+          "zip_data_offset_16k_aligned": true
+        }
+      ],
+      "files": [
+        {
+          "path": "META-INF/com/android/build/gradle/app-metadata.properties",
+          "size_bytes": 56,
+          "sha256": "9d221b71bbfa6952247b7c42c20d9e166b984dbe93acad3479456d4bb562ca11"
+        },
+        {
+          "path": "META-INF/version-control-info.textproto",
+          "size_bytes": 46,
+          "sha256": "38d377afa76b6364e5bf551cf4ffec1a881a46102a0047f523fbf148e0df6928"
+        },
+        {
+          "path": "assets/dexopt/baseline.prof",
+          "size_bytes": 11530,
+          "sha256": "d4906afb98a53c14f8b7b425b4b4cc0eb89d990676500039e3c9c007e4753e28"
+        },
+        {
+          "path": "assets/dexopt/baseline.profm",
+          "size_bytes": 485,
+          "sha256": "3295e05c648d40ab022b84d83cc71a28be4df49122ab78f119c05167cb46ae81"
+        },
+        {
+          "path": "classes.dex",
+          "size_bytes": 12984420,
+          "sha256": "484456a1f85ce8416913f88fe0582456b0be6edc0349ec5f0098aabef198ba0d"
+        },
+        {
+          "path": "classes2.dex",
+          "size_bytes": 11470156,
+          "sha256": "61d8593393f963fcadd574262d7c478c81f4c8615e0b63847c9d8c96f6af2ea9"
+        },
+        {
+          "path": "lib/arm64-v8a/libandroidx.graphics.path.so",
+          "size_bytes": 9952,
+          "sha256": "17ee8d0a8f3c2a7b7b2f0b4e1a93c09e4fbdd1c9bfb335fee238c2767c2c03c1"
+        },
+        {
+          "path": "lib/arm64-v8a/libscreenbridge_mobile.so",
+          "size_bytes": 6337272,
+          "sha256": "0e585fe1417e78cc78105000afb25992d8d47cf5033cf1dac37441725cbe7b5e"
+        },
+        {
+          "path": "lib/x86_64/libandroidx.graphics.path.so",
+          "size_bytes": 10104,
+          "sha256": "c48fe70862aae15ba6fdb173d31a0285b3ae7ae2588f5d724f8d502a2208364c"
+        },
+        {
+          "path": "lib/x86_64/libscreenbridge_mobile.so",
+          "size_bytes": 7215576,
+          "sha256": "0f4875ff069df2ea3b94edfb4a2012b6bd7291970a2b30fc96e0b447a76ebddd"
+        },
+        {
+          "path": "DebugProbesKt.bin",
+          "size_bytes": 1733,
+          "sha256": "cd3da36122413f84be484c77cde4a77729f9e8f81a285408d073300c8385ca3a"
+        },
+        {
+          "path": "META-INF/androidx.activity_activity-compose.version",
+          "size_bytes": 7,
+          "sha256": "b4a9545a385e9701482be56a0efee678d467d9c586ec476f2c5986cfaa24e96c"
+        },
+        {
+          "path": "META-INF/androidx.activity_activity-ktx.version",
+          "size_bytes": 7,
+          "sha256": "b4a9545a385e9701482be56a0efee678d467d9c586ec476f2c5986cfaa24e96c"
+        },
+        {
+          "path": "META-INF/androidx.activity_activity.version",
+          "size_bytes": 7,
+          "sha256": "b4a9545a385e9701482be56a0efee678d467d9c586ec476f2c5986cfaa24e96c"
+        },
+        {
+          "path": "META-INF/androidx.annotation_annotation-experimental.version",
+          "size_bytes": 6,
+          "sha256": "7d072b48526b023950e4c48db01e8c273554a6401119f5691e7589ba9bc65d9d"
+        },
+        {
+          "path": "META-INF/androidx.arch.core_core-runtime.version",
+          "size_bytes": 67,
+          "sha256": "1b7c606370188534dac5561fba2b2988093829697fce9e6e8832e9291d24ed00"
+        },
+        {
+          "path": "META-INF/androidx.autofill_autofill.version",
+          "size_bytes": 6,
+          "sha256": "59854984853104df5c353e2f681a15fc7924742f9a2e468c29af248dce45ce03"
+        },
+        {
+          "path": "META-INF/androidx.compose.animation_animation-core.version",
+          "size_bytes": 7,
+          "sha256": "b4a9545a385e9701482be56a0efee678d467d9c586ec476f2c5986cfaa24e96c"
+        },
+        {
+          "path": "META-INF/androidx.compose.animation_animation.version",
+          "size_bytes": 7,
+          "sha256": "b4a9545a385e9701482be56a0efee678d467d9c586ec476f2c5986cfaa24e96c"
+        },
+        {
+          "path": "META-INF/androidx.compose.foundation_foundation-layout.version",
+          "size_bytes": 7,
+          "sha256": "b4a9545a385e9701482be56a0efee678d467d9c586ec476f2c5986cfaa24e96c"
+        },
+        {
+          "path": "META-INF/androidx.compose.foundation_foundation.version",
+          "size_bytes": 7,
+          "sha256": "b4a9545a385e9701482be56a0efee678d467d9c586ec476f2c5986cfaa24e96c"
+        },
+        {
+          "path": "META-INF/androidx.compose.material3_material3-window-size-class.version",
+          "size_bytes": 6,
+          "sha256": "acb57a7135b2d7d6e665f67f056e21353023b93835f54def1ae523bf76f1bfb3"
+        },
+        {
+          "path": "META-INF/androidx.compose.runtime_runtime-annotation.version",
+          "size_bytes": 7,
+          "sha256": "b4a9545a385e9701482be56a0efee678d467d9c586ec476f2c5986cfaa24e96c"
+        },
+        {
+          "path": "META-INF/androidx.compose.runtime_runtime-retain.version",
+          "size_bytes": 7,
+          "sha256": "b4a9545a385e9701482be56a0efee678d467d9c586ec476f2c5986cfaa24e96c"
+        },
+        {
+          "path": "META-INF/androidx.compose.runtime_runtime-saveable.version",
+          "size_bytes": 7,
+          "sha256": "b4a9545a385e9701482be56a0efee678d467d9c586ec476f2c5986cfaa24e96c"
+        },
+        {
+          "path": "META-INF/androidx.compose.runtime_runtime.version",
+          "size_bytes": 7,
+          "sha256": "b4a9545a385e9701482be56a0efee678d467d9c586ec476f2c5986cfaa24e96c"
+        },
+        {
+          "path": "META-INF/androidx.compose.ui_ui-geometry.version",
+          "size_bytes": 7,
+          "sha256": "b4a9545a385e9701482be56a0efee678d467d9c586ec476f2c5986cfaa24e96c"
+        },
+        {
+          "path": "META-INF/androidx.compose.ui_ui-graphics.version",
+          "size_bytes": 7,
+          "sha256": "b4a9545a385e9701482be56a0efee678d467d9c586ec476f2c5986cfaa24e96c"
+        },
+        {
+          "path": "META-INF/androidx.compose.ui_ui-text.version",
+          "size_bytes": 7,
+          "sha256": "b4a9545a385e9701482be56a0efee678d467d9c586ec476f2c5986cfaa24e96c"
+        },
+        {
+          "path": "META-INF/androidx.compose.ui_ui-unit.version",
+          "size_bytes": 7,
+          "sha256": "b4a9545a385e9701482be56a0efee678d467d9c586ec476f2c5986cfaa24e96c"
+        },
+        {
+          "path": "META-INF/androidx.compose.ui_ui-util.version",
+          "size_bytes": 7,
+          "sha256": "b4a9545a385e9701482be56a0efee678d467d9c586ec476f2c5986cfaa24e96c"
+        },
+        {
+          "path": "META-INF/androidx.compose.ui_ui.version",
+          "size_bytes": 7,
+          "sha256": "b4a9545a385e9701482be56a0efee678d467d9c586ec476f2c5986cfaa24e96c"
+        },
+        {
+          "path": "META-INF/androidx.core_core-ktx.version",
+          "size_bytes": 7,
+          "sha256": "c55c898de5079ee498d5f051b29815688154292df4d72ab91f1edb5497ac4e6e"
+        },
+        {
+          "path": "META-INF/androidx.core_core-viewtree.version",
+          "size_bytes": 6,
+          "sha256": "59854984853104df5c353e2f681a15fc7924742f9a2e468c29af248dce45ce03"
+        },
+        {
+          "path": "META-INF/androidx.core_core.version",
+          "size_bytes": 7,
+          "sha256": "c55c898de5079ee498d5f051b29815688154292df4d72ab91f1edb5497ac4e6e"
+        },
+        {
+          "path": "META-INF/androidx.customview_customview-poolingcontainer.version",
+          "size_bytes": 6,
+          "sha256": "59854984853104df5c353e2f681a15fc7924742f9a2e468c29af248dce45ce03"
+        },
+        {
+          "path": "META-INF/androidx.emoji2_emoji2.version",
+          "size_bytes": 6,
+          "sha256": "bb7320d831e7a151aa901c35e7326c752fa2ef5024f30768c42319b8bed171ed"
+        },
+        {
+          "path": "META-INF/androidx.graphics_graphics-path.version",
+          "size_bytes": 6,
+          "sha256": "1575e1af4a95f12f70b4ee6a6adce8160953d93ea17dc2611b90883ccc3ad3b8"
+        },
+        {
+          "path": "META-INF/androidx.graphics_graphics-shapes.version",
+          "size_bytes": 6,
+          "sha256": "1575e1af4a95f12f70b4ee6a6adce8160953d93ea17dc2611b90883ccc3ad3b8"
+        },
+        {
+          "path": "META-INF/androidx.interpolator_interpolator.version",
+          "size_bytes": 6,
+          "sha256": "59854984853104df5c353e2f681a15fc7924742f9a2e468c29af248dce45ce03"
+        },
+        {
+          "path": "META-INF/androidx.lifecycle_lifecycle-livedata-core.version",
+          "size_bytes": 7,
+          "sha256": "f526f5e7f214e4916c51e16a61fb1be5d530d67e44c65d86db25b8416463b10c"
+        },
+        {
+          "path": "META-INF/androidx.lifecycle_lifecycle-process.version",
+          "size_bytes": 7,
+          "sha256": "f526f5e7f214e4916c51e16a61fb1be5d530d67e44c65d86db25b8416463b10c"
+        },
+        {
+          "path": "META-INF/androidx.lifecycle_lifecycle-runtime-compose.version",
+          "size_bytes": 7,
+          "sha256": "f526f5e7f214e4916c51e16a61fb1be5d530d67e44c65d86db25b8416463b10c"
+        },
+        {
+          "path": "META-INF/androidx.lifecycle_lifecycle-runtime-ktx.version",
+          "size_bytes": 7,
+          "sha256": "f526f5e7f214e4916c51e16a61fb1be5d530d67e44c65d86db25b8416463b10c"
+        },
+        {
+          "path": "META-INF/androidx.lifecycle_lifecycle-runtime.version",
+          "size_bytes": 7,
+          "sha256": "f526f5e7f214e4916c51e16a61fb1be5d530d67e44c65d86db25b8416463b10c"
+        },
+        {
+          "path": "META-INF/androidx.lifecycle_lifecycle-viewmodel-ktx.version",
+          "size_bytes": 7,
+          "sha256": "f526f5e7f214e4916c51e16a61fb1be5d530d67e44c65d86db25b8416463b10c"
+        },
+        {
+          "path": "META-INF/androidx.lifecycle_lifecycle-viewmodel-savedstate.version",
+          "size_bytes": 7,
+          "sha256": "f526f5e7f214e4916c51e16a61fb1be5d530d67e44c65d86db25b8416463b10c"
+        },
+        {
+          "path": "META-INF/androidx.lifecycle_lifecycle-viewmodel.version",
+          "size_bytes": 7,
+          "sha256": "f526f5e7f214e4916c51e16a61fb1be5d530d67e44c65d86db25b8416463b10c"
+        },
+        {
+          "path": "META-INF/androidx.navigationevent_navigationevent-compose.version",
+          "size_bytes": 6,
+          "sha256": "1e5b51cde515396a9fa762909cf8ca6584ccc564b325d2eebeea76175fe95c4d"
+        },
+        {
+          "path": "META-INF/androidx.navigationevent_navigationevent.version",
+          "size_bytes": 6,
+          "sha256": "1e5b51cde515396a9fa762909cf8ca6584ccc564b325d2eebeea76175fe95c4d"
+        },
+        {
+          "path": "META-INF/androidx.profileinstaller_profileinstaller.version",
+          "size_bytes": 6,
+          "sha256": "78b591400c56b7b67b8cb3b2b8a8e65e9093897f02ce0878e6b5405c68620fa7"
+        },
+        {
+          "path": "META-INF/androidx.savedstate_savedstate-compose.version",
+          "size_bytes": 6,
+          "sha256": "acb57a7135b2d7d6e665f67f056e21353023b93835f54def1ae523bf76f1bfb3"
+        },
+        {
+          "path": "META-INF/androidx.savedstate_savedstate-ktx.version",
+          "size_bytes": 6,
+          "sha256": "acb57a7135b2d7d6e665f67f056e21353023b93835f54def1ae523bf76f1bfb3"
+        },
+        {
+          "path": "META-INF/androidx.savedstate_savedstate.version",
+          "size_bytes": 6,
+          "sha256": "acb57a7135b2d7d6e665f67f056e21353023b93835f54def1ae523bf76f1bfb3"
+        },
+        {
+          "path": "META-INF/androidx.startup_startup-runtime.version",
+          "size_bytes": 6,
+          "sha256": "cc52f678848b814373757b460383bf61960e4943c203735adde0a350b3e50989"
+        },
+        {
+          "path": "META-INF/androidx.tracing_tracing.version",
+          "size_bytes": 6,
+          "sha256": "1e5b51cde515396a9fa762909cf8ca6584ccc564b325d2eebeea76175fe95c4d"
+        },
+        {
+          "path": "META-INF/androidx.versionedparcelable_versionedparcelable.version",
+          "size_bytes": 6,
+          "sha256": "cc52f678848b814373757b460383bf61960e4943c203735adde0a350b3e50989"
+        },
+        {
+          "path": "META-INF/androidx.window_window-core.version",
+          "size_bytes": 6,
+          "sha256": "acb57a7135b2d7d6e665f67f056e21353023b93835f54def1ae523bf76f1bfb3"
+        },
+        {
+          "path": "META-INF/androidx.window_window.version",
+          "size_bytes": 6,
+          "sha256": "acb57a7135b2d7d6e665f67f056e21353023b93835f54def1ae523bf76f1bfb3"
+        },
+        {
+          "path": "META-INF/androidx/annotation/annotation/LICENSE.txt",
+          "size_bytes": 10175,
+          "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+        },
+        {
+          "path": "META-INF/androidx/collection/collection-ktx/LICENSE.txt",
+          "size_bytes": 10175,
+          "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+        },
+        {
+          "path": "META-INF/androidx/collection/collection/LICENSE.txt",
+          "size_bytes": 10175,
+          "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+        },
+        {
+          "path": "META-INF/androidx/lifecycle/lifecycle-common/LICENSE.txt",
+          "size_bytes": 10175,
+          "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+        },
+        {
+          "path": "META-INF/kotlinx_coroutines_android.version",
+          "size_bytes": 6,
+          "sha256": "34d597db43ca53b2fd72ccbdd1af7a0fe238c2c0b8321dad8f43a1613143fc62"
+        },
+        {
+          "path": "META-INF/kotlinx_coroutines_core.version",
+          "size_bytes": 6,
+          "sha256": "34d597db43ca53b2fd72ccbdd1af7a0fe238c2c0b8321dad8f43a1613143fc62"
+        },
+        {
+          "path": "META-INF/org/jetbrains/androidx/lifecycle/lifecycle-common/LICENSE.txt",
+          "size_bytes": 10175,
+          "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+        },
+        {
+          "path": "META-INF/services/kotlinx.coroutines.CoroutineExceptionHandler",
+          "size_bytes": 54,
+          "sha256": "3129b8edf6db07de6f8ff47695e2177c8bba4eed2962d3085c719e5acbb58a33"
+        },
+        {
+          "path": "META-INF/services/kotlinx.coroutines.internal.MainDispatcherFactory",
+          "size_bytes": 52,
+          "sha256": "a1ea77ea8f93f419256b6e66f29713f950d8d6e90442b608d880a48003b5eb72"
+        },
+        {
+          "path": "kotlin/annotation/annotation.kotlin_builtins",
+          "size_bytes": 1022,
+          "sha256": "ae9ec2e633ab0777b8ec1e7c15218382ceac8c5ead2cdedde7cc9ea31457ce85"
+        },
+        {
+          "path": "kotlin/collections/collections.kotlin_builtins",
+          "size_bytes": 8625,
+          "sha256": "ce49200a7ebbdc82ec217d2f717e90ce752534e02ec8b737518a744850bc8e3e"
+        },
+        {
+          "path": "kotlin/concurrent/atomics/atomics.kotlin_builtins",
+          "size_bytes": 2882,
+          "sha256": "dd63195c7714bd3755d938dce9600132ff508a2838674fdf19108275c8dc9077"
+        },
+        {
+          "path": "kotlin/coroutines/coroutines.kotlin_builtins",
+          "size_bytes": 139,
+          "sha256": "f947b45a78233ddbe229290e0c240c946910649cf6ce1c5fd003f834f6f90369"
+        },
+        {
+          "path": "kotlin/internal/internal.kotlin_builtins",
+          "size_bytes": 596,
+          "sha256": "6e29094940ebfc967e34d9ccf24521a52ffef3c4b6b47566b19960a04131557e"
+        },
+        {
+          "path": "kotlin/kotlin.kotlin_builtins",
+          "size_bytes": 31999,
+          "sha256": "5c0574f555f5cf46e7a87bf1de21ea42a59910ef62e450edba54d5f171327491"
+        },
+        {
+          "path": "kotlin/ranges/ranges.kotlin_builtins",
+          "size_bytes": 4353,
+          "sha256": "629c166aa811101d3954f76c58b7ce3648647a1b3529d2351a799fcb43347a34"
+        },
+        {
+          "path": "kotlin/reflect/reflect.kotlin_builtins",
+          "size_bytes": 4859,
+          "sha256": "eeb5c2f4756a5d80414002948483b375378cb0bd5c2fc54a1d1d2e2ad3c038f6"
+        },
+        {
+          "path": "AndroidManifest.xml",
+          "size_bytes": 8884,
+          "sha256": "5fb1b56038677c7cd124874faaff2c5023149100cada9aec8c46f56f88255134"
+        },
+        {
+          "path": "res/2K.9.png",
+          "size_bytes": 225,
+          "sha256": "42aee0b03883e94df5e543348a397d1302c1b8221895871a83b81899f5a9647b"
+        },
+        {
+          "path": "res/4z.xml",
+          "size_bytes": 876,
+          "sha256": "4aabfcfabf0c252325c4a73f0d67e69d97fbd90e421a4a74d4610cce3a8bcc78"
+        },
+        {
+          "path": "res/5R.xml",
+          "size_bytes": 600,
+          "sha256": "6d5af60dc33255fa16bf559dc8fa06136f82cd83a72420ab31f5a9a83c022d96"
+        },
+        {
+          "path": "res/5c.png",
+          "size_bytes": 138,
+          "sha256": "b44eeda34d7a529c2fe55719eb098fa29707caa91d18de06a7a775d6e6bcf973"
+        },
+        {
+          "path": "res/6f.xml",
+          "size_bytes": 2456,
+          "sha256": "a856392784cc8bc72b1782d72572ada4441dd37575d5c94af2ea4cceaa1ddf9d"
+        },
+        {
+          "path": "res/9m.xml",
+          "size_bytes": 304,
+          "sha256": "698ef73928c140a08dce2e523d06355185f53d7da0c1c2cdf32fc71c6a38b537"
+        },
+        {
+          "path": "res/BW.xml",
+          "size_bytes": 448,
+          "sha256": "f1dd2310e8c2f4b0e938076505adb160c9f52341963f49ea16e8f7e009ea971f"
+        },
+        {
+          "path": "res/C_.9.png",
+          "size_bytes": 215,
+          "sha256": "a8676a1793ac8310ffb12986232df66df092d29c242aeedc2b73556c010d38dc"
+        },
+        {
+          "path": "res/Ce.xml",
+          "size_bytes": 1320,
+          "sha256": "8f9acacabaf2dfb4bb53dab7ce7bec9c1451ce0a0219ffaa41760ea82da3d2d6"
+        },
+        {
+          "path": "res/Ki.xml",
+          "size_bytes": 668,
+          "sha256": "48b23bbb3e33a616a4639ecf55bcbfe0ef27a81224f79145857ad2dd6aecc1cb"
+        },
+        {
+          "path": "res/Ma.9.png",
+          "size_bytes": 247,
+          "sha256": "d27af435101ca4cbec0c840bd30687918cd39eb83aab1487420855623a45998b"
+        },
+        {
+          "path": "res/N3.xml",
+          "size_bytes": 736,
+          "sha256": "4a959580080ebb1d822a2459a4234d2abf0dd0b65d9c28bda8c258dafc888c51"
+        },
+        {
+          "path": "res/S8.xml",
+          "size_bytes": 568,
+          "sha256": "400d851cc3330972fb6b686d7de6f2e55408ba64bac10e19cf32c25d9b10fe7e"
+        },
+        {
+          "path": "res/SN.xml",
+          "size_bytes": 1052,
+          "sha256": "0a8089cb6108989ade0fc63b8073c9764f36b7539082971297802243245ac17f"
+        },
+        {
+          "path": "res/U-.9.png",
+          "size_bytes": 223,
+          "sha256": "e17761ed280edd93d7141bd504b70f9e9e15a8652288d9e6333bf4ce964ef844"
+        },
+        {
+          "path": "res/W3.xml",
+          "size_bytes": 1180,
+          "sha256": "2f768c089cefa18cf7f1fde7f602410bf38998de5f9073a15ea83106c25e3c30"
+        },
+        {
+          "path": "res/WU.xml",
+          "size_bytes": 772,
+          "sha256": "e5d8029b22d3bcd3496b387bd4c775fe3ca0de342981ebf95b54a1f7ec09c462"
+        },
+        {
+          "path": "res/Xk.xml",
+          "size_bytes": 1492,
+          "sha256": "c8321364802409baf4d76e2a84e303871585bdc95b0395040c5ecea0e2051105"
+        },
+        {
+          "path": "res/_y.xml",
+          "size_bytes": 612,
+          "sha256": "15a429bc538499cf95de5406b8c52cf2238cfd3a494af3d51b611b96c22a49c0"
+        },
+        {
+          "path": "res/bX.xml",
+          "size_bytes": 1356,
+          "sha256": "161406bf79846bcd45f13f7f9ac46bf835db983d086c43a754f15b8a574cf831"
+        },
+        {
+          "path": "res/c6.xml",
+          "size_bytes": 372,
+          "sha256": "b143ee7fcbba209f17607a720502d755f085ec75380ad6fbd6f99de6583f0a40"
+        },
+        {
+          "path": "res/cV.xml",
+          "size_bytes": 440,
+          "sha256": "84a5b43faed3433f36c8cd044aa68a743ab7da0acca5557ad7c1ac8c7d546239"
+        },
+        {
+          "path": "res/color/vector_tint_color.xml",
+          "size_bytes": 340,
+          "sha256": "4bbb4ef3e0e3db260a05d794047a1765e420d699ee5673e90b57ff682a2fe34e"
+        },
+        {
+          "path": "res/color/vector_tint_theme_color.xml",
+          "size_bytes": 340,
+          "sha256": "cf34dc5bdb4a6d1568143e115ac4e34448383ac772862ef0fdbb7fe8936c6dd3"
+        },
+        {
+          "path": "res/cr.xml",
+          "size_bytes": 364,
+          "sha256": "37ff040591f96786bfaf9d3d937fedf2f2f97e218c06beb3e7fe8a2442a181a8"
+        },
+        {
+          "path": "res/df.xml",
+          "size_bytes": 532,
+          "sha256": "0775ea50fa44ae442d766276268e4533c955228dcf50cfbc5216ae63abb40b2f"
+        },
+        {
+          "path": "res/eG.xml",
+          "size_bytes": 1228,
+          "sha256": "d0edc6f16d9dbdc300f002270b911f24b7af78c59b771a44049dbafbd49ac2c6"
+        },
+        {
+          "path": "res/gK.9.png",
+          "size_bytes": 215,
+          "sha256": "2f7fbda0ba6e53e9a47e2fc0e24e32c447c613a5808c2d6285dc651e83a07ad7"
+        },
+        {
+          "path": "res/je.9.png",
+          "size_bytes": 212,
+          "sha256": "21f0b55280be10b187ceff8edef4a5a7047683e6e9fcf47de410aa3839f41094"
+        },
+        {
+          "path": "res/lR.xml",
+          "size_bytes": 440,
+          "sha256": "c7206e01fb55f21a10fe011c18c2a91a8ec2e97deb8a1bd3e1639d76aef67514"
+        },
+        {
+          "path": "res/nz.xml",
+          "size_bytes": 532,
+          "sha256": "d9df9f405d94f1983d56ca4904c094ac522991466336234a27f779d248fd8565"
+        },
+        {
+          "path": "res/o_.9.png",
+          "size_bytes": 252,
+          "sha256": "20343222f9f79dd565c3a2248494d452e70820ac1c437173c38badd45f962afd"
+        },
+        {
+          "path": "res/pY.png",
+          "size_bytes": 107,
+          "sha256": "8430ec003e003f3f2ba2f78d48fd150e25407667e530e82e87a7d4841c0fd676"
+        },
+        {
+          "path": "res/pu.png",
+          "size_bytes": 909,
+          "sha256": "aa00088d0d9fd97bd92ed9ffd29b54bb69a48a984aa73448ce553fb9d812be41"
+        },
+        {
+          "path": "res/qZ.xml",
+          "size_bytes": 656,
+          "sha256": "a02b669732edb708305291e713e6161bd7ae776e685513bea77c06fdbdfd7300"
+        },
+        {
+          "path": "res/rJ.xml",
+          "size_bytes": 988,
+          "sha256": "3337f79cd1fc6f1b5f45f55df4b21ba3a919147fc3ee63238bb34d89659d11d8"
+        },
+        {
+          "path": "res/s4.png",
+          "size_bytes": 98,
+          "sha256": "0d773e62c756422313262846c787e58f67e0ee87e45e1ae9942002e816c4cb9e"
+        },
+        {
+          "path": "res/sA.9.png",
+          "size_bytes": 212,
+          "sha256": "0c6328c7b2420570a7ec38b3beb3bac9a29d895ac1ab7239315aba7266418593"
+        },
+        {
+          "path": "res/vL.9.png",
+          "size_bytes": 223,
+          "sha256": "99c14d6855b8be296d58017d3751b8dc849c47b6d1d80ab614ff9075080e461b"
+        },
+        {
+          "path": "res/wN.9.png",
+          "size_bytes": 225,
+          "sha256": "18b328d8017e677d5aad3dbd66bae356b5cac978c6f0670938ea648e51d0eb66"
+        },
+        {
+          "path": "res/x4.xml",
+          "size_bytes": 1528,
+          "sha256": "9869baa89df07463c9905927155f79b63b38f70933b475de6d01aa14d22bc6df"
+        },
+        {
+          "path": "res/xa.9.png",
+          "size_bytes": 221,
+          "sha256": "3e09afa21c45372c035598c017c8fb405a6d678e6cb84dc857581cb3b40e482d"
+        },
+        {
+          "path": "res/z-.9.png",
+          "size_bytes": 221,
+          "sha256": "559bf783d765c02338e97952bdc9c6689c7ff99090b8c9813369118da8b080f0"
+        },
+        {
+          "path": "resources.arsc",
+          "size_bytes": 151112,
+          "sha256": "9e354722952ce749b88ea64d503907c9485f1179cecfcd38ef4c9bcdff58a6a3"
+        }
+      ],
+      "signature_status": "not_checked_by_this_tool"
+    },
+    {
+      "variant": "controller",
+      "build_type": "release",
+      "sha256": "23f0df73662dbe75cb1493fa7fa02f386b19dee6736da466ebedcb40c1925d86",
+      "size_bytes": 22390873,
+      "zip_file_count": 121,
+      "uncompressed_content_size_bytes": 38331930,
+      "dex_file_count": 2,
+      "native_libraries": [
+        {
+          "path": "lib/arm64-v8a/libandroidx.graphics.path.so",
+          "sha256": "17ee8d0a8f3c2a7b7b2f0b4e1a93c09e4fbdd1c9bfb335fee238c2767c2c03c1",
+          "size_bytes": 9952,
+          "abi": "arm64-v8a",
+          "elf_machine": "aarch64",
+          "elf_class_bits": 64,
+          "load_segment_alignments_bytes": [
+            16384,
+            16384,
+            16384
+          ],
+          "minimum_load_alignment_bytes": 16384,
+          "minimum_16k_page_alignment_pass": true,
+          "zip_compression_method": 0,
+          "zip_data_offset_bytes": 8585216,
+          "zip_data_offset_16k_aligned": true
+        },
+        {
+          "path": "lib/arm64-v8a/libscreenbridge_mobile.so",
+          "sha256": "0e585fe1417e78cc78105000afb25992d8d47cf5033cf1dac37441725cbe7b5e",
+          "size_bytes": 6337272,
+          "abi": "arm64-v8a",
+          "elf_machine": "aarch64",
+          "elf_class_bits": 64,
+          "load_segment_alignments_bytes": [
+            16384,
+            16384,
+            16384,
+            16384
+          ],
+          "minimum_load_alignment_bytes": 16384,
+          "minimum_16k_page_alignment_pass": true,
+          "zip_compression_method": 0,
+          "zip_data_offset_bytes": 8601600,
+          "zip_data_offset_16k_aligned": true
+        },
+        {
+          "path": "lib/x86_64/libandroidx.graphics.path.so",
+          "sha256": "c48fe70862aae15ba6fdb173d31a0285b3ae7ae2588f5d724f8d502a2208364c",
+          "size_bytes": 10104,
+          "abi": "x86_64",
+          "elf_machine": "x86_64",
+          "elf_class_bits": 64,
+          "load_segment_alignments_bytes": [
+            16384,
+            16384,
+            16384
+          ],
+          "minimum_load_alignment_bytes": 16384,
+          "minimum_16k_page_alignment_pass": true,
+          "zip_compression_method": 0,
+          "zip_data_offset_bytes": 14942208,
+          "zip_data_offset_16k_aligned": true
+        },
+        {
+          "path": "lib/x86_64/libscreenbridge_mobile.so",
+          "sha256": "0f4875ff069df2ea3b94edfb4a2012b6bd7291970a2b30fc96e0b447a76ebddd",
+          "size_bytes": 7215576,
+          "abi": "x86_64",
+          "elf_machine": "x86_64",
+          "elf_class_bits": 64,
+          "load_segment_alignments_bytes": [
+            16384,
+            16384,
+            16384,
+            16384
+          ],
+          "minimum_load_alignment_bytes": 16384,
+          "minimum_16k_page_alignment_pass": true,
+          "zip_compression_method": 0,
+          "zip_data_offset_bytes": 14958592,
+          "zip_data_offset_16k_aligned": true
+        }
+      ],
+      "files": [
+        {
+          "path": "META-INF/com/android/build/gradle/app-metadata.properties",
+          "size_bytes": 56,
+          "sha256": "9d221b71bbfa6952247b7c42c20d9e166b984dbe93acad3479456d4bb562ca11"
+        },
+        {
+          "path": "META-INF/version-control-info.textproto",
+          "size_bytes": 46,
+          "sha256": "38d377afa76b6364e5bf551cf4ffec1a881a46102a0047f523fbf148e0df6928"
+        },
+        {
+          "path": "assets/dexopt/baseline.prof",
+          "size_bytes": 10011,
+          "sha256": "652063647f3b99ce419b9096756c16a250a83abc70175406dc864a420c4c00ef"
+        },
+        {
+          "path": "assets/dexopt/baseline.profm",
+          "size_bytes": 485,
+          "sha256": "0a14b05e50798d90bcea7ef4d72ae65d6a4efbbe3dbe7c4f609bd5d1d43c110c"
+        },
+        {
+          "path": "classes.dex",
+          "size_bytes": 12987936,
+          "sha256": "1cdb3d09394b46787afc601841665ef46d07cd9716a0ac9cab830c2c3603a4c0"
+        },
+        {
+          "path": "classes2.dex",
+          "size_bytes": 11466972,
+          "sha256": "d1db55a0eec32bbf05651728cf79d724f5cf675d76aed06bbdd748df78f2cbc0"
+        },
+        {
+          "path": "lib/arm64-v8a/libandroidx.graphics.path.so",
+          "size_bytes": 9952,
+          "sha256": "17ee8d0a8f3c2a7b7b2f0b4e1a93c09e4fbdd1c9bfb335fee238c2767c2c03c1"
+        },
+        {
+          "path": "lib/arm64-v8a/libscreenbridge_mobile.so",
+          "size_bytes": 6337272,
+          "sha256": "0e585fe1417e78cc78105000afb25992d8d47cf5033cf1dac37441725cbe7b5e"
+        },
+        {
+          "path": "lib/x86_64/libandroidx.graphics.path.so",
+          "size_bytes": 10104,
+          "sha256": "c48fe70862aae15ba6fdb173d31a0285b3ae7ae2588f5d724f8d502a2208364c"
+        },
+        {
+          "path": "lib/x86_64/libscreenbridge_mobile.so",
+          "size_bytes": 7215576,
+          "sha256": "0f4875ff069df2ea3b94edfb4a2012b6bd7291970a2b30fc96e0b447a76ebddd"
+        },
+        {
+          "path": "DebugProbesKt.bin",
+          "size_bytes": 1733,
+          "sha256": "cd3da36122413f84be484c77cde4a77729f9e8f81a285408d073300c8385ca3a"
+        },
+        {
+          "path": "META-INF/androidx.activity_activity-compose.version",
+          "size_bytes": 7,
+          "sha256": "b4a9545a385e9701482be56a0efee678d467d9c586ec476f2c5986cfaa24e96c"
+        },
+        {
+          "path": "META-INF/androidx.activity_activity-ktx.version",
+          "size_bytes": 7,
+          "sha256": "b4a9545a385e9701482be56a0efee678d467d9c586ec476f2c5986cfaa24e96c"
+        },
+        {
+          "path": "META-INF/androidx.activity_activity.version",
+          "size_bytes": 7,
+          "sha256": "b4a9545a385e9701482be56a0efee678d467d9c586ec476f2c5986cfaa24e96c"
+        },
+        {
+          "path": "META-INF/androidx.annotation_annotation-experimental.version",
+          "size_bytes": 6,
+          "sha256": "7d072b48526b023950e4c48db01e8c273554a6401119f5691e7589ba9bc65d9d"
+        },
+        {
+          "path": "META-INF/androidx.arch.core_core-runtime.version",
+          "size_bytes": 67,
+          "sha256": "1b7c606370188534dac5561fba2b2988093829697fce9e6e8832e9291d24ed00"
+        },
+        {
+          "path": "META-INF/androidx.autofill_autofill.version",
+          "size_bytes": 6,
+          "sha256": "59854984853104df5c353e2f681a15fc7924742f9a2e468c29af248dce45ce03"
+        },
+        {
+          "path": "META-INF/androidx.compose.animation_animation-core.version",
+          "size_bytes": 7,
+          "sha256": "b4a9545a385e9701482be56a0efee678d467d9c586ec476f2c5986cfaa24e96c"
+        },
+        {
+          "path": "META-INF/androidx.compose.animation_animation.version",
+          "size_bytes": 7,
+          "sha256": "b4a9545a385e9701482be56a0efee678d467d9c586ec476f2c5986cfaa24e96c"
+        },
+        {
+          "path": "META-INF/androidx.compose.foundation_foundation-layout.version",
+          "size_bytes": 7,
+          "sha256": "b4a9545a385e9701482be56a0efee678d467d9c586ec476f2c5986cfaa24e96c"
+        },
+        {
+          "path": "META-INF/androidx.compose.foundation_foundation.version",
+          "size_bytes": 7,
+          "sha256": "b4a9545a385e9701482be56a0efee678d467d9c586ec476f2c5986cfaa24e96c"
+        },
+        {
+          "path": "META-INF/androidx.compose.material3_material3-window-size-class.version",
+          "size_bytes": 6,
+          "sha256": "acb57a7135b2d7d6e665f67f056e21353023b93835f54def1ae523bf76f1bfb3"
+        },
+        {
+          "path": "META-INF/androidx.compose.runtime_runtime-annotation.version",
+          "size_bytes": 7,
+          "sha256": "b4a9545a385e9701482be56a0efee678d467d9c586ec476f2c5986cfaa24e96c"
+        },
+        {
+          "path": "META-INF/androidx.compose.runtime_runtime-retain.version",
+          "size_bytes": 7,
+          "sha256": "b4a9545a385e9701482be56a0efee678d467d9c586ec476f2c5986cfaa24e96c"
+        },
+        {
+          "path": "META-INF/androidx.compose.runtime_runtime-saveable.version",
+          "size_bytes": 7,
+          "sha256": "b4a9545a385e9701482be56a0efee678d467d9c586ec476f2c5986cfaa24e96c"
+        },
+        {
+          "path": "META-INF/androidx.compose.runtime_runtime.version",
+          "size_bytes": 7,
+          "sha256": "b4a9545a385e9701482be56a0efee678d467d9c586ec476f2c5986cfaa24e96c"
+        },
+        {
+          "path": "META-INF/androidx.compose.ui_ui-geometry.version",
+          "size_bytes": 7,
+          "sha256": "b4a9545a385e9701482be56a0efee678d467d9c586ec476f2c5986cfaa24e96c"
+        },
+        {
+          "path": "META-INF/androidx.compose.ui_ui-graphics.version",
+          "size_bytes": 7,
+          "sha256": "b4a9545a385e9701482be56a0efee678d467d9c586ec476f2c5986cfaa24e96c"
+        },
+        {
+          "path": "META-INF/androidx.compose.ui_ui-text.version",
+          "size_bytes": 7,
+          "sha256": "b4a9545a385e9701482be56a0efee678d467d9c586ec476f2c5986cfaa24e96c"
+        },
+        {
+          "path": "META-INF/androidx.compose.ui_ui-unit.version",
+          "size_bytes": 7,
+          "sha256": "b4a9545a385e9701482be56a0efee678d467d9c586ec476f2c5986cfaa24e96c"
+        },
+        {
+          "path": "META-INF/androidx.compose.ui_ui-util.version",
+          "size_bytes": 7,
+          "sha256": "b4a9545a385e9701482be56a0efee678d467d9c586ec476f2c5986cfaa24e96c"
+        },
+        {
+          "path": "META-INF/androidx.compose.ui_ui.version",
+          "size_bytes": 7,
+          "sha256": "b4a9545a385e9701482be56a0efee678d467d9c586ec476f2c5986cfaa24e96c"
+        },
+        {
+          "path": "META-INF/androidx.core_core-ktx.version",
+          "size_bytes": 7,
+          "sha256": "c55c898de5079ee498d5f051b29815688154292df4d72ab91f1edb5497ac4e6e"
+        },
+        {
+          "path": "META-INF/androidx.core_core-viewtree.version",
+          "size_bytes": 6,
+          "sha256": "59854984853104df5c353e2f681a15fc7924742f9a2e468c29af248dce45ce03"
+        },
+        {
+          "path": "META-INF/androidx.core_core.version",
+          "size_bytes": 7,
+          "sha256": "c55c898de5079ee498d5f051b29815688154292df4d72ab91f1edb5497ac4e6e"
+        },
+        {
+          "path": "META-INF/androidx.customview_customview-poolingcontainer.version",
+          "size_bytes": 6,
+          "sha256": "59854984853104df5c353e2f681a15fc7924742f9a2e468c29af248dce45ce03"
+        },
+        {
+          "path": "META-INF/androidx.emoji2_emoji2.version",
+          "size_bytes": 6,
+          "sha256": "bb7320d831e7a151aa901c35e7326c752fa2ef5024f30768c42319b8bed171ed"
+        },
+        {
+          "path": "META-INF/androidx.graphics_graphics-path.version",
+          "size_bytes": 6,
+          "sha256": "1575e1af4a95f12f70b4ee6a6adce8160953d93ea17dc2611b90883ccc3ad3b8"
+        },
+        {
+          "path": "META-INF/androidx.graphics_graphics-shapes.version",
+          "size_bytes": 6,
+          "sha256": "1575e1af4a95f12f70b4ee6a6adce8160953d93ea17dc2611b90883ccc3ad3b8"
+        },
+        {
+          "path": "META-INF/androidx.interpolator_interpolator.version",
+          "size_bytes": 6,
+          "sha256": "59854984853104df5c353e2f681a15fc7924742f9a2e468c29af248dce45ce03"
+        },
+        {
+          "path": "META-INF/androidx.lifecycle_lifecycle-livedata-core.version",
+          "size_bytes": 7,
+          "sha256": "f526f5e7f214e4916c51e16a61fb1be5d530d67e44c65d86db25b8416463b10c"
+        },
+        {
+          "path": "META-INF/androidx.lifecycle_lifecycle-process.version",
+          "size_bytes": 7,
+          "sha256": "f526f5e7f214e4916c51e16a61fb1be5d530d67e44c65d86db25b8416463b10c"
+        },
+        {
+          "path": "META-INF/androidx.lifecycle_lifecycle-runtime-compose.version",
+          "size_bytes": 7,
+          "sha256": "f526f5e7f214e4916c51e16a61fb1be5d530d67e44c65d86db25b8416463b10c"
+        },
+        {
+          "path": "META-INF/androidx.lifecycle_lifecycle-runtime-ktx.version",
+          "size_bytes": 7,
+          "sha256": "f526f5e7f214e4916c51e16a61fb1be5d530d67e44c65d86db25b8416463b10c"
+        },
+        {
+          "path": "META-INF/androidx.lifecycle_lifecycle-runtime.version",
+          "size_bytes": 7,
+          "sha256": "f526f5e7f214e4916c51e16a61fb1be5d530d67e44c65d86db25b8416463b10c"
+        },
+        {
+          "path": "META-INF/androidx.lifecycle_lifecycle-viewmodel-ktx.version",
+          "size_bytes": 7,
+          "sha256": "f526f5e7f214e4916c51e16a61fb1be5d530d67e44c65d86db25b8416463b10c"
+        },
+        {
+          "path": "META-INF/androidx.lifecycle_lifecycle-viewmodel-savedstate.version",
+          "size_bytes": 7,
+          "sha256": "f526f5e7f214e4916c51e16a61fb1be5d530d67e44c65d86db25b8416463b10c"
+        },
+        {
+          "path": "META-INF/androidx.lifecycle_lifecycle-viewmodel.version",
+          "size_bytes": 7,
+          "sha256": "f526f5e7f214e4916c51e16a61fb1be5d530d67e44c65d86db25b8416463b10c"
+        },
+        {
+          "path": "META-INF/androidx.navigationevent_navigationevent-compose.version",
+          "size_bytes": 6,
+          "sha256": "1e5b51cde515396a9fa762909cf8ca6584ccc564b325d2eebeea76175fe95c4d"
+        },
+        {
+          "path": "META-INF/androidx.navigationevent_navigationevent.version",
+          "size_bytes": 6,
+          "sha256": "1e5b51cde515396a9fa762909cf8ca6584ccc564b325d2eebeea76175fe95c4d"
+        },
+        {
+          "path": "META-INF/androidx.profileinstaller_profileinstaller.version",
+          "size_bytes": 6,
+          "sha256": "78b591400c56b7b67b8cb3b2b8a8e65e9093897f02ce0878e6b5405c68620fa7"
+        },
+        {
+          "path": "META-INF/androidx.savedstate_savedstate-compose.version",
+          "size_bytes": 6,
+          "sha256": "acb57a7135b2d7d6e665f67f056e21353023b93835f54def1ae523bf76f1bfb3"
+        },
+        {
+          "path": "META-INF/androidx.savedstate_savedstate-ktx.version",
+          "size_bytes": 6,
+          "sha256": "acb57a7135b2d7d6e665f67f056e21353023b93835f54def1ae523bf76f1bfb3"
+        },
+        {
+          "path": "META-INF/androidx.savedstate_savedstate.version",
+          "size_bytes": 6,
+          "sha256": "acb57a7135b2d7d6e665f67f056e21353023b93835f54def1ae523bf76f1bfb3"
+        },
+        {
+          "path": "META-INF/androidx.startup_startup-runtime.version",
+          "size_bytes": 6,
+          "sha256": "cc52f678848b814373757b460383bf61960e4943c203735adde0a350b3e50989"
+        },
+        {
+          "path": "META-INF/androidx.tracing_tracing.version",
+          "size_bytes": 6,
+          "sha256": "1e5b51cde515396a9fa762909cf8ca6584ccc564b325d2eebeea76175fe95c4d"
+        },
+        {
+          "path": "META-INF/androidx.versionedparcelable_versionedparcelable.version",
+          "size_bytes": 6,
+          "sha256": "cc52f678848b814373757b460383bf61960e4943c203735adde0a350b3e50989"
+        },
+        {
+          "path": "META-INF/androidx.window_window-core.version",
+          "size_bytes": 6,
+          "sha256": "acb57a7135b2d7d6e665f67f056e21353023b93835f54def1ae523bf76f1bfb3"
+        },
+        {
+          "path": "META-INF/androidx.window_window.version",
+          "size_bytes": 6,
+          "sha256": "acb57a7135b2d7d6e665f67f056e21353023b93835f54def1ae523bf76f1bfb3"
+        },
+        {
+          "path": "META-INF/androidx/annotation/annotation/LICENSE.txt",
+          "size_bytes": 10175,
+          "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+        },
+        {
+          "path": "META-INF/androidx/collection/collection-ktx/LICENSE.txt",
+          "size_bytes": 10175,
+          "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+        },
+        {
+          "path": "META-INF/androidx/collection/collection/LICENSE.txt",
+          "size_bytes": 10175,
+          "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+        },
+        {
+          "path": "META-INF/androidx/lifecycle/lifecycle-common/LICENSE.txt",
+          "size_bytes": 10175,
+          "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+        },
+        {
+          "path": "META-INF/kotlinx_coroutines_android.version",
+          "size_bytes": 6,
+          "sha256": "34d597db43ca53b2fd72ccbdd1af7a0fe238c2c0b8321dad8f43a1613143fc62"
+        },
+        {
+          "path": "META-INF/kotlinx_coroutines_core.version",
+          "size_bytes": 6,
+          "sha256": "34d597db43ca53b2fd72ccbdd1af7a0fe238c2c0b8321dad8f43a1613143fc62"
+        },
+        {
+          "path": "META-INF/org/jetbrains/androidx/lifecycle/lifecycle-common/LICENSE.txt",
+          "size_bytes": 10175,
+          "sha256": "809fa1ed21450f59827d1e9aec720bbc4b687434fa22283c6cb5dd82a47ab9c0"
+        },
+        {
+          "path": "META-INF/services/kotlinx.coroutines.CoroutineExceptionHandler",
+          "size_bytes": 54,
+          "sha256": "3129b8edf6db07de6f8ff47695e2177c8bba4eed2962d3085c719e5acbb58a33"
+        },
+        {
+          "path": "META-INF/services/kotlinx.coroutines.internal.MainDispatcherFactory",
+          "size_bytes": 52,
+          "sha256": "a1ea77ea8f93f419256b6e66f29713f950d8d6e90442b608d880a48003b5eb72"
+        },
+        {
+          "path": "kotlin/annotation/annotation.kotlin_builtins",
+          "size_bytes": 1022,
+          "sha256": "ae9ec2e633ab0777b8ec1e7c15218382ceac8c5ead2cdedde7cc9ea31457ce85"
+        },
+        {
+          "path": "kotlin/collections/collections.kotlin_builtins",
+          "size_bytes": 8625,
+          "sha256": "ce49200a7ebbdc82ec217d2f717e90ce752534e02ec8b737518a744850bc8e3e"
+        },
+        {
+          "path": "kotlin/concurrent/atomics/atomics.kotlin_builtins",
+          "size_bytes": 2882,
+          "sha256": "dd63195c7714bd3755d938dce9600132ff508a2838674fdf19108275c8dc9077"
+        },
+        {
+          "path": "kotlin/coroutines/coroutines.kotlin_builtins",
+          "size_bytes": 139,
+          "sha256": "f947b45a78233ddbe229290e0c240c946910649cf6ce1c5fd003f834f6f90369"
+        },
+        {
+          "path": "kotlin/internal/internal.kotlin_builtins",
+          "size_bytes": 596,
+          "sha256": "6e29094940ebfc967e34d9ccf24521a52ffef3c4b6b47566b19960a04131557e"
+        },
+        {
+          "path": "kotlin/kotlin.kotlin_builtins",
+          "size_bytes": 31999,
+          "sha256": "5c0574f555f5cf46e7a87bf1de21ea42a59910ef62e450edba54d5f171327491"
+        },
+        {
+          "path": "kotlin/ranges/ranges.kotlin_builtins",
+          "size_bytes": 4353,
+          "sha256": "629c166aa811101d3954f76c58b7ce3648647a1b3529d2351a799fcb43347a34"
+        },
+        {
+          "path": "kotlin/reflect/reflect.kotlin_builtins",
+          "size_bytes": 4859,
+          "sha256": "eeb5c2f4756a5d80414002948483b375378cb0bd5c2fc54a1d1d2e2ad3c038f6"
+        },
+        {
+          "path": "AndroidManifest.xml",
+          "size_bytes": 8392,
+          "sha256": "39d5bc587747137af10878db79fbf0054cc4ddba2bfedecad652b903741e947b"
+        },
+        {
+          "path": "res/2K.9.png",
+          "size_bytes": 225,
+          "sha256": "42aee0b03883e94df5e543348a397d1302c1b8221895871a83b81899f5a9647b"
+        },
+        {
+          "path": "res/4z.xml",
+          "size_bytes": 876,
+          "sha256": "4aabfcfabf0c252325c4a73f0d67e69d97fbd90e421a4a74d4610cce3a8bcc78"
+        },
+        {
+          "path": "res/5R.xml",
+          "size_bytes": 600,
+          "sha256": "6d5af60dc33255fa16bf559dc8fa06136f82cd83a72420ab31f5a9a83c022d96"
+        },
+        {
+          "path": "res/5c.png",
+          "size_bytes": 138,
+          "sha256": "b44eeda34d7a529c2fe55719eb098fa29707caa91d18de06a7a775d6e6bcf973"
+        },
+        {
+          "path": "res/6f.xml",
+          "size_bytes": 2456,
+          "sha256": "a856392784cc8bc72b1782d72572ada4441dd37575d5c94af2ea4cceaa1ddf9d"
+        },
+        {
+          "path": "res/9m.xml",
+          "size_bytes": 304,
+          "sha256": "698ef73928c140a08dce2e523d06355185f53d7da0c1c2cdf32fc71c6a38b537"
+        },
+        {
+          "path": "res/BW.xml",
+          "size_bytes": 448,
+          "sha256": "f1dd2310e8c2f4b0e938076505adb160c9f52341963f49ea16e8f7e009ea971f"
+        },
+        {
+          "path": "res/C_.9.png",
+          "size_bytes": 215,
+          "sha256": "a8676a1793ac8310ffb12986232df66df092d29c242aeedc2b73556c010d38dc"
+        },
+        {
+          "path": "res/Ce.xml",
+          "size_bytes": 1320,
+          "sha256": "8f9acacabaf2dfb4bb53dab7ce7bec9c1451ce0a0219ffaa41760ea82da3d2d6"
+        },
+        {
+          "path": "res/Ki.xml",
+          "size_bytes": 668,
+          "sha256": "48b23bbb3e33a616a4639ecf55bcbfe0ef27a81224f79145857ad2dd6aecc1cb"
+        },
+        {
+          "path": "res/Ma.9.png",
+          "size_bytes": 247,
+          "sha256": "d27af435101ca4cbec0c840bd30687918cd39eb83aab1487420855623a45998b"
+        },
+        {
+          "path": "res/N3.xml",
+          "size_bytes": 736,
+          "sha256": "4a959580080ebb1d822a2459a4234d2abf0dd0b65d9c28bda8c258dafc888c51"
+        },
+        {
+          "path": "res/S8.xml",
+          "size_bytes": 568,
+          "sha256": "400d851cc3330972fb6b686d7de6f2e55408ba64bac10e19cf32c25d9b10fe7e"
+        },
+        {
+          "path": "res/SN.xml",
+          "size_bytes": 1052,
+          "sha256": "0a8089cb6108989ade0fc63b8073c9764f36b7539082971297802243245ac17f"
+        },
+        {
+          "path": "res/U-.9.png",
+          "size_bytes": 223,
+          "sha256": "e17761ed280edd93d7141bd504b70f9e9e15a8652288d9e6333bf4ce964ef844"
+        },
+        {
+          "path": "res/W3.xml",
+          "size_bytes": 1180,
+          "sha256": "2f768c089cefa18cf7f1fde7f602410bf38998de5f9073a15ea83106c25e3c30"
+        },
+        {
+          "path": "res/WU.xml",
+          "size_bytes": 772,
+          "sha256": "e5d8029b22d3bcd3496b387bd4c775fe3ca0de342981ebf95b54a1f7ec09c462"
+        },
+        {
+          "path": "res/Xk.xml",
+          "size_bytes": 1492,
+          "sha256": "c8321364802409baf4d76e2a84e303871585bdc95b0395040c5ecea0e2051105"
+        },
+        {
+          "path": "res/_y.xml",
+          "size_bytes": 612,
+          "sha256": "15a429bc538499cf95de5406b8c52cf2238cfd3a494af3d51b611b96c22a49c0"
+        },
+        {
+          "path": "res/bX.xml",
+          "size_bytes": 1356,
+          "sha256": "161406bf79846bcd45f13f7f9ac46bf835db983d086c43a754f15b8a574cf831"
+        },
+        {
+          "path": "res/c6.xml",
+          "size_bytes": 372,
+          "sha256": "b143ee7fcbba209f17607a720502d755f085ec75380ad6fbd6f99de6583f0a40"
+        },
+        {
+          "path": "res/cV.xml",
+          "size_bytes": 440,
+          "sha256": "84a5b43faed3433f36c8cd044aa68a743ab7da0acca5557ad7c1ac8c7d546239"
+        },
+        {
+          "path": "res/color/vector_tint_color.xml",
+          "size_bytes": 340,
+          "sha256": "4bbb4ef3e0e3db260a05d794047a1765e420d699ee5673e90b57ff682a2fe34e"
+        },
+        {
+          "path": "res/color/vector_tint_theme_color.xml",
+          "size_bytes": 340,
+          "sha256": "cf34dc5bdb4a6d1568143e115ac4e34448383ac772862ef0fdbb7fe8936c6dd3"
+        },
+        {
+          "path": "res/cr.xml",
+          "size_bytes": 364,
+          "sha256": "37ff040591f96786bfaf9d3d937fedf2f2f97e218c06beb3e7fe8a2442a181a8"
+        },
+        {
+          "path": "res/df.xml",
+          "size_bytes": 532,
+          "sha256": "0775ea50fa44ae442d766276268e4533c955228dcf50cfbc5216ae63abb40b2f"
+        },
+        {
+          "path": "res/eG.xml",
+          "size_bytes": 1228,
+          "sha256": "d0edc6f16d9dbdc300f002270b911f24b7af78c59b771a44049dbafbd49ac2c6"
+        },
+        {
+          "path": "res/gK.9.png",
+          "size_bytes": 215,
+          "sha256": "2f7fbda0ba6e53e9a47e2fc0e24e32c447c613a5808c2d6285dc651e83a07ad7"
+        },
+        {
+          "path": "res/je.9.png",
+          "size_bytes": 212,
+          "sha256": "21f0b55280be10b187ceff8edef4a5a7047683e6e9fcf47de410aa3839f41094"
+        },
+        {
+          "path": "res/lR.xml",
+          "size_bytes": 440,
+          "sha256": "c7206e01fb55f21a10fe011c18c2a91a8ec2e97deb8a1bd3e1639d76aef67514"
+        },
+        {
+          "path": "res/nz.xml",
+          "size_bytes": 532,
+          "sha256": "d9df9f405d94f1983d56ca4904c094ac522991466336234a27f779d248fd8565"
+        },
+        {
+          "path": "res/o_.9.png",
+          "size_bytes": 252,
+          "sha256": "20343222f9f79dd565c3a2248494d452e70820ac1c437173c38badd45f962afd"
+        },
+        {
+          "path": "res/pY.png",
+          "size_bytes": 107,
+          "sha256": "8430ec003e003f3f2ba2f78d48fd150e25407667e530e82e87a7d4841c0fd676"
+        },
+        {
+          "path": "res/pu.png",
+          "size_bytes": 909,
+          "sha256": "aa00088d0d9fd97bd92ed9ffd29b54bb69a48a984aa73448ce553fb9d812be41"
+        },
+        {
+          "path": "res/qZ.xml",
+          "size_bytes": 656,
+          "sha256": "a02b669732edb708305291e713e6161bd7ae776e685513bea77c06fdbdfd7300"
+        },
+        {
+          "path": "res/rJ.xml",
+          "size_bytes": 988,
+          "sha256": "3337f79cd1fc6f1b5f45f55df4b21ba3a919147fc3ee63238bb34d89659d11d8"
+        },
+        {
+          "path": "res/s4.png",
+          "size_bytes": 98,
+          "sha256": "0d773e62c756422313262846c787e58f67e0ee87e45e1ae9942002e816c4cb9e"
+        },
+        {
+          "path": "res/sA.9.png",
+          "size_bytes": 212,
+          "sha256": "0c6328c7b2420570a7ec38b3beb3bac9a29d895ac1ab7239315aba7266418593"
+        },
+        {
+          "path": "res/vL.9.png",
+          "size_bytes": 223,
+          "sha256": "99c14d6855b8be296d58017d3751b8dc849c47b6d1d80ab614ff9075080e461b"
+        },
+        {
+          "path": "res/wN.9.png",
+          "size_bytes": 225,
+          "sha256": "18b328d8017e677d5aad3dbd66bae356b5cac978c6f0670938ea648e51d0eb66"
+        },
+        {
+          "path": "res/x4.xml",
+          "size_bytes": 1528,
+          "sha256": "9869baa89df07463c9905927155f79b63b38f70933b475de6d01aa14d22bc6df"
+        },
+        {
+          "path": "res/xa.9.png",
+          "size_bytes": 221,
+          "sha256": "3e09afa21c45372c035598c017c8fb405a6d678e6cb84dc857581cb3b40e482d"
+        },
+        {
+          "path": "res/z-.9.png",
+          "size_bytes": 221,
+          "sha256": "559bf783d765c02338e97952bdc9c6689c7ff99090b8c9813369118da8b080f0"
+        },
+        {
+          "path": "resources.arsc",
+          "size_bytes": 151408,
+          "sha256": "bba8b7170eab3109f8260d148c0525af13f070061422e0b109ce323ba18e52ea"
+        }
+      ],
+      "signature_status": "not_checked_by_this_tool"
+    }
+  ]
+}

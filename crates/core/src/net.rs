@@ -78,6 +78,7 @@ pub struct SessionInfo {
     pub host_name: String,
     /// OS_MAC / OS_WINDOWS (HelloAck trailer).
     pub host_os: u8,
+    pub mac_trackpad: bool,
 }
 
 impl SessionInfo {
@@ -543,7 +544,9 @@ impl ClockSync {
     }
 
     pub fn host_to_local(&self, host_us: u64) -> Option<u64> {
-        if !self.valid.load(Relaxed) {
+        // Zero is the wire sentinel for a host whose capture clock is unknown. Clock sync must
+        // not turn it into a plausible capture time (or an uptime-sized latency sample).
+        if host_us == 0 || !self.valid.load(Relaxed) {
             return None;
         }
         let v = host_us as i64 - self.offset.load(Relaxed);
@@ -727,6 +730,13 @@ impl InputSender {
         let mut w = Writer::with_capacity(4);
         w.i16(dx).i16(dy);
         self.tcp_send(T_SCROLL, &w.0);
+    }
+
+    /// Only after a TP1 advertisement on a Mac session.
+    pub fn trackpad(&self, kind: u8, phase: u8, x: i16, y: i16) {
+        let mut w = Writer::with_capacity(6);
+        w.u8(kind).u8(phase).i16(x).i16(y);
+        self.tcp_send(T_TRACKPAD, &w.0);
     }
 
     fn remap(&self, sc: u16) -> u16 {
@@ -1025,6 +1035,21 @@ fn hello(p: &Params) -> Vec<u8> {
     w.0
 }
 
+fn supports_mac_trackpad(os: u8, trailer: &[u8]) -> bool {
+    os == OS_MAC && trailer.starts_with(b"TP\x01")
+}
+
+#[test]
+fn trackpad_requires_explicit_mac_advertisement() {
+    assert!(supports_mac_trackpad(OS_MAC, b"TP\x01"));
+    for trailer in [b"".as_slice(), b"TP", b"TP\x02"] {
+        assert!(!supports_mac_trackpad(OS_MAC, trailer));
+    }
+    for os in [OS_WINDOWS, OS_ANDROID, OS_IOS, 255] {
+        assert!(!supports_mac_trackpad(os, b"TP\x01"));
+    }
+}
+
 pub fn connect(host: &str, port: u16, p: &Params) -> Result<Client> {
     let addr = (host, port)
         .to_socket_addrs()
@@ -1079,6 +1104,7 @@ pub fn connect(host: &str, port: u16, p: &Params) -> Result<Client> {
             displays: Vec::new(),
             host_name: String::new(),
             host_os: OS_MAC,
+            mac_trackpad: false,
         })
         .and_then(|mut info| {
             let granted = r.u8()?;
@@ -1094,6 +1120,7 @@ pub fn connect(host: &str, port: u16, p: &Params) -> Result<Client> {
             info.displays = read_displays(&mut r)?;
             info.host_name = r.str8()?;
             info.host_os = r.u8().unwrap_or(OS_MAC);
+            info.mac_trackpad = supports_mac_trackpad(info.host_os, r.rest());
             Some(info)
         })
     };
@@ -2200,6 +2227,20 @@ mod tests {
     use super::*;
 
     const TOKEN: u32 = 7;
+
+    #[test]
+    fn unknown_capture_timestamp_stays_unmeasured_after_clock_sync() {
+        let (mut rx, _host, frames) = receiver();
+        rx.clock.add(20, -100);
+        assert_eq!(rx.clock.host_to_local(0), None);
+        assert_eq!(rx.clock.host_to_local(1_000), Some(1_100));
+        recv(&mut rx, &video(1, 0, 1, true));
+        let frame = frames.recv_timeout(Duration::from_millis(100)).unwrap();
+        assert_eq!(frame.capture_us, None);
+        assert_eq!(rx.stats.net_n.load(Relaxed), 0);
+        assert!(rx.stats.telem_samples.lock().unwrap().cap_to_rx.is_empty());
+        assert!(rx.stats.telem_samples.lock().unwrap().e2e.is_empty());
+    }
 
     /// A receiver whose host is a socket of the test's: its NACKs arrive there.
     fn receiver() -> (UdpRx, UdpSocket, Receiver<Frame>) {

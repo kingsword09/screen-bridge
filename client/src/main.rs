@@ -28,7 +28,12 @@ use screenbridge_core::{config, discovery, headless, net, proto, session};
 use anyhow::{bail, Context, Result};
 use config::{CodecPref, Config, Resolution};
 use session::{SessionCtl, SessionEnd, SessionRequest};
+mod cli_args;
+mod connector_viewer;
+mod credential_input;
 mod internet;
+mod rdp_client;
+mod rdp_host;
 #[cfg(not(target_os = "macos"))]
 use std::sync::Arc;
 
@@ -38,7 +43,8 @@ usage: ScreenBridge               open the main window
        ScreenBridge <host-ip> [options]  open it and connect right away
 
   --port N            control port on the host (default 47800; UDP uses N+1)
-  --password PW       host password (default: the one saved by the launcher)
+  --password-stdin    read the connection password from redirected non-terminal stdin
+  --config-dir PATH   use an isolated configuration directory for this viewer run
   --res R             native | 4k | 1944p | 1800p | 2k | 1080p | 720p  (default: launcher setting)
   --width W --height H
                       exact stream size (the host keeps the aspect ratio, never upscales)
@@ -64,7 +70,7 @@ usage: ScreenBridge               open the main window
   --seconds N         with --headless: exit after N seconds
   --discover          list ScreenBridge hosts on the LAN and exit
 
-       ScreenBridge --host --password PW [--port N] [--signal-url URL --invite CODE]
+       ScreenBridge --host --password-stdin [--port N] [--signal-url URL --invite CODE]
                       share this computer's screen without the main window
        ScreenBridge --install-service | --uninstall-service [--quiet]
                       (Windows, as administrator) the system service that lets the viewer
@@ -91,12 +97,17 @@ struct Cli {
 }
 
 fn parse_args(args: Vec<String>) -> Result<Option<Cli>> {
+    cli_args::reject_argv_password(&args).map_err(anyhow::Error::msg)?;
+    if let Some(path) = cli_args::config_dir(&args).map_err(anyhow::Error::msg)? {
+        config::set_config_dir(path);
+    }
     let cfg = Config::load();
     let mut s = cfg.settings.clone();
-    let mut it = args.into_iter();
+    let mut it = cli_args::ViewerArgs::new(&args);
     let mut host: Option<String> = None;
     let mut port = proto::DEFAULT_PORT;
     let mut password = None;
+    let mut password_stdin = false;
     let mut display = None;
     let mut screen = None;
     let mut signal_url = None;
@@ -107,9 +118,13 @@ fn parse_args(args: Vec<String>) -> Result<Option<Cli>> {
     let mut headless = !cfg!(any(windows, target_os = "macos"));
     let mut dump = None;
     let mut seconds = None;
-    while let Some(a) = it.next() {
-        let mut val = |name: &str| it.next().with_context(|| format!("{name} needs a value"));
-        match a.as_str() {
+    while let Some(arg) = it.next() {
+        let val = |name: &str| {
+            arg.value
+                .map(str::to_owned)
+                .with_context(|| format!("{name} needs a value"))
+        };
+        match arg.name {
             "-h" | "--help" => {
                 print!("{USAGE}");
                 return Ok(None);
@@ -135,7 +150,10 @@ fn parse_args(args: Vec<String>) -> Result<Option<Cli>> {
                 return Ok(None);
             }
             "--port" => port = val("--port")?.parse()?,
-            "--password" => password = Some(val("--password")?),
+            "--password-stdin" => password_stdin = true,
+            "--config-dir" => {
+                let _ = val("--config-dir")?;
+            }
             "--res" => {
                 s.resolution = match val("--res")?.to_ascii_lowercase().as_str() {
                     "native" | "原生" => Resolution::Native,
@@ -205,6 +223,9 @@ fn parse_args(args: Vec<String>) -> Result<Option<Cli>> {
         print!("{USAGE}");
         return Ok(None);
     };
+    if password_stdin {
+        password = Some(credential_input::read_stdin_password()?);
+    }
     let saved = cfg.host(&host, port);
     let password =
         match password.or_else(|| saved.map(|h| h.password.clone()).filter(|p| !p.is_empty())) {
@@ -424,6 +445,7 @@ fn platform() -> screenbridge_ui::Platform {
         },
         hevc_available: Arc::new(hevc_available),
         run_session: Arc::new(run_session),
+        run_rdp_session: Some(Arc::new(rdp_client::run_rdp_session)),
         host,
         session_command: None,
         diagnostics: Arc::new(diagnostics),
@@ -492,8 +514,9 @@ fn service_command(args: &[String]) -> Option<Result<()>> {
 /// Command-line host on macOS: the same Swift host as the app's (with file transfer), no window.
 #[cfg(target_os = "macos")]
 fn run_host(args: &[String]) -> Result<()> {
-    let (mut port, mut password, mut signal_url, mut invite_code) =
-        (proto::DEFAULT_PORT, String::new(), None, None);
+    cli_args::reject_argv_password(args).map_err(anyhow::Error::msg)?;
+    let (mut port, mut signal_url, mut invite_code) = (proto::DEFAULT_PORT, None, None);
+    let mut password_stdin = false;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         let mut val = |name: &str| {
@@ -503,15 +526,16 @@ fn run_host(args: &[String]) -> Result<()> {
         };
         match a.as_str() {
             "--port" => port = val("--port")?.parse()?,
-            "--password" => password = val("--password")?,
+            "--password-stdin" => password_stdin = true,
             "--signal-url" => signal_url = Some(val("--signal-url")?),
             "--invite" => invite_code = Some(val("--invite")?),
             x => bail!("unknown host option {x}\n\n{USAGE}"),
         }
     }
-    if password.is_empty() {
-        bail!("--host needs --password");
+    if !password_stdin {
+        bail!("--host requires redirected --password-stdin input");
     }
+    let password = credential_input::read_stdin_password()?;
     mac::run_host_cli(
         port,
         &password,
@@ -522,7 +546,9 @@ fn run_host(args: &[String]) -> Result<()> {
 
 #[cfg(windows)]
 fn run_host(args: &[String]) -> Result<()> {
+    cli_args::reject_argv_password(args).map_err(anyhow::Error::msg)?;
     let mut o = host::HostOptions::default();
+    let mut password_stdin = false;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         let mut val = |name: &str| {
@@ -532,7 +558,7 @@ fn run_host(args: &[String]) -> Result<()> {
         };
         match a.as_str() {
             "--port" => o.port = val("--port")?.parse()?,
-            "--password" => o.password = val("--password")?,
+            "--password-stdin" => password_stdin = true,
             "--signal-url" => o.signal_url = Some(val("--signal-url")?),
             "--invite" => o.invite_code = Some(val("--invite")?),
             "--max-fps" => o.max_fps = val("--max-fps")?.parse()?,
@@ -540,9 +566,10 @@ fn run_host(args: &[String]) -> Result<()> {
             x => bail!("unknown host option {x}\n\n{USAGE}"),
         }
     }
-    if o.password.is_empty() {
-        bail!("--host needs --password");
+    if !password_stdin {
+        bail!("--host requires redirected --password-stdin input");
     }
+    o.password = credential_input::read_stdin_password()?;
     host::run(o)
 }
 
@@ -582,4 +609,32 @@ fn run_cli(cli: Cli) -> Result<()> {
     }
     let _ = SessionCtl::default();
     bail!("the viewer window opens from the main window; use --headless here");
+}
+
+#[cfg(all(test, any(windows, target_os = "macos")))]
+mod argv_password_tests {
+    use super::*;
+
+    #[test]
+    fn viewer_and_host_reject_argv_password_without_echoing_it() {
+        assert!(USAGE.contains("--password-stdin"));
+        assert!(!USAGE.contains("--password PW"));
+
+        let viewer = vec![
+            "example.test".to_owned(),
+            "--password".to_owned(),
+            "private-marker".to_owned(),
+        ];
+        let viewer_error = match parse_args(viewer) {
+            Err(error) => error.to_string(),
+            _ => panic!("viewer accepted an argv password"),
+        };
+        assert!(viewer_error.contains("--password-stdin"));
+        assert!(!viewer_error.contains("private-marker"));
+
+        let host = vec!["--password".to_owned(), "private-marker".to_owned()];
+        let host_error = run_host(&host).unwrap_err().to_string();
+        assert!(host_error.contains("--password-stdin"));
+        assert!(!host_error.contains("private-marker"));
+    }
 }

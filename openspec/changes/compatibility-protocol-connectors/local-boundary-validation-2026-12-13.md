@@ -39,6 +39,7 @@ AppleExternalLaunchState 与 ConnectorState 独立；系统接收外部打开请
 ## Validation
 
 - RDP 40 项通过：lib 20（其中6项 adapter）、PoC 6、安全策略 6、诊断 8。真实本地 TLS 验证正确 endpoint pin 成功、其他 endpoint 同证书拒绝、未确认自签证书拒绝；TLS 服务端成功计数为 1/3。无真实 RDP 账户或画面。
+- 完整 `screenbridge` client 的 connector viewer pump 定向 release 测试 9 项通过：fail-closed 产品 gate、RGBA frame bound/latest-frame slot、当前能力检查、焦点丢失释放按键/按钮、能力撤销终止、输入队列溢出、worker join/disconnect teardown 和未连接视频拒绝均通过。该测试只使用 fake connector，不启动产品入口、不连接真实服务。
 - 真实 loopback TCP 握手挂起时 Close 释放连接并使对端观察 EOF；其余资源 guard、满事件队列、owner 取消、超时与未轮询 future 测试分别验证退出路径。
 - Core 115、UI 20 项通过，1 项既有网络检查忽略；Apple 候选 4 项覆盖地址注入、IPv6、平台/路径、门控与状态区分；workspace release check 通过。
 - 许可证解析检查：macOS 334、Windows MSVC 345 个包具有 permissive SPDX 选项，包含本轮新增直接 TLS 依赖和 dev 测试依赖；不构成许可全文审阅或独立审计。
@@ -52,3 +53,45 @@ server-node 的 SSH 通道有响应，但远端 Rex 不可用；本机部署目�
 ## Framebuffer allocation bound
 
 独立代码复核发现服务端协商尺寸可能在适配器检查前触发底层画面分配。run_session现于Connected通知和DecodedImage构造前验证宽高非零、RGBA总大小不超过64MiB；请求尺寸也先校验。adapter复用同一上限。新增测试覆盖零尺寸、u16最大尺寸、4096×4096边界与超一行，完整RDP测试合计40项通过。本地检查不替代真实服务端互通。
+
+## Windows GNU target cross-check
+
+本机虽没有 MSVC SDK/C headers，仍预装 Zig0.16.0、LLVM22.1.7和 Rust1.100.1。为检查候选 Windows 代码，向 Rust1.100.1添加 `x86_64-pc-windows-gnu` 标准库 target，并在 `/private/tmp` 创建一次性 CC、windres wrappers；未改仓库依赖、Windows 产品构建脚本或系统 SDK。定向命令如下：
+
+~~~sh
+rustup target add x86_64-pc-windows-gnu --toolchain 1.100.1
+mkdir -p /private/tmp/screenbridge-zig-tools
+cat > /private/tmp/screenbridge-zig-x86_64-windows-gnu-cc <<'EOF'
+#!/usr/bin/env python3
+import os, sys
+args = [arg for arg in sys.argv[1:] if arg != "--target=x86_64-pc-windows-gnu"]
+os.execv("/opt/homebrew/bin/zig", ["zig", "cc", "-target", "x86_64-windows-gnu", *args])
+EOF
+cat > /private/tmp/screenbridge-zig-tools/x86_64-w64-mingw32-windres <<'EOF'
+#!/bin/sh
+exec /opt/homebrew/opt/llvm/bin/llvm-windres "$@"
+EOF
+chmod 700 /private/tmp/screenbridge-zig-x86_64-windows-gnu-cc /private/tmp/screenbridge-zig-tools/x86_64-w64-mingw32-windres
+
+env -u CPPFLAGS CC_x86_64_pc_windows_gnu=/private/tmp/screenbridge-zig-x86_64-windows-gnu-cc \
+  AR_x86_64_pc_windows_gnu=/opt/homebrew/opt/llvm/bin/llvm-ar ZLIB_NO_PKG_CONFIG=1 \
+  cargo +1.100.1 check -p screenbridge-rdp-connector --target x86_64-pc-windows-gnu --locked --offline
+
+PATH=/private/tmp/screenbridge-zig-tools:$PATH env -u CPPFLAGS \
+  CC_x86_64_pc_windows_gnu=/private/tmp/screenbridge-zig-x86_64-windows-gnu-cc \
+  AR_x86_64_pc_windows_gnu=/opt/homebrew/opt/llvm/bin/llvm-ar ZLIB_NO_PKG_CONFIG=1 \
+  cargo +1.100.1 check -p screenbridge-ui --target x86_64-pc-windows-gnu --locked --offline
+
+PATH=/private/tmp/screenbridge-zig-tools:$PATH env -u CPPFLAGS \
+  CC_x86_64_pc_windows_gnu=/private/tmp/screenbridge-zig-x86_64-windows-gnu-cc \
+  AR_x86_64_pc_windows_gnu=/opt/homebrew/opt/llvm/bin/llvm-ar ZLIB_NO_PKG_CONFIG=1 \
+  cargo +1.100.1 check -p screenbridge --target x86_64-pc-windows-gnu --locked --offline
+~~~
+
+三项均通过。完整client target包含Windows renderer/window与connector viewer源文件，但输出 dead-code warnings，说明这些候选尚未接入产品工厂。随后对RDP crate运行 Windows GNU `cargo test --no-run`：Rust test source 与C源均编译，但链接阶段因缺 MinGW import libraries（`windows.0.52.0`、`synchronization`、`msvcrt`）而失败，未生成可运行测试 exe。`check` 不是链接/运行，不验证Windows安装包、MSVC ABI、签名、真实RDP endpoint或UI运行；MSVC check仍缺少 `assert.h`/SDK，产品及真实endpoint验收保持pending。
+
+## 2026-12-14 macOS connector viewer 当前源码复验
+
+在同一 dirty worktree 对实际候选 AppKit viewer 运行 `tools/test-connector-viewer.sh`：通过74项 CALayer/CGImage synthetic fixture；`swiftc -parse` 覆盖 ConnectorViewerWindow、ConnectorViewerFFI 与现有 Mac input/viewer 入口；`swift build --package-path host --product ScreenBridgeMac` 编译归档成功；`cargo +1.100.1 test --release -p screenbridge --locked --offline` 的 desktop client 测试29/29通过。
+
+fixture 只检查测试进程自己的合成窗口与状态注入，不启动 ScreenBridge host、不录屏、不访问网络或兼容 endpoint，也未验证键盘 scancode 映射、物理显示呈现、真实 RDP 帧/input 或产品工厂接线。产品 connector gate 仍 fail closed；3.1/3.3 继续需要真实兼容 endpoint 与 Windows 原生测试。

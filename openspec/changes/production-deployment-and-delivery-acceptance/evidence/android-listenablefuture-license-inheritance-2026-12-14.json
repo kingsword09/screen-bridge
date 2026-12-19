@@ -1,0 +1,58 @@
+{
+  "schema": "screenbridge.android-maven-license-parent-inheritance-evidence",
+  "schema_version": 1,
+  "captured_at_utc": "2026-12-14T00:26:10Z",
+  "git_head": "abc37f2",
+  "runtime_inventory_sha256": "1342c26b05e33a1bfdcddc427ed526e7fd8ad45018db9c45f5d9aab3a90f74d9",
+  "component": {
+    "coordinate": "com.google.guava:listenablefuture:1.0",
+    "runtime_binary_artifacts": [
+      {
+        "configuration": "agentReleaseRuntimeClasspath",
+        "artifact": "listenablefuture-1.0.jar",
+        "size_bytes": 3149,
+        "sha256": "e4ad7607e5c0477c6f890ef26a49cb8d1bb4dffb650bab4502afee64644e3069"
+      },
+      {
+        "configuration": "controllerReleaseRuntimeClasspath",
+        "artifact": "listenablefuture-1.0.jar",
+        "size_bytes": 3149,
+        "sha256": "e4ad7607e5c0477c6f890ef26a49cb8d1bb4dffb650bab4502afee64644e3069"
+      }
+    ],
+    "license_status": "declared",
+    "license_origin": "parent_pom",
+    "licenses": [
+      {
+        "name": "The Apache Software License, Version 2.0",
+        "url": "http://www.apache.org/licenses/LICENSE-2.0.txt"
+      }
+    ],
+    "child_pom_sha256": "53873caf26bc1ed8a567ea6c939ab2aaa3f47a5e32d5cade95ddf5080d23238a",
+    "child_pom_metadata_source": "local_gradle_metadata_cache",
+    "parent_coordinate": "com.google.guava:guava-parent:26.0-android",
+    "parent_pom_sha256": "f8698ab46ca996ce889c1afc8ca4f25eb8ac6b034dc898d4583742360016cc04",
+    "inheritance_depth": 1
+  },
+  "independent_public_pom_hash_check": {
+    "repository": "repo1.maven.org",
+    "child_pom_url": "https://repo1.maven.org/maven2/com/google/guava/listenablefuture/1.0/listenablefuture-1.0.pom",
+    "child_pom_sha256_matches_cache": true,
+    "parent_pom_url": "https://repo1.maven.org/maven2/com/google/guava/guava-parent/26.0-android/guava-parent-26.0-android.pom",
+    "parent_pom_sha256_matches_cache": true,
+    "parent_declares_same_license": true
+  },
+  "supplementary_source_archive": {
+    "url": "https://repo1.maven.org/maven2/com/google/guava/listenablefuture/1.0/listenablefuture-1.0-sources.jar",
+    "observed_sha256": "3d1bd8d4a39b293612a40e547ec51d9ce34fa638d7adeae83871cdbe2923b161",
+    "inspected_member": "com/google/common/util/concurrent/ListenableFuture.java",
+    "member_sha256": "25e03c1f9be77fe9e7d324c80acca5579f3d3c318dfd04dc7cb6b94f7bf91808",
+    "contains_apache_2_license_header": true,
+    "scope": "supplementary source archive fetched over HTTPS; not signature-verified and not used to establish binary provenance"
+  },
+  "limitations": [
+    "Maven parent POM inheritance establishes declared license metadata for inventory purposes, not legal approval.",
+    "The local Gradle cache has no authenticated initial download provenance; matching public POM bytes does not prove the selected binary came from that repository.",
+    "This does not complete Android framework/plugin or final package SBOM, vulnerability review, or independent security review."
+  ]
+}

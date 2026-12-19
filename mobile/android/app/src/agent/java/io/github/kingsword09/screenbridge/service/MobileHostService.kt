@@ -19,6 +19,9 @@ import android.os.HandlerThread
 import android.os.IBinder
 import android.os.Process
 import android.os.Bundle
+import android.os.BatteryManager
+import android.os.Debug
+import android.os.SystemClock
 import android.util.DisplayMetrics
 import android.view.WindowManager
 import android.view.Surface
@@ -28,7 +31,10 @@ import io.github.kingsword09.screenbridge.R
 import io.github.kingsword09.screenbridge.core.ScreenBridgeNative
 import io.github.kingsword09.screenbridge.media.H264AnnexB
 import io.github.kingsword09.screenbridge.model.MobileHostLifecycle
+import io.github.kingsword09.screenbridge.model.MobileHostMetrics
+import io.github.kingsword09.screenbridge.model.MobileHostMetricsRecorder
 import io.github.kingsword09.screenbridge.model.MobileHostState
+import io.github.kingsword09.screenbridge.model.SurfacePresentationClock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -48,6 +54,7 @@ class MobileHostService : Service() {
     private var encoderSurface: Surface? = null
     private var encoderThread: Thread? = null
     private val encoderRunning = AtomicBoolean(false)
+    private val firstFrameProduced = AtomicBoolean(false)
     private val shuttingDown = AtomicBoolean(false)
     private var sessionStarted = false
     private var nativeHostHandle = 0L
@@ -59,6 +66,10 @@ class MobileHostService : Service() {
     private var captureWidth = 0
     private var captureHeight = 0
     private var captureDpi = 0
+    private var metricsRecorder: MobileHostMetricsRecorder? = null
+    private var lastMetricsSampleAtMs = 0L
+    private var surfacePresentationClock: SurfacePresentationClock? = null
+    private var loggedSurfaceTiming = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -88,6 +99,10 @@ class MobileHostService : Service() {
         }
         updateState(MobileHostState.Starting)
         try {
+            val startedAtMs = SystemClock.elapsedRealtime()
+            metricsRecorder = MobileHostMetricsRecorder(startedAtMs, batteryPercent())
+            lastMetricsSampleAtMs = 0L
+            _metrics.value = MobileHostMetrics()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 startForeground(
                     NOTIFICATION_ID,
@@ -109,6 +124,7 @@ class MobileHostService : Service() {
             capture.registerCallback(object : MediaProjection.Callback() {
                 override fun onStop() {
                     val decision = MobileHostLifecycle.projectionStopped(shuttingDown.get())
+                    shuttingDown.set(true)
                     _error.value = decision.error
                     updateState(decision.state)
                     stopSelf()
@@ -131,6 +147,12 @@ class MobileHostService : Service() {
             )
             check(nativeHostHandle != 0L) { "无法启动 Android Agent v3 监听服务" }
             activeNativeHostHandle = nativeHostHandle
+            // Initialize native net::now_us before any captured frame. Its origin is independent
+            // of Android uptime and must be measured, never guessed from the first output PTS.
+            ScreenBridgeNative.hostNowUs()
+            surfacePresentationClock = SurfacePresentationClock(System.nanoTime() / 1_000L)
+            loggedSurfaceTiming = false
+            firstFrameProduced.set(false)
             virtualDisplay = capture.createVirtualDisplay(
                 "ScreenBridge mobile host probe",
                 width,
@@ -150,8 +172,19 @@ class MobileHostService : Service() {
                 }
             }.also { displayManager?.registerDisplayListener(it, handler) }
             startEncoderDrain()
-            updateState(MobileHostState.Streaming)
+            handler.postDelayed({
+                if (!firstFrameProduced.get() && !shuttingDown.get()) {
+                    val decision = MobileHostLifecycle.firstFrameTimedOut(_state.value)
+                    if (decision.error != null) {
+                        shuttingDown.set(true)
+                        _error.value = decision.error
+                        updateState(decision.state)
+                        stopSelf()
+                    }
+                }
+            }, FIRST_FRAME_TIMEOUT_MS)
         } catch (error: Throwable) {
+            shuttingDown.set(true)
             _error.value = error.message ?: "屏幕共享服务无法启动"
             updateState(MobileHostState.Stopped)
             stopSelf()
@@ -181,6 +214,8 @@ class MobileHostService : Service() {
         captureWidth = 0
         captureHeight = 0
         captureDpi = 0
+        metricsRecorder?.let { _metrics.value = it.snapshot(SystemClock.elapsedRealtime()) }
+        metricsRecorder = null
         updateState(MobileHostState.Stopped)
         super.onDestroy()
     }
@@ -226,6 +261,8 @@ class MobileHostService : Service() {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
             setInteger(MediaFormat.KEY_BIT_RATE, TARGET_BITRATE_KBPS * 1000)
             setInteger(MediaFormat.KEY_FRAME_RATE, fps)
+            // API 29+: bound Surface input before encoding; KEY_FRAME_RATE alone is a hint.
+            setFloat(MediaFormat.KEY_MAX_FPS_TO_ENCODER, fps.toFloat())
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
             if (Build.VERSION.SDK_INT >= 30) setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
         }
@@ -273,8 +310,27 @@ class MobileHostService : Service() {
                                         val keyframe = info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME != 0
                                         val frame = if (keyframe) H264AnnexB.withParameterSets(annexB, parameterSets) else annexB
                                         val host = nativeHostHandle
-                                        if (host != 0L) {
-                                            ScreenBridgeNative.hostPushFrame(host, frame, keyframe, ScreenBridgeNative.hostNowUs())
+                                        val timing = surfacePresentationTimestamp(info.presentationTimeUs)
+                                        val accepted = host != 0L && ScreenBridgeNative.hostPushFrame(
+                                            host,
+                                            frame,
+                                            keyframe,
+                                            timing.hostPresentationUs,
+                                        )
+                                        metricsRecorder?.recordEncodedFrame(
+                                            frame.size,
+                                            accepted,
+                                            SystemClock.elapsedRealtime(),
+                                        )
+                                        // The native host retains recent frames before a viewer's
+                                        // authenticated U_HELLO; `accepted == false` alone does
+                                        // not mean capture or encoding failed. Streaming reflects
+                                        // a produced frame. The separate metric reports delivery.
+                                        if (host != 0L && frame.isNotEmpty() &&
+                                            frame.size <= MAX_HOST_FRAME_BYTES && !shuttingDown.get() &&
+                                            firstFrameProduced.compareAndSet(false, true)
+                                        ) {
+                                            updateState(MobileHostLifecycle.frameProduced(_state.value))
                                         }
                                     }
                                 }
@@ -284,9 +340,11 @@ class MobileHostService : Service() {
                         }
                     }
                 }
+                publishMetricsIfDue()
             } catch (error: IllegalStateException) {
                 if (encoderRunning.get()) {
                     android.util.Log.w(TAG, "Android encoder stopped: ${error.message}")
+                    shuttingDown.set(true)
                     _error.value = error.message ?: "Android H.264 编码器异常停止"
                     updateState(MobileHostState.Stopped)
                     stopSelf()
@@ -295,6 +353,57 @@ class MobileHostService : Service() {
             }
         }
     }
+
+    private fun surfacePresentationTimestamp(presentationUs: Long): SurfacePresentationClock.Timestamp {
+        val clock = surfacePresentationClock ?: error("屏幕帧时钟尚未初始化，已停止共享。")
+        // A scheduled pause across JNI may widen a clock sample. Retry the bounded measurement
+        // without changing PTS or assuming that encoding completed at capture time.
+        repeat(3) {
+            val beforeUs = System.nanoTime() / 1_000L
+            val nativeUs = ScreenBridgeNative.hostNowUs()
+            val afterUs = System.nanoTime() / 1_000L
+            val timing = clock.convert(
+                presentationUs,
+                SurfacePresentationClock.ClockSample(beforeUs, nativeUs, afterUs),
+            )
+            if (timing != null) {
+                if (!loggedSurfaceTiming) {
+                    android.util.Log.i(
+                        TAG,
+                        "Surface presentation timing validated: presentation_to_encoder_output_us=" +
+                            timing.presentationToSampleUs + " bridge_uncertainty_us=" +
+                            timing.calibrationUncertaintyUs + "; physical-display end-to-end latency is unmeasured",
+                    )
+                    loggedSurfaceTiming = true
+                }
+                return timing
+            }
+        }
+        // The v3 video header has no explicit unavailable-timing flag. Stop instead of sending
+        // a fabricated output-time capture timestamp that would produce falsely low latency.
+        error("设备返回的屏幕帧时间戳无效，无法可靠测量延迟，已停止共享。")
+    }
+
+    private fun publishMetricsIfDue() {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastMetricsSampleAtMs < METRICS_SAMPLE_INTERVAL_MS) return
+        lastMetricsSampleAtMs = now
+        val recorder = metricsRecorder ?: return
+        recorder.recordSystemSample(
+            atMs = now,
+            processCpuTimeMs = Process.getElapsedCpuTime(),
+            pssKb = Debug.getPss(),
+            batteryPercent = batteryPercent(),
+            processorCount = Runtime.getRuntime().availableProcessors(),
+        )
+        _metrics.value = recorder.snapshot(now)
+    }
+
+    private fun batteryPercent(): Int? = runCatching {
+        getSystemService(BatteryManager::class.java)
+            ?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+            ?.takeIf { it in 0..100 }
+    }.getOrNull()
 
     private fun readParameterSets(format: MediaFormat): ByteArray? {
         val chunks = listOf("csd-0", "csd-1").mapNotNull { key ->
@@ -329,6 +438,7 @@ class MobileHostService : Service() {
         }
         encoder = null
         parameterSets = null
+        surfacePresentationClock = null
     }
 
     private fun resizeCaptureForRotation() {
@@ -341,6 +451,7 @@ class MobileHostService : Service() {
             display.resize(captureWidth, captureHeight, captureDpi)
             requestSyncFrame()
         }.onFailure {
+            shuttingDown.set(true)
             updateState(MobileHostState.Stopped)
             stopSelf()
         }
@@ -351,6 +462,9 @@ class MobileHostService : Service() {
         private const val DEFAULT_HOST_PORT = 47800
         private const val TARGET_FPS = 30
         private const val TARGET_BITRATE_KBPS = 4_000
+        private const val MAX_HOST_FRAME_BYTES = 8 * 1024 * 1024
+        private const val FIRST_FRAME_TIMEOUT_MS = 15_000L
+        private const val METRICS_SAMPLE_INTERVAL_MS = 1_000L
         private const val CHANNEL_ID = "screenbridge_mobile_host"
         private const val NOTIFICATION_ID = 1002
         private const val EXTRA_RESULT_CODE = "result_code"
@@ -362,6 +476,8 @@ class MobileHostService : Service() {
         val state: StateFlow<MobileHostState> = _state.asStateFlow()
         private val _error = MutableStateFlow<String?>(null)
         val error: StateFlow<String?> = _error.asStateFlow()
+        private val _metrics = MutableStateFlow(MobileHostMetrics())
+        val metrics: StateFlow<MobileHostMetrics> = _metrics.asStateFlow()
 
         fun start(context: Context, resultCode: Int, data: Intent, password: String, port: Int = DEFAULT_HOST_PORT) {
             val intent = Intent(context, MobileHostService::class.java)

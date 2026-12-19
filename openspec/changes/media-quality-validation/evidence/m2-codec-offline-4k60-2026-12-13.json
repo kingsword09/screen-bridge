@@ -1,0 +1,438 @@
+{
+  "schema": "screenbridge.codec-offline-probe",
+  "schema_version": "1.0",
+  "recorded_at_utc": "2026-12-13T07:57:05.095040+00:00",
+  "scope": "单机 FFmpeg 3840×2160@60 短时合成内容离屏编码/解码；不是 ScreenBridge、真实屏幕、网络或物理显示测试",
+  "outcome": "partial",
+  "environment": {
+    "model": "Mac14,3",
+    "cpu": "Apple M2",
+    "logical_cpus": 8,
+    "memory_gib": 16.0,
+    "os_version": "27.2.1",
+    "os_build": "26B131",
+    "ffmpeg": "ffmpeg version 8.1.1 Copyright (c) 2000-2026 the FFmpeg developers",
+    "commit": "abc37f2",
+    "network": "none"
+  },
+  "input": {
+    "profile": "4k60",
+    "generator": "FFmpeg testsrc2",
+    "width_px": 3840,
+    "height_px": 2160,
+    "fps": 60,
+    "frames": 120,
+    "duration_seconds": 2.0,
+    "pixel_format": "yuv420p",
+    "sha256": "b865f4a0213ba6f1bee83f8c5e45b544dcd41b856576bcfe6f7ebc8a79e4e698"
+  },
+  "method": {
+    "rounds": 1,
+    "codecs": [
+      "h264",
+      "hevc"
+    ],
+    "execution": "顺序：按请求顺序逐codec运行；无预热，不按实时速度送入",
+    "target_bitrate_mbps": 40.0,
+    "rate_control": "所有编码器请求CBR，但短clip实际码率仍由实现决定，必须比较实际码率",
+    "quality": "同一 120 帧、同一 YUV420P reference，PSNR/SSIM；不作等质量或完整率失真曲线比较",
+    "temporary_media": "仅生成合成内容，退出时清理；JSON/Markdown 不保存帧数据、路径、地址或原始日志"
+  },
+  "runs": [
+    {
+      "round": 1,
+      "codec": "h264",
+      "encoder": "h264_videotoolbox",
+      "decoder": "h264+VideoToolbox hwdownload",
+      "encoder_arguments": [
+        "-c:v",
+        "h264_videotoolbox",
+        "-b:v",
+        "40000000",
+        "-g",
+        "120",
+        "-bf",
+        "0",
+        "-pix_fmt",
+        "yuv420p",
+        "-allow_sw",
+        "0",
+        "-require_sw",
+        "0",
+        "-realtime",
+        "1",
+        "-constant_bit_rate",
+        "1"
+      ],
+      "actual_encoder_config": {
+        "hardware_required": true,
+        "software_fallback_allowed": false,
+        "realtime_hint": true,
+        "constant_bit_rate_required": true,
+        "b_frames_requested": 0,
+        "internal_hardware_preset": {
+          "status": "unmeasured",
+          "reason": "FFmpeg/VideoToolbox 未公开本次硬件内部 preset"
+        }
+      },
+      "decoder_arguments": [
+        "-hwaccel",
+        "videotoolbox",
+        "-hwaccel_output_format",
+        "videotoolbox_vld",
+        "-c:v",
+        "h264",
+        "-r",
+        "30",
+        "-vf",
+        "hwdownload,format=nv12,format=yuv420p"
+      ],
+      "decoder_selection_evidence": {
+        "selected_pixel_format": "videotoolbox_vld",
+        "source": "FFmpeg get_format debug line"
+      },
+      "encoded_packet_count": {
+        "status": "measured",
+        "value": 120,
+        "unit": "packets",
+        "source": "同次编码 tee framecrc 行计数"
+      },
+      "decoded_frame_count": {
+        "status": "measured",
+        "value": 120,
+        "unit": "frames",
+        "source": "YUV420P 解码输出字节数/每帧字节数"
+      },
+      "packet_payload_bitrate_mbps": {
+        "status": "measured",
+        "value": 40.825276,
+        "unit": "Mbit/s",
+        "source": "同次编码 framecrc packet size 求和/2秒；不含容器开销"
+      },
+      "file_bitrate_mbps": {
+        "status": "measured",
+        "value": 40.825276,
+        "unit": "Mbit/s",
+        "source": "编码文件字节数/2秒；AV1 含 IVF header"
+      },
+      "process_start_to_first_encoded_packet_ms": {
+        "status": "measured",
+        "value": 983.879916020669,
+        "unit": "ms",
+        "source": "启动 Popen 前 monotonic→读到首个 framecrc packet 行；包含启动、初始化、输入读入、tee 和管道观测开销"
+      },
+      "encode_process": {
+        "wall_seconds": {
+          "status": "measured",
+          "value": 3.3251013749977574,
+          "unit": "s",
+          "source": "Python monotonic + macOS wait4；编码 + 双 tee sink，包含进程启动、初始化和文件 I/O"
+        },
+        "throughput_fps": {
+          "status": "measured",
+          "value": 36.08912525263412,
+          "unit": "frames/s",
+          "source": "Python monotonic + macOS wait4；编码 + 双 tee sink，包含进程启动、初始化和文件 I/O；120/墙钟时长，非实时显示帧率"
+        },
+        "cpu_user_seconds": {
+          "status": "measured",
+          "value": 0.307323,
+          "unit": "s",
+          "source": "Python monotonic + macOS wait4；编码 + 双 tee sink，包含进程启动、初始化和文件 I/O"
+        },
+        "cpu_system_seconds": {
+          "status": "measured",
+          "value": 0.644274,
+          "unit": "s",
+          "source": "Python monotonic + macOS wait4；编码 + 双 tee sink，包含进程启动、初始化和文件 I/O"
+        },
+        "cpu_percent_one_core": {
+          "status": "measured",
+          "value": 28.61858610252573,
+          "unit": "%",
+          "source": "Python monotonic + macOS wait4；编码 + 双 tee sink，包含进程启动、初始化和文件 I/O；100% 为一个逻辑核，允许 >100%"
+        },
+        "peak_rss_mib": {
+          "status": "measured",
+          "value": 382.765625,
+          "unit": "MiB",
+          "source": "Python monotonic + macOS wait4；编码 + 双 tee sink，包含进程启动、初始化和文件 I/O；仅该子进程的 ru_maxrss/1048576，不含系统 media 服务"
+        }
+      },
+      "decode_process": {
+        "wall_seconds": {
+          "status": "measured",
+          "value": 55.33562395902118,
+          "unit": "s",
+          "source": "Python monotonic + macOS wait4；解码 + 硬件帧下载（如适用）+ YUV 写盘，包含进程启动、初始化和文件 I/O"
+        },
+        "throughput_fps": {
+          "status": "measured",
+          "value": 2.1685849262107544,
+          "unit": "frames/s",
+          "source": "Python monotonic + macOS wait4；解码 + 硬件帧下载（如适用）+ YUV 写盘，包含进程启动、初始化和文件 I/O；120/墙钟时长，非实时显示帧率"
+        },
+        "cpu_user_seconds": {
+          "status": "measured",
+          "value": 0.6886709999999999,
+          "unit": "s",
+          "source": "Python monotonic + macOS wait4；解码 + 硬件帧下载（如适用）+ YUV 写盘，包含进程启动、初始化和文件 I/O"
+        },
+        "cpu_system_seconds": {
+          "status": "measured",
+          "value": 1.108417,
+          "unit": "s",
+          "source": "Python monotonic + macOS wait4；解码 + 硬件帧下载（如适用）+ YUV 写盘，包含进程启动、初始化和文件 I/O"
+        },
+        "cpu_percent_one_core": {
+          "status": "measured",
+          "value": 3.2476149565618604,
+          "unit": "%",
+          "source": "Python monotonic + macOS wait4；解码 + 硬件帧下载（如适用）+ YUV 写盘，包含进程启动、初始化和文件 I/O；100% 为一个逻辑核，允许 >100%"
+        },
+        "peak_rss_mib": {
+          "status": "measured",
+          "value": 439.9375,
+          "unit": "MiB",
+          "source": "Python monotonic + macOS wait4；解码 + 硬件帧下载（如适用）+ YUV 写盘，包含进程启动、初始化和文件 I/O；仅该子进程的 ru_maxrss/1048576，不含系统 media 服务"
+        }
+      },
+      "quality": {
+        "psnr_average_db": {
+          "status": "measured",
+          "value": 41.833476,
+          "unit": "dB",
+          "source": "FFmpeg psnr，60 帧 YUV420P 全分量 aggregate average"
+        },
+        "ssim_all": {
+          "status": "measured",
+          "value": 0.992698,
+          "unit": "ratio",
+          "source": "FFmpeg ssim，60 帧 YUV420P 全分量 All"
+        }
+      },
+      "encoded_file_sha256": "55fc311be14b38a320c33040ccfae266317aa9ce6908547a66159a1da6264fb7"
+    },
+    {
+      "round": 1,
+      "codec": "hevc",
+      "encoder": "hevc_videotoolbox",
+      "decoder": "hevc+VideoToolbox hwdownload",
+      "encoder_arguments": [
+        "-c:v",
+        "hevc_videotoolbox",
+        "-b:v",
+        "40000000",
+        "-g",
+        "120",
+        "-bf",
+        "0",
+        "-pix_fmt",
+        "yuv420p",
+        "-allow_sw",
+        "0",
+        "-require_sw",
+        "0",
+        "-realtime",
+        "1",
+        "-constant_bit_rate",
+        "1"
+      ],
+      "actual_encoder_config": {
+        "hardware_required": true,
+        "software_fallback_allowed": false,
+        "realtime_hint": true,
+        "constant_bit_rate_required": true,
+        "b_frames_requested": 0,
+        "internal_hardware_preset": {
+          "status": "unmeasured",
+          "reason": "FFmpeg/VideoToolbox 未公开本次硬件内部 preset"
+        }
+      },
+      "decoder_arguments": [
+        "-hwaccel",
+        "videotoolbox",
+        "-hwaccel_output_format",
+        "videotoolbox_vld",
+        "-c:v",
+        "hevc",
+        "-r",
+        "30",
+        "-vf",
+        "hwdownload,format=nv12,format=yuv420p"
+      ],
+      "decoder_selection_evidence": {
+        "selected_pixel_format": "videotoolbox_vld",
+        "source": "FFmpeg get_format debug line"
+      },
+      "encoded_packet_count": {
+        "status": "measured",
+        "value": 120,
+        "unit": "packets",
+        "source": "同次编码 tee framecrc 行计数"
+      },
+      "decoded_frame_count": {
+        "status": "measured",
+        "value": 120,
+        "unit": "frames",
+        "source": "YUV420P 解码输出字节数/每帧字节数"
+      },
+      "packet_payload_bitrate_mbps": {
+        "status": "measured",
+        "value": 40.624456,
+        "unit": "Mbit/s",
+        "source": "同次编码 framecrc packet size 求和/2秒；不含容器开销"
+      },
+      "file_bitrate_mbps": {
+        "status": "measured",
+        "value": 40.624456,
+        "unit": "Mbit/s",
+        "source": "编码文件字节数/2秒；AV1 含 IVF header"
+      },
+      "process_start_to_first_encoded_packet_ms": {
+        "status": "measured",
+        "value": 1183.1597909913398,
+        "unit": "ms",
+        "source": "启动 Popen 前 monotonic→读到首个 framecrc packet 行；包含启动、初始化、输入读入、tee 和管道观测开销"
+      },
+      "encode_process": {
+        "wall_seconds": {
+          "status": "measured",
+          "value": 3.9603711249656044,
+          "unit": "s",
+          "source": "Python monotonic + macOS wait4；编码 + 双 tee sink，包含进程启动、初始化和文件 I/O"
+        },
+        "throughput_fps": {
+          "status": "measured",
+          "value": 30.300190616868562,
+          "unit": "frames/s",
+          "source": "Python monotonic + macOS wait4；编码 + 双 tee sink，包含进程启动、初始化和文件 I/O；120/墙钟时长，非实时显示帧率"
+        },
+        "cpu_user_seconds": {
+          "status": "measured",
+          "value": 0.322932,
+          "unit": "s",
+          "source": "Python monotonic + macOS wait4；编码 + 双 tee sink，包含进程启动、初始化和文件 I/O"
+        },
+        "cpu_system_seconds": {
+          "status": "measured",
+          "value": 0.644892,
+          "unit": "s",
+          "source": "Python monotonic + macOS wait4；编码 + 双 tee sink，包含进程启动、初始化和文件 I/O"
+        },
+        "cpu_percent_one_core": {
+          "status": "measured",
+          "value": 24.437709736316833,
+          "unit": "%",
+          "source": "Python monotonic + macOS wait4；编码 + 双 tee sink，包含进程启动、初始化和文件 I/O；100% 为一个逻辑核，允许 >100%"
+        },
+        "peak_rss_mib": {
+          "status": "measured",
+          "value": 396.65625,
+          "unit": "MiB",
+          "source": "Python monotonic + macOS wait4；编码 + 双 tee sink，包含进程启动、初始化和文件 I/O；仅该子进程的 ru_maxrss/1048576，不含系统 media 服务"
+        }
+      },
+      "decode_process": {
+        "wall_seconds": {
+          "status": "measured",
+          "value": 55.415760458039586,
+          "unit": "s",
+          "source": "Python monotonic + macOS wait4；解码 + 硬件帧下载（如适用）+ YUV 写盘，包含进程启动、初始化和文件 I/O"
+        },
+        "throughput_fps": {
+          "status": "measured",
+          "value": 2.1654489446348597,
+          "unit": "frames/s",
+          "source": "Python monotonic + macOS wait4；解码 + 硬件帧下载（如适用）+ YUV 写盘，包含进程启动、初始化和文件 I/O；120/墙钟时长，非实时显示帧率"
+        },
+        "cpu_user_seconds": {
+          "status": "measured",
+          "value": 0.659254,
+          "unit": "s",
+          "source": "Python monotonic + macOS wait4；解码 + 硬件帧下载（如适用）+ YUV 写盘，包含进程启动、初始化和文件 I/O"
+        },
+        "cpu_system_seconds": {
+          "status": "measured",
+          "value": 1.112493,
+          "unit": "s",
+          "source": "Python monotonic + macOS wait4；解码 + 硬件帧下载（如适用）+ YUV 写盘，包含进程启动、初始化和文件 I/O"
+        },
+        "cpu_percent_one_core": {
+          "status": "measured",
+          "value": 3.197189726091649,
+          "unit": "%",
+          "source": "Python monotonic + macOS wait4；解码 + 硬件帧下载（如适用）+ YUV 写盘，包含进程启动、初始化和文件 I/O；100% 为一个逻辑核，允许 >100%"
+        },
+        "peak_rss_mib": {
+          "status": "measured",
+          "value": 533.28125,
+          "unit": "MiB",
+          "source": "Python monotonic + macOS wait4；解码 + 硬件帧下载（如适用）+ YUV 写盘，包含进程启动、初始化和文件 I/O；仅该子进程的 ru_maxrss/1048576，不含系统 media 服务"
+        }
+      },
+      "quality": {
+        "psnr_average_db": {
+          "status": "measured",
+          "value": 41.775451,
+          "unit": "dB",
+          "source": "FFmpeg psnr，60 帧 YUV420P 全分量 aggregate average"
+        },
+        "ssim_all": {
+          "status": "measured",
+          "value": 0.993483,
+          "unit": "ratio",
+          "source": "FFmpeg ssim，60 帧 YUV420P 全分量 All"
+        }
+      },
+      "encoded_file_sha256": "b0b1ef0fe679e9de1c00345bf8d9a30c28831ffe350d713ffdeead19cd103329"
+    }
+  ],
+  "unmeasured": {
+    "per_frame_encode_latency_ms": {
+      "status": "unmeasured",
+      "reason": "未在平台 encoder submit/output 边界打点；总墙钟/帧数不是逐帧延迟"
+    },
+    "per_frame_decode_latency_ms": {
+      "status": "unmeasured",
+      "reason": "测量含下载、写盘和启动；吞吐不能推导逐帧解码延迟"
+    },
+    "first_frame_display_ms": {
+      "status": "unmeasured",
+      "reason": "本次无 viewer 或显示"
+    },
+    "e2e_p50_p95_ms": {
+      "status": "unmeasured",
+      "reason": "本次无采集、网络或物理显示路径"
+    },
+    "gpu_percent": {
+      "status": "unmeasured",
+      "reason": "未运行 GPU 采样器"
+    },
+    "power_watts": {
+      "status": "unmeasured",
+      "reason": "未运行功耗采样器；CPU/RSS 不能推导功耗"
+    },
+    "thermal_state": {
+      "status": "unmeasured",
+      "reason": "2秒内容不支持持续热稳定结论"
+    },
+    "pss_mib": {
+      "status": "unmeasured",
+      "reason": "wait4 仅提供 RSS，不提供 PSS"
+    },
+    "target_device_compatibility": {
+      "status": "unmeasured",
+      "reason": "未测试 Windows/Android/iOS、M3+ 或具 AV1 硬编的目标端"
+    },
+    "videotoolbox_decoder_hardware_flag": {
+      "status": "unmeasured",
+      "reason": "已确认 VideoToolbox 硬件帧格式，但本次未查询 UsingHardwareAcceleratedVideoDecoder 属性"
+    }
+  },
+  "decision": {
+    "runtime_av1": "no-go-pending-target-device-evidence",
+    "reason": "本机软件 AV1 的离屏对照不能证明跨端低延迟/功耗收益；不添加运行时 AV1 或发行依赖",
+    "task_3_2_complete": false
+  }
+}

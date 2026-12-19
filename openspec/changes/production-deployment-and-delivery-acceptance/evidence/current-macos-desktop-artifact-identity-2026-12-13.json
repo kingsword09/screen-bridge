@@ -1,0 +1,59 @@
+{
+  "schema": "screenbridge.desktop-artifact-inspection",
+  "schema_version": 1,
+  "scope": "local_desktop_artifact_metadata_only",
+  "artifacts_valid": true,
+  "release_signing_lineage": "not_checked",
+  "installed_upgrade_behavior": "not_checked",
+  "artifacts": [
+    {
+      "platform": "macos",
+      "variant": "app_bundle",
+      "bundle_id": "io.github.kingsword09.screenbridge",
+      "version": "0.5.0",
+      "build": "202612121741",
+      "executable": "ScreenBridge",
+      "architectures": [
+        "arm64"
+      ],
+      "signature_status": "adhoc",
+      "sha256": "9b3f02a27013796e8427d95c442305baad22a8f1d5d60830e44567be10ed3411",
+      "bytes": 22732768
+    },
+    {
+      "platform": "macos",
+      "variant": "installer_pkg",
+      "package_id": "io.github.kingsword09.screenbridge.pkg",
+      "version": "0.5.0",
+      "install_location": "/Applications",
+      "payload_bundle_id": "io.github.kingsword09.screenbridge",
+      "payload_version": "0.5.0",
+      "payload_executable_sha256": "9b3f02a27013796e8427d95c442305baad22a8f1d5d60830e44567be10ed3411",
+      "payload_signature_status": "adhoc",
+      "payload_architectures": [
+        "arm64"
+      ],
+      "signature_status": "unsigned",
+      "sha256": "58020c116563945d871f230252bd92902ab35530892e5c5c5c5371669434ec14",
+      "bytes": 10246273
+    }
+  ],
+  "checks": {
+    "macos_app": {
+      "bundle_id_matches_expected": true,
+      "version_matches_expected": true,
+      "arm64_executable_present": true,
+      "code_signature_is_valid": true
+    },
+    "macos_pkg": {
+      "package_id_derives_from_bundle_id": true,
+      "package_version_matches_expected": true,
+      "package_installs_to_applications": true,
+      "payload_contains_expected_bundle": true,
+      "payload_version_matches_expected": true,
+      "payload_executable_and_signature_are_valid": true,
+      "package_signature_status_is_classified": true,
+      "payload_matches_inspected_app_executable": true
+    }
+  }
+}

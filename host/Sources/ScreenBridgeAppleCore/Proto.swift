@@ -59,6 +59,7 @@ public enum P {
     public static let chroma: UInt8 = 0x26
     /// Host -> viewer: a non-fatal capability/session note.
     public static let hostNotice: UInt8 = 0x27
+    public static let trackpad: UInt8 = 0x28
     /// First message of a file connection (u32 session token) instead of `hello`. The rest of
     /// that connection is handled in Rust (crates/core/src/files.rs). Reply: u8 0 ok,
     /// 1 no such session, 2 file transfer not available in this host.
@@ -113,6 +114,11 @@ public enum P {
     public static let osMac: UInt8 = 0
     public static let osWindows: UInt8 = 1
     public static let osAndroid: UInt8 = 2
+    public static let osIOS: UInt8 = 3
+
+    public static func isViewOnlyHostOS(_ os: UInt8) -> Bool {
+        os == osAndroid || os == osIOS
+    }
 
     /// TCP message length cap.
     public static let maxMessage = 1 << 20

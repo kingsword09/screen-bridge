@@ -9,7 +9,9 @@ export IPHONEOS_DEPLOYMENT_TARGET="${IPHONEOS_DEPLOYMENT_TARGET:-16.0}"
 echo "Building ScreenBridge mobile FFI for iOS (device + simulator, deployment target $IPHONEOS_DEPLOYMENT_TARGET)..."
 # The crate is a Rust library (the Mac app links it as one); the static library is asked for here.
 for target in aarch64-apple-ios aarch64-apple-ios-sim; do
-  cargo rustc --release -p screenbridge-mobile-ffi --lib --target "$target" --crate-type staticlib
+  # Invoke the same stable toolchain that CI installs explicitly; `cargo` may resolve to
+  # a machine-wide nightly launcher whose Apple targets are absent.
+  cargo +stable rustc --release -p screenbridge-mobile-ffi --lib --target "$target" --crate-type staticlib
 done
 
 STAGE_DIR="$(mktemp -d)"

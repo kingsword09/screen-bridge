@@ -1,0 +1,41 @@
+{
+  "schema": "screenbridge.local-direct-signaling-stability-followup",
+  "schema_version": 1,
+  "observed_at_utc": "2026-12-14T02:35:34Z",
+  "git_head": "abc37f2",
+  "dirty_worktree_path_count": 193,
+  "scope": "same-host local signaling/direct ICE only; no external endpoint",
+  "test": "signaling::tests::self_hosted_signaling_completes_direct_ice_and_both_data_channels",
+  "additional_runs": [
+    {
+      "repeat": 5,
+      "executed": true,
+      "passed": true,
+      "elapsed_seconds": 5.78
+    },
+    {
+      "repeat": 6,
+      "executed": true,
+      "passed": true,
+      "elapsed_seconds": 4.8
+    },
+    {
+      "repeat": 7,
+      "executed": true,
+      "passed": true,
+      "elapsed_seconds": 3.89
+    }
+  ],
+  "current_binary_sha256": "cf1b3e6a55d8117b65472fa6e9a7f22aa7f231bb89546de90ee6a9844bd4d7a0",
+  "signaling_source_sha256": "c6885b3b0590c961433945b54a87f31d7a4ab956eed7c237fa026ebc0f388ea6",
+  "peer_source_sha256": "7cad393e81fea794ecad479bf30e28d36d432d5e9de595bf2009fab6640541e5",
+  "cargo_lock_sha256": "97fa1f7c2abc22d51286c2061e75611fb67bbd6c655619eecedc4d2e199fa91f",
+  "prior_direct_recheck_report_sha256": "d3955a95e2b8fc8f5fc23504dc1e5b43729282f140434ba5c255a82afaca87da",
+  "cumulative_same_source_run_summary": {
+    "executed": 7,
+    "passed": 7,
+    "failed": 0
+  },
+  "earlier_intervening_probe_failure": "one wildcard finish_offer failure remains unexplained and is retained in the linked prior report; repeated signaling test success does not erase it",
+  "external_WAN_NAT_endpoint_media_performance": "not_checked"
+}

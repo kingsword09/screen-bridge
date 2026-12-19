@@ -18,6 +18,7 @@ use gpui_kit::*;
 use screenbridge_core::session::{SessionCtl, SessionEnd, SessionRequest};
 use std::path::PathBuf;
 use std::sync::Arc;
+use zeroize::Zeroizing;
 
 /// The app icon's pixels (RGBA, `size`×`size`), for packaging.
 pub fn app_icon_rgba(size: u32, badge: bool) -> Vec<u8> {
@@ -26,6 +27,27 @@ pub fn app_icon_rgba(size: u32, badge: bool) -> Vec<u8> {
 pub use picture::set_privacy_image_file;
 pub use state::{parse_target, AppState, LogExport, Msg, Page, TrayCmd, UpdateState};
 pub use update::InstallStage;
+
+/// Request for an explicit, ephemeral RDP viewer session. Credentials stay in memory only and
+/// are never saved into ScreenBridge host config or diagnostics.
+#[derive(Clone)]
+pub struct RdpSessionRequest {
+    pub endpoint: String,
+    pub port: u16,
+    pub username: String,
+    pub password: Zeroizing<String>,
+    /// Optional server certificate SHA-256 hex fingerprint (64 hex chars, optional ':' or spaces)
+    /// verified out-of-band by the user for self-signed RDP servers.
+    pub cert_sha256: Option<String>,
+}
+
+/// Outcome of an RDP viewer session.
+#[derive(Clone, Debug, Default)]
+pub struct RdpSessionEnd {
+    pub error: Option<String>,
+    /// Observed server TLS certificate SHA-256 when strict validation declined an untrusted cert.
+    pub observed_cert_sha256: Option<String>,
+}
 
 /// Sends to the app's state from any thread (`Launch::on_ready`).
 pub type MsgSender = futures::channel::mpsc::UnboundedSender<Msg>;
@@ -43,6 +65,8 @@ pub struct Platform {
     pub hevc_available: Arc<dyn Fn() -> bool + Send + Sync>,
     /// Runs one viewer session to the end (called on its own thread).
     pub run_session: Arc<dyn Fn(SessionRequest, SessionCtl) -> SessionEnd + Send + Sync>,
+    /// Runs one RDP viewer session to the end (called on its own thread).
+    pub run_rdp_session: Option<Arc<dyn Fn(RdpSessionRequest, SessionCtl) -> RdpSessionEnd + Send + Sync>>,
     /// Sharing this computer's screen, if supported here.
     pub host: Option<Arc<dyn HostBackend>>,
     /// In-session commands from the app menu (macOS): "fullscreen", "swap", "stats", "refresh",
@@ -110,6 +134,24 @@ pub trait HostBackend: Send + Sync {
     }
     /// Opens the system settings page for `permissions()[index]` (or does what its action says).
     fn open_permission_settings(&self, _index: usize) {}
+    /// Starts the separate opt-in RDP desktop host. The default platform has no RDP host.
+    fn rdp_start(
+        &self,
+        _username: &str,
+        _password: &str,
+        _port: u16,
+        _lan_bind: Option<&str>,
+    ) -> anyhow::Result<String> {
+        anyhow::bail!("RDP desktop hosting is unavailable on this platform")
+    }
+    /// Stops the separate RDP desktop host and releases its native desktop resources.
+    fn rdp_stop(&self) {}
+    /// Live status summary of the separate RDP desktop host while running (None if stopped).
+    fn rdp_status(&self) -> Option<String> { None }
+    /// Whether the platform supports running the ScreenBridge RDP desktop host.
+    fn rdp_supported(&self) -> bool { false }
+    /// RDP-specific permissions, using the same Permission presentation as the native host.
+    fn rdp_permissions(&self) -> Vec<Permission> { Vec::new() }
 }
 
 /// How the app starts.

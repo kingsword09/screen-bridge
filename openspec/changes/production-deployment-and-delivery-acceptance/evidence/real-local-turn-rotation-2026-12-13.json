@@ -1,0 +1,65 @@
+{
+  "schema": "screenbridge.turn-rotation.local.v1",
+  "scope": "local_test_deployment_real_signaling_coturn_rotation",
+  "status": "pass",
+  "run_window_utc": {
+    "credential_issued_at": "2026-12-12T16:58:15Z",
+    "credential_expiry_at": "2026-12-12T17:08:15Z",
+    "expired_credential_checked_at": "2026-12-12T17:08:17Z",
+    "issued_to_expired_check_seconds": 602.355,
+    "elapsed_wait_seconds": 601.423
+  },
+  "source": {
+    "commit": "829ea1a7fd872d705d9794ce0bc5ec7f8b9e9eadfb7b76e29b52635fbd3f9b46",
+    "git_worktree_dirty": true,
+    "tracked_diff_sha256_at_recording": "b71dac90705c33d10c2d62f7549ab33004ccab60042dff323622df37b35b05f4",
+    "tracked_diff_sha256_scope": "git diff --binary HEAD; untracked files are not covered",
+    "cargo_lock_sha256": "bb80053a5e4dff643f9c49b4778ab26018b6a8fe70c1e988195e337381facba6",
+    "signal_binary": "target/connectivity-smoke/release/screenbridge-signal",
+    "signal_binary_sha256": "46f043c29746e484fe9f72905bfe6788086d1051407c9f0d0c4c65944f49e5ec",
+    "signal_build": "cargo build --locked --release -p screenbridge-signaling using rust:1.91-bookworm",
+    "signal_builder_image_id": "sha256:feaf6897eff114cb7db2d204f8444d8133c1c9bc2b9d6e1b07f9f5726232d1a4",
+    "signal_runtime_image_id": "sha256:c59f6dfd26567827bcebbcfcf10ee0c255d63f93153b1f27256309d2c4db8de5",
+    "tagged_release": false
+  },
+  "runtime": {
+    "docker_server": "27.5.1",
+    "docker_context": "local Unix socket",
+    "coturn_image": "coturn/coturn:4.6.3",
+    "coturn_image_id": "sha256:6f60790b4fdf16628d0e1f722b316773234ae243a34766f7f3b3fb7e79431d8f",
+    "signal_runtime_image": "debian:bookworm-slim",
+    "network": "unique internal Docker network",
+    "host_published_ports": false,
+    "services": ["production Rust signaling binary", "coturn", "probe client"],
+    "signaling_tls": "not_checked; direct internal HTTP/WS is used only inside the test network"
+  },
+  "credential_issuer": "production Rust signaling binary via actual invite, host/viewer WebSocket pairing and PeerReady; TURN REST credential lifetime remained 600 seconds",
+  "checks": [
+    {"check": "real_old_signaling_pair_allocation", "status": "pass", "result": "allocation_success_integrity_verified"},
+    {"check": "real_old_issuer_new_coturn_half_sync_rejected", "status": "pass", "result": "401; auth-rejection MI unavailable"},
+    {"check": "real_new_signaling_pair_allocation", "status": "pass", "result": "allocation_success_integrity_verified"},
+    {"check": "real_new_coturn_rejects_old_credential", "status": "pass", "result": "401; auth-rejection MI unavailable"},
+    {"check": "real_rollback_signal_first_half_sync_rejected", "status": "pass", "result": "401; auth-rejection MI unavailable"},
+    {"check": "real_rollback_pair_allocation", "status": "pass", "result": "allocation_success_integrity_verified"},
+    {"check": "real_rollback_rejects_new_credential", "status": "pass", "result": "401; auth-rejection MI unavailable"},
+    {"check": "private_test_deployment_isolation", "status": "pass", "result": "internal network; no published ports; non-root; read-only rootfs; logging disabled; generated secret absent from container command/environment"},
+    {"check": "real_default_600_second_credential_expired", "status": "pass", "result": "fresh allocation using expired credential rejected with 401"},
+    {"check": "default_lifetime_elapsed", "status": "pass", "result": "601.423 seconds elapsed; checked at credential expiry plus 2 seconds"},
+    {"check": "real_fresh_credential_after_expiry_allocation", "status": "pass", "result": "new credential issued by Rust signaling and allocation succeeded"},
+    {"check": "cleanup", "status": "pass", "result": "all per-run containers and internal network absent"}
+  ],
+  "secrets": {
+    "values_recorded": false,
+    "transported_in_command_arguments": false,
+    "transported_in_container_environment_at_create_time": false,
+    "temporary_config_permissions": "0600",
+    "raw_logs_or_packets_saved": false
+  },
+  "explicit_not_checked": [
+    "public DNS, certificates, internet ingress or firewall",
+    "ScreenBridge PAKE session and end-to-end ICE or nominated relay path",
+    "peer permissions, channel binding or relay payload",
+    "independent security review"
+  ],
+  "cleanup": "completed"
+}

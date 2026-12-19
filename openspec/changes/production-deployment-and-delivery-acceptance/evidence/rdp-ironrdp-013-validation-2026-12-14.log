@@ -1,0 +1,123 @@
+$ cargo +1.100.1 test --release -p screenbridge-rdp-connector --locked --offline
+exit_code=0
+   Compiling ring v0.17.14
+   Compiling libz-sys v1.1.33
+   Compiling rustls v0.23.48
+   Compiling flate2 v1.1.11
+   Compiling winscard v0.5.0
+   Compiling rustls-webpki v0.103.17
+   Compiling rcgen v0.14.12
+   Compiling sspi v0.24.0
+   Compiling tokio-rustls v0.26.6
+   Compiling rustls-platform-verifier v0.7.1
+   Compiling hyper-rustls v0.27.10
+   Compiling ironrdp-tls v0.3.0
+   Compiling reqwest v0.13.5
+   Compiling ironrdp-connector v0.13.0
+   Compiling ironrdp-async v0.13.0
+   Compiling ironrdp-tokio v0.13.0
+   Compiling screenbridge-rdp-connector v0.1.0 (/Users/kingsword09/Documents/code/ai/screen-bridge/crates/rdp-connector)
+    Finished `release` profile [optimized] target(s) in 1m 43s
+     Running unittests src/lib.rs (target/release/build/screenbridge-rdp-connector/2a84fef79704b94f/out/screenbridge_rdp_connector-2a84fef79704b94f)
+
+running 20 tests
+test adapter::tests::relay_invalid_target_and_missing_username_never_start_backend ... ok
+test adapter::tests::frame_slot_is_latest_only_and_rejects_bad_shapes_before_allocating ... ok
+test tests::active_event_receiver_drop_closes_silent_transport_and_input_is_forwarded ... ok
+test tests::active_cancellation_releases_pending_socket_work_even_with_full_event_queue ... ok
+test tests::active_input_backpressure_stops_instead_of_losing_a_key_release ... ok
+test tests::close_cancels_handshake_even_when_event_queue_is_full ... ok
+test tests::closing_either_owner_channel_releases_handshake_resources ... ok
+test tests::connector_configuration_moves_password_out_of_session_config ... ok
+test tests::closing_during_real_tcp_negotiation_ends_session_and_closes_socket ... ok
+test adapter::tests::typed_backend_failure_is_redacted_and_stays_in_the_original_protocol ... ok
+test tests::desktop_size_is_bounded_before_any_framebuffer_allocation ... ok
+test adapter::tests::full_input_queue_stops_connection_instead_of_dropping_key_release ... ok
+test tests::input_queued_before_authentication_is_not_replayed ... ok
+test user_error::tests::observes_certificate_decline_without_overriding_policy ... ok
+test adapter::tests::maps_real_session_contract_to_rgba_and_only_negotiated_input ... ok
+test adapter::tests::pending_and_active_sessions_cancel_without_retaining_worker_or_input ... ok
+test tests::handshake_deadline_drops_pending_authentication_and_has_specific_diagnosis ... ok
+test tests::inherited_keylog_path_does_not_even_create_a_file ... ok
+test tests::strict_tls_disables_ambient_session_key_logging ... ok
+test tests::actual_tls_accepts_only_endpoint_pin_and_validates_handshake_signatures ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.51s
+
+     Running unittests src/bin/rdp-poc.rs (target/release/build/screenbridge-rdp-connector/dd9cc081fb7af63b/out/rdp_poc-dd9cc081fb7af63b)
+
+running 8 tests
+test tests::password_reader_rejects_terminal_empty_invalid_and_oversized_input ... ok
+test tests::redirected_password_accepts_optional_line_ending_and_preserves_spaces ... ok
+test tests::dropping_unpolled_probe_future_does_not_detach_transport ... ok
+test tests::ended_session_preserves_typed_authentication_error ... ok
+test tests::invalid_frame_early_exit_cancels_and_joins_session ... ok
+test tests::cancellation_of_probe_owner_aborts_its_transport_task ... ok
+test tests::successful_frame_cannot_leave_an_unbounded_shutdown_join ... ok
+test tests::receive_deadline_cancels_task_and_releases_held_resources ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/security_policy.rs (target/release/build/screenbridge-rdp-connector/a4e5fdc5f930cbfb/out/security_policy-a4e5fdc5f930cbfb)
+
+running 6 tests
+test advertises_only_credssp_nla_and_forbids_legacy_security ... ok
+test certificate_confirmation_is_exactly_scoped_to_ipv6_host_port_and_valid_fingerprint ... ok
+test default_poc_certificate_policy_rejects_untrusted_certificates ... ok
+test refuses_input_when_rdp_server_did_not_negotiate_input_support ... ok
+test rejects_server_downgrade_to_standard_or_tls_only_protocols ... ok
+test set1_keyboard_and_pointer_events_map_to_ironrdp_fastpath_events ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/user_errors.rs (target/release/build/screenbridge-rdp-connector/2197dec373659c41/out/user_errors-2197dec373659c41)
+
+running 9 tests
+test credssp_uses_typed_status_and_does_not_inspect_server_text ... ok
+test edition_is_reported_only_when_explicitly_known ... ok
+test negotiation_failure_codes_preserve_security_uncertainty ... ok
+test context_and_disconnect_diagnostics_never_render_source_identity_or_text ... ok
+test transport_failures_do_not_guess_firewall_or_password_causes ... ok
+test actual_refused_tcp_connect_returns_safe_typed_context ... ok
+test negotiation_stub_reaches_the_real_session_stage_mapping ... ok
+test poc_rejects_legacy_password_environment_without_echoing_it ... ok
+test poc_preserves_connector_failure_and_omits_environment_identity ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.42s
+
+   Doc-tests screenbridge_rdp_connector
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+$ cargo +1.100.1 check --release -p screenbridge-rdp-connector --locked --offline
+exit_code=0
+    Checking ring v0.17.14
+    Checking libz-sys v1.1.33
+    Checking flate2 v1.1.11
+    Checking winscard v0.5.0
+    Checking rustls-webpki v0.103.17
+    Checking rustls v0.23.48
+    Checking sspi v0.24.0
+    Checking tokio-rustls v0.26.6
+    Checking rustls-platform-verifier v0.7.1
+    Checking hyper-rustls v0.27.10
+    Checking ironrdp-tls v0.3.0
+    Checking reqwest v0.13.5
+    Checking ironrdp-connector v0.13.0
+    Checking ironrdp-async v0.13.0
+    Checking ironrdp-tokio v0.13.0
+    Checking screenbridge-rdp-connector v0.1.0 (/Users/kingsword09/Documents/code/ai/screen-bridge/crates/rdp-connector)
+    Finished `release` profile [optimized] target(s) in 10.16s
+
+$ cargo +1.100.1 check -p screenbridge-rdp-connector --tests --target x86_64-pc-windows-gnu --locked --offline
+exit_code=0
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.14s
+
+$ cargo fmt --manifest-path crates/rdp-connector/Cargo.toml -- --check
+exit_code=0
+
+$ git diff --check
+exit_code=0

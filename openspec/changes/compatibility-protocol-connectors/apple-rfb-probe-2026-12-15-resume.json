@@ -1,0 +1,18 @@
+{
+  "schema": "screenbridge.rfb-security-type-probe",
+  "schema_version": 1,
+  "target_id": "controlled-mac",
+  "port": 5900,
+  "observed_at_utc": "2026-12-15T01:14:11Z",
+  "git_head": "abc37f2",
+  "tool_sha256": "6a68782c3cb51502893be3e716227f9cbf89d5cbcd9fd10b6c46ccb8f410b84d",
+  "result": "failed",
+  "error_code": "connect_timeout",
+  "scope": {
+    "endpoint_address_recorded": false,
+    "credentials_sent": false,
+    "security_type_selected": false,
+    "authentication_attempted": false,
+    "desktop_session_started": false
+  }
+}

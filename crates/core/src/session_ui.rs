@@ -5,7 +5,7 @@
 
 use crate::config::{CodecPref, Quality, Resolution, Settings, FPS_CHOICES};
 use crate::net::SessionInfo;
-use crate::proto::{DisplayInfo, OS_ANDROID, OS_MAC, OS_WINDOWS};
+use crate::proto::{is_view_only_host, DisplayInfo, OS_MAC, OS_WINDOWS};
 use serde_json::{json, Value};
 
 /// Which viewer draws the UI: labels and shortcut texts differ a little.
@@ -307,7 +307,7 @@ pub struct State<'a> {
 impl State<'_> {
     /// Ctrl⇄Command only means something between a Mac and a Windows machine.
     fn swap_applies(&self) -> bool {
-        self.stream.is_some_and(|s| s.host_os != self.viewer.os() && s.host_os != OS_ANDROID)
+        self.stream.is_some_and(|s| s.host_os != self.viewer.os() && !is_view_only_host(s.host_os))
     }
 
     fn swap_label(&self) -> &'static str {
@@ -322,7 +322,7 @@ impl State<'_> {
     }
 
     fn view_only(&self) -> bool {
-        self.host_os() == OS_ANDROID
+        is_view_only_host(self.host_os())
     }
 }
 
@@ -507,7 +507,7 @@ fn stream_items(st: &State, out: &mut Vec<Entry>) {
 
 fn combo_items(st: &State, out: &mut Vec<Entry>) {
     if st.view_only() {
-        out.push(Entry::info("对方 Android Agent 当前只共享屏幕，不支持远程输入"));
+        out.push(Entry::info("对方 移动屏幕共享端当前只共享屏幕，不支持远程输入"));
         return;
     }
     let mac_host = st.host_os() == OS_MAC;
@@ -521,7 +521,7 @@ fn combo_items(st: &State, out: &mut Vec<Entry>) {
 /// download some, take what is copied over there, stop what is under way.
 fn file_items(st: &State) -> Vec<Entry> {
     if st.view_only() {
-        return vec![Entry::info("对方 Android Agent 当前只共享屏幕，不支持文件操作")];
+        return vec![Entry::info("对方 移动屏幕共享端当前只共享屏幕，不支持文件操作")];
     }
     let mut out = vec![Entry::cmd("发送文件…", Cmd::SendFiles, false)];
     if st.viewer == Viewer::Windows {
@@ -552,7 +552,7 @@ pub fn menu(kind: MenuKind, st: &State) -> Vec<Entry> {
     match kind {
         MenuKind::Quality => {
             if st.view_only() {
-                out.push(Entry::info("对方 Android Agent 当前只共享屏幕；远端画质设置不可用"));
+                out.push(Entry::info("对方 移动屏幕共享端当前只共享屏幕；远端画质设置不可用"));
                 out.push(Entry::cmd("刷新画面", Cmd::Refresh, false));
                 return out;
             }
@@ -575,7 +575,7 @@ pub fn menu(kind: MenuKind, st: &State) -> Vec<Entry> {
         }
         MenuKind::Full => {
             if st.view_only() {
-                out.push(Entry::info("Android Agent 当前仅共享屏幕，不支持远程输入、文件或远端设置"));
+                out.push(Entry::info("移动屏幕共享端当前仅共享屏幕，不支持远程输入、文件或远端设置"));
                 out.push(Entry::Separator);
                 let more = vec![
                     Entry::cmd("显示统计", Cmd::Stats, s.show_stats).with_hotkey(v),
@@ -1077,24 +1077,51 @@ mod tests {
     }
 
     #[test]
-    fn android_view_only_menus_do_not_offer_remote_controls_or_files() {
+    fn mobile_view_only_menus_do_not_offer_remote_controls_or_files() {
         let s = Settings::default();
-        let android = stream(OS_ANDROID, 1);
-        let st = state(Viewer::Windows, &s, Some(&android));
-        let warning = "Android Agent 当前仅共享屏幕，不支持远程输入、文件或远端设置";
+        let warning = "移动屏幕共享端当前仅共享屏幕，不支持远程输入、文件或远端设置";
+        for host_os in [crate::proto::OS_ANDROID, crate::proto::OS_IOS] {
+            let mobile = stream(host_os, 1);
+            let st = state(Viewer::Windows, &s, Some(&mobile));
 
-        let full = menu(MenuKind::Full, &st);
-        assert!(full.iter().any(|item| matches!(item, Entry::Item { label, cmd: None, .. } if label == warning)));
-        let mut commands = Vec::new();
-        ids(&full, &mut commands);
-        assert!(commands.iter().all(|id| matches!(Cmd::from_id(*id), Some(Cmd::Stats | Cmd::Toolbar | Cmd::Refresh | Cmd::Fullscreen | Cmd::Minimize | Cmd::Disconnect))));
+            let full = menu(MenuKind::Full, &st);
+            assert!(full.iter().any(
+                |item| matches!(item, Entry::Item { label, cmd: None, .. } if label == warning)
+            ));
+            let mut commands = Vec::new();
+            ids(&full, &mut commands);
+            assert!(commands.iter().all(|id| matches!(
+                Cmd::from_id(*id),
+                Some(
+                    Cmd::Stats
+                        | Cmd::Toolbar
+                        | Cmd::Refresh
+                        | Cmd::Fullscreen
+                        | Cmd::Minimize
+                        | Cmd::Disconnect
+                )
+            )));
 
-        for kind in [MenuKind::Quality, MenuKind::Keys, MenuKind::Files] {
-            let items = menu(kind, &st);
-            assert!(items.iter().all(|item| matches!(item, Entry::Item { enabled: false, cmd: None, .. } | Entry::Item { cmd: Some(Cmd::Refresh), .. })));
+            for kind in [MenuKind::Quality, MenuKind::Keys, MenuKind::Files] {
+                let items = menu(kind, &st);
+                assert!(items.iter().all(|item| matches!(
+                    item,
+                    Entry::Item {
+                        enabled: false,
+                        cmd: None,
+                        ..
+                    } | Entry::Item {
+                        cmd: Some(Cmd::Refresh),
+                        ..
+                    }
+                )));
+            }
+            let tools = toolbar(&st);
+            assert!(tools.iter().all(|item| !matches!(
+                item.tool,
+                Tool::Keys | Tool::Files | Tool::Audio | Tool::Quality
+            )));
         }
-        let tools = toolbar(&st);
-        assert!(tools.iter().all(|item| !matches!(item.tool, Tool::Keys | Tool::Files | Tool::Audio | Tool::Quality)));
     }
 
     #[test]

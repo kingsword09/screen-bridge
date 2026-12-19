@@ -167,16 +167,20 @@ public struct ViewerInfo: Equatable, Sendable {
     public var displays: [RemoteDisplay] = []
     public var hostName = ""
     public var hostOS: UInt8 = P.osMac
+    public var macTrackpad = false
     /// The host's IPv4 address as connected to (the file connection goes there too).
     public var peerIP = ""
     /// Actual selected Internet path, when this session was opened with a self-hosted invite.
     public var networkPath: String?
+
+    public var isViewOnly: Bool { P.isViewOnlyHostOS(hostOS) }
 
     public var osName: String {
         switch hostOS {
         case P.osMac: return "Mac"
         case P.osWindows: return "Windows"
         case P.osAndroid: return "Android"
+        case P.osIOS: return "iOS/iPadOS"
         default: return "未知设备"
         }
     }
@@ -254,6 +258,7 @@ public struct ScreenBridgeViewerFFI {
     public var mouseRelative: (_ handle: OpaquePointer, _ dx: Int32, _ dy: Int32) -> Void
     public var mouseButton: (_ handle: OpaquePointer, _ button: UInt8, _ down: Bool, _ x: UInt16, _ y: UInt16, _ atCurrent: Bool) -> Void
     public var scroll: (_ handle: OpaquePointer, _ dx: Int16, _ dy: Int16) -> Void
+    public var trackpad: (OpaquePointer, UInt8, [Float], Float, UInt8) -> UInt8
     public var releaseAll: (_ handle: OpaquePointer) -> Void
     public var clipboard: (_ handle: OpaquePointer, _ text: String) -> Void
     public var clipboardFiles: (_ handle: OpaquePointer, _ clipJson: String) -> Void
@@ -292,6 +297,7 @@ public struct ScreenBridgeViewerFFI {
         mouseRelative: @escaping (_ handle: OpaquePointer, _ dx: Int32, _ dy: Int32) -> Void,
         mouseButton: @escaping (_ handle: OpaquePointer, _ button: UInt8, _ down: Bool, _ x: UInt16, _ y: UInt16, _ atCurrent: Bool) -> Void,
         scroll: @escaping (_ handle: OpaquePointer, _ dx: Int16, _ dy: Int16) -> Void,
+        trackpad: @escaping (OpaquePointer, UInt8, [Float], Float, UInt8) -> UInt8 = { _, _, _, _, _ in 0 },
         releaseAll: @escaping (_ handle: OpaquePointer) -> Void,
         clipboard: @escaping (_ handle: OpaquePointer, _ text: String) -> Void,
         clipboardFiles: @escaping (_ handle: OpaquePointer, _ clipJson: String) -> Void,
@@ -326,6 +332,7 @@ public struct ScreenBridgeViewerFFI {
         self.mouseRelative = mouseRelative
         self.mouseButton = mouseButton
         self.scroll = scroll
+        self.trackpad = trackpad
         self.releaseAll = releaseAll
         self.clipboard = clipboard
         self.clipboardFiles = clipboardFiles
@@ -624,6 +631,7 @@ public final class ViewerSession {
         }
         info.hostName = o["host_name"] as? String ?? ""
         info.hostOS = UInt8(truncatingIfNeeded: int("host_os"))
+        info.macTrackpad = (o["host_os"] as? NSNumber)?.intValue == Int(P.osMac) && bool("mac_trackpad")
         info.peerIP = o["peer_ip"] as? String ?? ""
         info.networkPath = o["network_path"] as? String
         return ViewerSession(params: p, info: info, handle: handle, tcpFd: Int32(truncatingIfNeeded: int("tcp_fd")), ffi: ffi)
@@ -702,49 +710,54 @@ public final class ViewerSession {
 
     /// `sc`: PC Set-1 scancode (0xE0xx = extended). Repeats are recognised on the Rust side.
     public func key(_ sc: UInt16, down: Bool, isRepeat: Bool = false) {
-        guard info.hostOS != P.osAndroid else { return }
+        guard !info.isViewOnly else { return }
         ffi.key(h, sc, down)
     }
 
     /// Would this key down (as sent, after any Ctrl/Cmd swap) paste on the host, given the keys held?
-    public func isPaste(_ sc: UInt16) -> Bool { info.hostOS != P.osAndroid && ffi.isPaste(h, sc) }
+    public func isPaste(_ sc: UInt16) -> Bool { !info.isViewOnly && ffi.isPaste(h, sc) }
 
     /// 0..65535 over the stream.
     public func mouseMove(_ x: UInt16, _ y: UInt16) {
-        guard info.hostOS != P.osAndroid else { return }
+        guard !info.isViewOnly else { return }
         ffi.mouseMove(h, x, y)
     }
 
     /// Game mode: relative mouse delta.
     public func mouseRelative(dx: Int16, dy: Int16) {
-        guard info.hostOS != P.osAndroid else { return }
+        guard !info.isViewOnly else { return }
         ffi.mouseRelative(h, Int32(dx), Int32(dy))
     }
 
     /// 0 left, 1 right, 2 middle, 3 back, 4 forward. `atCurrent`: game mode (click at current pointer).
     public func mouseButton(_ b: UInt8, down: Bool, _ x: UInt16, _ y: UInt16, atCurrent: Bool = false) {
-        guard info.hostOS != P.osAndroid else { return }
+        guard !info.isViewOnly else { return }
         ffi.mouseButton(h, b, down, x, y, atCurrent)
     }
 
     /// 1/120 notch units; dy > 0 scrolls up, dx > 0 scrolls right.
     public func scroll(dx: Int16, dy: Int16) {
-        guard info.hostOS != P.osAndroid else { return }
+        guard !info.isViewOnly else { return }
         ffi.scroll(h, dx, dy)
     }
 
+    public func trackpad(action: UInt8, points: [Float], width: Float, flags: UInt8) -> UInt8 {
+        guard info.macTrackpad, info.hostOS == P.osMac else { return 0 }
+        return ffi.trackpad(h, action, points, width, flags)
+    }
+
     public func releaseAll() {
-        guard info.hostOS != P.osAndroid else { return }
+        guard !info.isViewOnly else { return }
         ffi.releaseAll(h)
     }
 
     public func clipboard(_ text: String) {
-        guard info.hostOS != P.osAndroid else { return }
+        guard !info.isViewOnly else { return }
         ffi.clipboard(h, text)
     }
 
     public func clipboardFiles(_ clipJson: String) {
-        guard info.hostOS != P.osAndroid else { return }
+        guard !info.isViewOnly else { return }
         ffi.clipboardFiles(h, clipJson)
     }
 
@@ -822,18 +835,18 @@ public final class ViewerSession {
 
     /// P.privacyMode*: 0 off, 1 black cover, 2 displays dark (熄屏).
     public func privacy(_ mode: UInt8) {
-        guard info.hostOS != P.osAndroid else { return }
+        guard !info.isViewOnly else { return }
         ffi.privacy(h, mode)
     }
 
     /// Syncs the viewer's saved privacy-screen picture to the host right away.
     public func syncPrivacyImage() {
-        guard info.hostOS != P.osAndroid else { return }
+        guard !info.isViewOnly else { return }
         ffi.syncPrivacyImage(h)
     }
 
     public func filePull() {
-        guard info.hostOS != P.osAndroid else { return }
+        guard !info.isViewOnly else { return }
         ffi.filePull(h)
     }
 

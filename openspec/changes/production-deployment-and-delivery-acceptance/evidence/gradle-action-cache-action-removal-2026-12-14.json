@@ -1,0 +1,83 @@
+{
+  "schema": "screenbridge.gradle-action-removal-evidence.v1",
+  "observed_at_utc": "2026-12-14T13:42:22Z",
+  "status": "当前 workflow 清单中已不存在 gradle/actions/setup-gradle。",
+  "current_workflow": {
+    "path": ".github/workflows/android.yml",
+    "sha256": "dee93a3f3a1337e2aecb7c02a1787e6d9077ae7ac6d1d16d4961a176f1087c2c",
+    "gradle_setup_action_present": false,
+    "replacement": {
+      "reference": "actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880",
+      "inputs": {
+        "cache": "gradle",
+        "cache-dependency-path": [
+          "mobile/android/**/*.gradle*",
+          "mobile/android/**/gradle.lockfile",
+          "mobile/android/settings-gradle.lockfile"
+        ]
+      },
+      "upstream_files": [
+        {
+          "path": "action.yml",
+          "url": "https://raw.githubusercontent.com/actions/setup-java/d1374f8ac74474200d16ef8ecee22c7ae7a51880/action.yml",
+          "bytes": 9992,
+          "sha256": "438144b4f12c9816776d8a6157b3fdfe156ffe5eacb955dd7205b9dde16c5feb"
+        },
+        {
+          "path": "src/cache.ts",
+          "url": "https://raw.githubusercontent.com/actions/setup-java/d1374f8ac74474200d16ef8ecee22c7ae7a51880/src/cache.ts",
+          "bytes": 15853,
+          "sha256": "957ae97f43d3a54489e1406116c10f855b896231b34c224699257a4dbbf831b4"
+        },
+        {
+          "path": "README.md",
+          "url": "https://raw.githubusercontent.com/actions/setup-java/d1374f8ac74474200d16ef8ecee22c7ae7a51880/README.md",
+          "bytes": 34648,
+          "sha256": "89af4ab310a6b6f1b7ee8041ceef87013b68f336e6b7be109d148ead81108410"
+        }
+      ],
+      "cache_implementation": "固定版本的 setup-java 源码导入 @actions/cache，并用它恢复和保存 Gradle 依赖缓存与 wrapper 缓存。"
+    }
+  },
+  "current_supply_chain_inventory": {
+    "path": "ci-supply-chain-reference-inventory-2026-12-14.json",
+    "sha256": "3d8d9d3846e5b17ba1dbbe1320398b520af94640a0863cf1ebea9b724e761f60",
+    "created_utc": "2026-12-14T13:36:45+00:00",
+    "workflow_action_uses": 25,
+    "unique_github_action_repositories": 6,
+    "container_images_pinned_by_digest": 4,
+    "workflow_source_hashes": {
+      ".github/workflows/android.yml": "dee93a3f3a1337e2aecb7c02a1787e6d9077ae7ac6d1d16d4961a176f1087c2c",
+      ".github/workflows/build.yml": "44a1aa7fc43b7b2033987de34adcb458653c041b9d0c2f331132faa270e1e2cd",
+      ".github/workflows/ios.yml": "6f7974f58ca6c8b71ebae07abe485dd99a982e9e1ecb9e84605e8ce2e68521a5",
+      "deploy/connectivity/Dockerfile": "72e194543448bc6d46c5264d4dd8e5bc83cbd3bd5e0e563525a599948e0eb8e6",
+      "deploy/connectivity/compose.yml": "40b4ba5010dee401f20a20f8291dcad9504d492cb19de6acb9acdcf436a8b3a7"
+    }
+  },
+  "historical_basic_mode_snapshot": {
+    "path": "ci-supply-chain-reference-inventory-2026-12-14-pre-gradle-action-removal.json",
+    "sha256": "39521a4967ad8f8e507971a50b59ae540582775c2e0609ec57e354a9bedc80a7",
+    "workflow_action_uses": 26,
+    "gradle_action_cache_provider": "basic"
+  },
+  "excluded_action_license_observation": {
+    "repository": "gradle/actions",
+    "commit": "8da46b539cd8fe6ab27ca75128919a18d757604c",
+    "root_license_sha256": "1630d48dbf619d1bbf9d5718cbc28a597a352117435aad6c2c55d7980852ce19",
+    "proprietary_cache_license_sha256": "f48d6af9f15d2e618e15f839296c10b59e40a21a75417367ca7d94762ec59cc0",
+    "action_yaml_sha256": "fbea0569ff2b65ec378ba57313ff5538bb64c063ae3acc399caffb57063b08d0",
+    "legal_disposition": "not_assessed_not_approved"
+  },
+  "validation": {
+    "supply_chain_inventory_tests": "8 项通过",
+    "tools_tests": "168 项通过",
+    "connectivity_tests": "53 项通过",
+    "actionlint": "三个 .github/workflows/*.yml workflow 通过",
+    "supply_chain_report_verification": "按当前源引用复验通过"
+  },
+  "limitations": [
+    "从当前 workflow 移除 action 不能证明此前运行该 action 符合适用的许可证条款。",
+    "setup-java 源文件哈希和固定 workflow 引用不构成上游签名、来源证明或法律批准。",
+    "该 inventory 只覆盖 action 与选定容器引用，不覆盖完整 action 依赖、二进制组成、许可证兼容性、漏洞分析或独立审阅。"
+  ]
+}

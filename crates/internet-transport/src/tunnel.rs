@@ -265,6 +265,7 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn loopback_proxy_carries_existing_tcp_stream_and_udp_datagrams() -> Result<()> {
+        let _ice_test_guard = crate::ICE_INTEGRATION_TEST_LOCK.lock().await;
         let (controller, host) = secure_local_peers().await?;
         let host_tcp = TcpListener::bind("127.0.0.1:0").await?;
         let host_tcp_addr = host_tcp.local_addr()?;
@@ -302,11 +303,11 @@ mod tests {
             let udp_client = StdUdpSocket::bind("127.0.0.1:0")?;
             udp_client.set_read_timeout(Some(Duration::from_secs(5)))?;
             udp_client.send_to(&packet, proxy_udp)?;
-        let mut returned = [0; 64];
+            let mut returned = [0; 64];
             let (len, _) = udp_client.recv_from(&mut returned)?;
             Ok(returned[..len].to_vec())
         })
-                .await??;
+        .await??;
         assert_eq!(echoed, expected);
 
         tcp.shutdown().await?;
@@ -319,6 +320,7 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn existing_v3_viewer_connects_through_ice_tcp_and_udp_proxies() -> Result<()> {
+        let _ice_test_guard = crate::ICE_INTEGRATION_TEST_LOCK.lock().await;
         let (controller, host) = secure_local_peers().await?;
         let host_tcp = StdTcpListener::bind("127.0.0.1:0")?;
         let host_tcp_addr = host_tcp.local_addr()?;

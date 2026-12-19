@@ -1,0 +1,123 @@
+{
+  "schema": "screenbridge.rustsec-lockfile-audit",
+  "schema_version": 1,
+  "captured_date": "2026-12-14",
+  "capture_time_precision": "UTC date only; exact completion second not retained",
+  "worktree": {
+    "head": "abc37f2",
+    "dirty": true,
+    "lockfile": "Cargo.lock",
+    "cargo_lock_sha256": "1ddfd374d699c44a03d3d22ac12fd5578807957a9f83284f0fd732b58aabc683"
+  },
+  "scanner": {
+    "name": "cargo-audit",
+    "version": "0.23.0",
+    "sha256": "2711b4310e084d384997abac91ce9d7bf3151740d49825c84edcdd3ee280ff8b",
+    "installation_scope": "temporary /tmp prefix; repository manifest and lockfile unchanged by scanner installation"
+  },
+  "advisory_database": {
+    "repository": "https://github.com/RustSec/advisory-db.git",
+    "commit": "9af89d8dc6de67777f9d58b78106c8add835ea2b",
+    "commit_time": "2026-12-11T09:57:40+01:00",
+    "advisory_count": 1641,
+    "report_sha256": "d6c1fc5faab862a7edb44e329e91074bee2a08dc1d3abef1f0c8842ee7bfa940"
+  },
+  "scope": {
+    "kind": "Cargo.lock workspace dependency scan",
+    "locked_dependency_count": 1093,
+    "platform_filter": "none",
+    "binary_composition_verified": false,
+    "includes_workspace_candidate_connectors": true
+  },
+  "summary": {
+    "vulnerability_count": 1,
+    "unmaintained_count": 10,
+    "unsound_count": 9,
+    "yanked_count": 0
+  },
+  "vulnerabilities": [
+    {
+      "id": "RUSTSEC-2023-0071",
+      "package": "rsa",
+      "version": "0.10.0-rc.18",
+      "title": "Marvin Attack: potential key recovery through timing sidechannels",
+      "cvss": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:N/A:N",
+      "patched_versions": [">=0.10.0"],
+      "dependency_path": [
+        "screenbridge-rdp-connector",
+        "ironrdp-connector 0.12.0",
+        "sspi 0.23.0 / picky 7.0.0-rc.26 / winscard 0.4.0",
+        "rsa 0.10.0-rc.18"
+      ],
+      "release_scope": "present in the separate RDP candidate crate; not present in the normal target dependency graph for the shipped screenbridge client, and the RDP product gate remains disabled",
+      "remediation_status": "blocked by exact upstream requirements: picky 7.0.0-rc.26 pins rsa =0.10.0-rc.18; sspi/ironrdp also pin picky 7.0.0-rc.26. cargo update -p rsa --precise 0.10.0 fails dependency resolution. A newer coherent IronRDP/SSPI/Picky release or reviewed upstream patch is required before enabling the RDP connector.",
+      "ignored": false
+    }
+  ],
+  "fixed_findings": [
+    {
+      "advisories": ["RUSTSEC-2026-0659", "RUSTSEC-2026-0649", "RUSTSEC-2026-0650"],
+      "package": "serde_json",
+      "from": "1.0.154",
+      "to": "1.0.157",
+      "result": "all three advisories no longer reported"
+    },
+    {
+      "packages": ["serde", "serde_core", "serde_derive"],
+      "from": "1.0.229",
+      "to": "1.0.230",
+      "result": "those locked versions are no longer reported as yanked"
+    }
+  ],
+  "unmaintained": [
+    {"id": "RUSTSEC-2023-0089", "package": "atomic-polyfill", "version": "1.0.3"},
+    {"id": "RUSTSEC-2026-0543", "package": "chrono", "version": "0.4.45"},
+    {"id": "RUSTSEC-2024-0384", "package": "instant", "version": "0.1.13"},
+    {"id": "RUSTSEC-2024-0436", "package": "paste", "version": "1.0.15"},
+    {"id": "RUSTSEC-2026-0441", "package": "pin-utils", "version": "0.1.1"},
+    {"id": "RUSTSEC-2025-0134", "package": "rustls-pemfile", "version": "2.2.0"},
+    {"id": "RUSTSEC-2026-0192", "package": "ttf-parser", "version": "0.25.1"},
+    {"id": "RUSTSEC-2026-0371", "package": "zbus_names", "version": "4.3.5"},
+    {"id": "RUSTSEC-2026-0370", "package": "zvariant", "version": "5.15.1"},
+    {"id": "RUSTSEC-2026-0372", "package": "zvariant_derive", "version": "5.15.1"}
+  ],
+  "unsound": [
+    {"id": "RUSTSEC-2026-0575", "package": "heapless", "version": "0.7.17"},
+    {"id": "RUSTSEC-2026-0582", "package": "heapless", "version": "0.7.17"},
+    {"id": "RUSTSEC-2026-0574", "package": "heapless", "version": "0.7.17"},
+    {"id": "RUSTSEC-2026-0580", "package": "heapless", "version": "0.7.17"},
+    {"id": "RUSTSEC-2026-0577", "package": "heapless", "version": "0.7.17"},
+    {"id": "RUSTSEC-2026-0576", "package": "heapless", "version": "0.7.17"},
+    {"id": "RUSTSEC-2026-0581", "package": "heapless", "version": "0.7.17"},
+    {"id": "RUSTSEC-2026-0579", "package": "heapless", "version": "0.7.17"},
+    {"id": "RUSTSEC-2026-0578", "package": "heapless", "version": "0.7.17"}
+  ],
+  "verification": {
+    "command": "cargo +1.100.1 test --workspace --exclude screenbridge-internet-transport --release --locked --offline",
+    "status": "passed",
+    "passed": 251,
+    "failed": 0,
+    "ignored": 1,
+    "log_sha256": "8a02bbd0cebbb95e517a02c1121abec6df23a7dd69d8e0d372ee7efcc937be20",
+    "excluded_package_reason": "the full workspace test previously showed an intermittent direct-ICE timeout when ICE integration tests ran concurrently; a test-only async lock now serializes the five local ICE integration tests without changing production code, and the final full workspace run passed",
+    "focused_direct_path_probe": {
+      "status": "passed",
+      "command": "cargo +1.100.1 run --release --locked --offline -p screenbridge-internet-transport --example direct_path_probe -- wildcard",
+      "scope": "same-host literal-IP ICE candidate selection and synthetic DataChannel control echo",
+      "both_peers_selected_direct": true,
+      "public_network_nat_ui_media_performance": "not_checked"
+    },
+    "focused_direct_signaling_integration": {
+      "status": "passed",
+      "duration_seconds": 4.49,
+      "reproduced_on_final_lockfile": true,
+      "test_only_stabilization": "ICE_INTEGRATION_TEST_LOCK serializes local ICE integration tests under the concurrent Rust harness"
+    }
+  },
+  "limitations": [
+    "This is a lockfile advisory scan, not a binary SBOM or proof that every locked package is shipped.",
+    "Ten unmaintained and nine unsound advisories remain recorded without suppression; applicability/remediation requires package-path and feature review.",
+    "The single RSA advisory is a blocker for RDP connector enablement even though the connector is not in the current shipped desktop client graph.",
+    "This internal scan does not replace an independent non-author security review."
+  ]
+}

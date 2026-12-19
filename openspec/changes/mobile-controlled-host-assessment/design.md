@@ -9,7 +9,7 @@ See proposal.md - Why. 当前 Android App 已有控制端会话、文件传输�
 **Goals:**
 
 - 产出 Android/iOS 的能力矩阵、权限矩阵、生命周期图和分发限制记录。
-- 以最小原型验证 Android 屏幕采集链路与 iOS ReplayKit 广播链路能否向现有 v3 host 适配层提供帧/音频数据。
+- 以最小原型验证 Android 视频采集与 iOS ReplayKit 广播链路能否向现有 v3 host 适配层提供视频数据；音频继续按独立能力声明，当前原型不实现音频采集/发送。
 - 把“屏幕共享”和“输入注入”作为独立能力，防止平台只能共享画面时误报为完整远控。
 - 为 UI 提供稳定的能力状态和失败原因模型，供后续原型或明确的不可用提示复用。
 
@@ -34,7 +34,7 @@ See proposal.md - Why. 当前 Android App 已有控制端会话、文件传输�
 
 ### Android 使用 MediaProjection + 前台服务作为可行路径
 
-Android 原型只验证用户明确同意的 MediaProjection、前台服务生命周期和受支持的输入注入边界。触控能力只在显式启用并连接 AccessibilityService 后才可声明；通用非 root 硬件键盘注入默认保持 unsupported。采集由独立 host adapter 转换为现有视频/音频帧接口；当系统撤销授权或服务停止时，adapter 发出 host error 并关闭会话。Accessibility 只作为用户可选择的系统权限，不自动启用，也不将其扩大为任意设备上的键盘注入。
+Android 原型只验证用户明确同意的 MediaProjection、前台服务生命周期和受支持的输入注入边界。触控能力只在显式启用并连接 AccessibilityService 后才可声明；通用非 root 硬件键盘注入默认保持 unsupported。采集由独立 host adapter 转换为现有 v3 视频帧接口；该 Android host 当前只发送 H.264 视频帧，HelloAck 保持音频、输入、剪贴板和文件能力关闭，也没有音频发送接口。因此 `audio_capture` 在当前原型固定报告 unsupported，不请求 `RECORD_AUDIO`，不把该接口描述成已验证音频路径。后续增加音频采集需另行设计授权、编码、协议传输和接收端播放验收。当系统撤销授权或服务停止时，adapter 发出 host error 并关闭会话。Accessibility 只作为用户可选择的系统权限，不自动启用，也不将其扩大为任意设备上的键盘注入。
 
 ### iOS 使用 ReplayKit Broadcast Extension 作为屏幕共享边界
 
@@ -54,6 +54,6 @@ iOS 原型采用 Broadcast Upload Extension 将系统提供的样本缓冲交给
 ## Migration Plan
 
 1. 增加共享能力状态模型和 Android/iOS 探针，只影响“允许被控”展示，不改变控制端连接。
-2. 在 Android 建立可撤销的 MediaProjection/前台服务实验，并记录采集与生命周期结果。
+2. 在 Android 建立可撤销的 MediaProjection/前台服务视频实验，并记录采集、媒体性能与生命周期结果；音频保持 unsupported。
 3. 在 iOS 建立 ReplayKit Broadcast Extension 实验，验证样本缓冲传递和用户停止广播路径。
 4. 根据实测结果决定后续是实现 Android 屏幕共享 host、实现 iOS 仅共享 host，还是把完整移动被控标为平台不支持；失败的实验可整体移除，不影响现有移动控制端。

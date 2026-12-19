@@ -1,0 +1,48 @@
+{
+  "schema": "screenbridge.android-debug-update-install-observation",
+  "schema_version": 1,
+  "captured_at_utc": "2026-12-13T17:53:34Z",
+  "git_head": "abc37f2123c60a301ca1d479983274e38f1794bd7cab720b2d972ce7ffeccd9f",
+  "scope": "same_version_debug_apk_in_place_refresh",
+  "prior_probe_attempt": "An earlier relative-path sentinel check was inconclusive; the old APK hash was restored and verified before this corrected absolute-path probe.",
+  "rollback_after_prior_probe_sha256": "3aa7cd1cefdada561f03b8aeccec2aa4d856cfc2e14b124c1d3e065ca02662d4",
+  "prior_probe_rollback_verified": true,
+  "device": {
+    "model": "BKL-AL20",
+    "android_release": "10",
+    "api_level": 29
+  },
+  "package": "io.github.kingsword09.screenbridge.agent",
+  "previous_installed_apk_sha256": "3aa7cd1cefdada561f03b8aeccec2aa4d856cfc2e14b124c1d3e065ca02662d4",
+  "candidate_apk_sha256": "baa87a60c85504f53fe38fc832479af414082a0a2ee2ece46d252080a29ae719",
+  "installed_apk_sha256_after_update": "baa87a60c85504f53fe38fc832479af414082a0a2ee2ece46d252080a29ae719",
+  "package_version_before": {
+    "package_name": "io.github.kingsword09.screenbridge.agent",
+    "version_code": 100,
+    "version_name": "0.1.0-agent"
+  },
+  "package_version_after": {
+    "package_name": "io.github.kingsword09.screenbridge.agent",
+    "version_code": 100,
+    "version_name": "0.1.0-agent"
+  },
+  "same_debug_signer_verified": true,
+  "same_version_code": true,
+  "private_test_file_present_before_update": true,
+  "private_test_file_present_after_update": true,
+  "private_test_file_removed_after_update": true,
+  "media_projection_active_after_update": false,
+  "agent_process_running_after_update": false,
+  "app_launched": false,
+  "screen_capture_started": false,
+  "release_signer_lineage_checked": false,
+  "supported_release_upgrade_checked": false,
+  "rollback_backup_sha256": "3aa7cd1cefdada561f03b8aeccec2aa4d856cfc2e14b124c1d3e065ca02662d4",
+  "rollback_backup_retained_outside_repository": true,
+  "rollback_exercised_during_successful_refresh": false,
+  "limitations": [
+    "This is a same-version Debug APK refresh, not a supported Release upgrade.",
+    "The synthetic file verifies app-private file preservation only; it does not inspect preferences, credentials, or other user data.",
+    "No app launch, screen capture, viewer session, performance, or power measurement was performed."
+  ]
+}

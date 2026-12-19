@@ -10,7 +10,7 @@ use webrtc::{
     peer_connection::{
         PeerConnection, PeerConnectionBuilder, PeerConnectionEventHandler, RTCConfigurationBuilder,
         RTCIceCandidateType, RTCIceGatheringState, RTCIceServer, RTCIceTransportPolicy,
-        RTCSessionDescription,
+        RTCSessionDescription, SettingEngine, SettingEngineBuilder,
     },
     runtime::{default_runtime, Runtime},
 };
@@ -64,6 +64,56 @@ pub enum SelectedPath {
     Relay,
 }
 
+/// Candidate-type counts only. Addresses, SDP, credentials and candidate identifiers are withheld.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct CandidateTypeCounts {
+    pub host: usize,
+    pub server_reflexive: usize,
+    pub peer_reflexive: usize,
+    pub relay: usize,
+    pub unknown: usize,
+}
+
+impl CandidateTypeCounts {
+    pub fn relay_only(self) -> bool {
+        self.relay > 0
+            && self.host == 0
+            && self.server_reflexive == 0
+            && self.peer_reflexive == 0
+            && self.unknown == 0
+    }
+}
+
+/// Runtime nomination evidence plus counts read from the actual local/remote descriptions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PeerPathEvidence {
+    pub selected_local_is_relay: bool,
+    pub selected_remote_is_relay: bool,
+    pub local_candidates: CandidateTypeCounts,
+    pub remote_candidates: CandidateTypeCounts,
+}
+
+fn candidate_type_counts(sdp: &str) -> Result<CandidateTypeCounts> {
+    let mut counts = CandidateTypeCounts::default();
+    for line in sdp.lines() {
+        let Some(candidate) = line.trim_end_matches('\r').strip_prefix("a=candidate:") else {
+            continue;
+        };
+        let fields: Vec<_> = candidate.split_ascii_whitespace().collect();
+        if fields.len() < 8 || fields[6] != "typ" {
+            bail!("candidate description is malformed");
+        }
+        match fields[7] {
+            "host" => counts.host += 1,
+            "srflx" => counts.server_reflexive += 1,
+            "prflx" => counts.peer_reflexive += 1,
+            "relay" => counts.relay += 1,
+            _ => counts.unknown += 1,
+        }
+    }
+    Ok(counts)
+}
+
 struct PeerEvents {
     gathering_complete: Mutex<Option<oneshot::Sender<()>>>,
     channels: mpsc::UnboundedSender<Arc<dyn DataChannel>>,
@@ -109,14 +159,28 @@ fn configuration(ice: IceConfiguration) -> webrtc::peer_connection::RTCConfigura
     builder.build()
 }
 
+fn peer_settings(relay_only: bool) -> SettingEngine {
+    if relay_only {
+        // Relay-only suppresses host candidates, so it has no reason to query .local names.
+        // Avoid creating the optional multicast socket on networks without mDNS support.
+        SettingEngineBuilder::new()
+            .with_multicast_dns_mode(rtc_ice::mdns::MulticastDnsMode::Disabled)
+            .build()
+    } else {
+        SettingEngine::default()
+    }
+}
+
 async fn build_peer(
     ice: IceConfiguration,
     runtime: Arc<dyn Runtime>,
     events: Arc<PeerEvents>,
     udp_addrs: Vec<&'static str>,
 ) -> Result<Arc<dyn PeerConnection>> {
+    let settings = peer_settings(ice.relay_only);
     let peer = PeerConnectionBuilder::new()
         .with_configuration(configuration(ice))
+        .with_setting_engine(settings)
         .with_handler(events)
         .with_runtime(runtime)
         .with_udp_addrs(udp_addrs)
@@ -173,6 +237,32 @@ async fn take_channels(
     .context("waiting for ICE data channels timed out")?
 }
 
+/// Reports only enum states and whether ICE nominated a pair; never includes candidates or addresses.
+async fn transport_state_snapshot(peer: &dyn PeerConnection) -> String {
+    let Some(sctp) = peer.sctp().await else {
+        return "sctp=not_negotiated".into();
+    };
+    let sctp_state = sctp
+        .state()
+        .await
+        .map(|state| format!("{state:?}"))
+        .unwrap_or_else(|_| "unavailable".into());
+    let dtls = sctp.transport();
+    let dtls_state = dtls
+        .state()
+        .await
+        .map(|state| format!("{state:?}"))
+        .unwrap_or_else(|_| "unavailable".into());
+    let ice = dtls.ice_transport();
+    let ice_state = ice
+        .state()
+        .await
+        .map(|state| format!("{state:?}"))
+        .unwrap_or_else(|_| "unavailable".into());
+    let selected_pair = matches!(ice.get_selected_candidate_pair().await, Ok(Some(_)));
+    format!("sctp={sctp_state},dtls={dtls_state},ice={ice_state},selected_pair={selected_pair}")
+}
+
 /// Creates and locally gathers a non-trickle SDP offer with reliable-control and low-latency
 /// media channels. Candidate strings travel only through the caller's authenticated WSS invite.
 pub async fn create_offer(
@@ -216,8 +306,18 @@ pub async fn finish_offer(
     answer: RTCSessionDescription,
 ) -> Result<PeerSession> {
     pending.peer.set_remote_description(answer).await?;
-    await_channel_open(&pending.control).await?;
-    await_channel_open(&pending.media).await?;
+    if let Err(error) = await_channel_open(&pending.control).await {
+        let snapshot = transport_state_snapshot(pending.peer.as_ref()).await;
+        return Err(error
+            .context(format!("transport state snapshot: {snapshot}"))
+            .context("waiting for negotiated control ICE DataChannel"));
+    }
+    if let Err(error) = await_channel_open(&pending.media).await {
+        let snapshot = transport_state_snapshot(pending.peer.as_ref()).await;
+        return Err(error
+            .context(format!("transport state snapshot: {snapshot}"))
+            .context("waiting for negotiated media ICE DataChannel"));
+    }
     Ok(PeerSession {
         peer: pending.peer,
         control: pending.control,
@@ -247,9 +347,19 @@ pub async fn accept_offer(
 }
 
 pub async fn finish_answer(mut pending: PendingAnswer) -> Result<PeerSession> {
-    let (control, media) = take_channels(&mut pending.incoming).await?;
-    await_channel_open(&control).await?;
-    await_channel_open(&media).await?;
+    let (control, media) = match take_channels(&mut pending.incoming).await {
+        Ok(channels) => channels,
+        Err(error) => {
+            let snapshot = transport_state_snapshot(pending.peer.as_ref()).await;
+            return Err(error.context(format!("transport state snapshot: {snapshot}")));
+        }
+    };
+    await_channel_open(&control)
+        .await
+        .context("waiting for accepted control ICE DataChannel")?;
+    await_channel_open(&media)
+        .await
+        .context("waiting for accepted media ICE DataChannel")?;
     Ok(PeerSession {
         peer: pending.peer,
         control,
@@ -258,6 +368,33 @@ pub async fn finish_answer(mut pending: PendingAnswer) -> Result<PeerSession> {
 }
 
 impl PeerSession {
+    /// Does not infer nomination from a requested policy or expose SDP/candidate addresses.
+    pub async fn path_evidence(&self) -> Result<Option<PeerPathEvidence>> {
+        let Some(sctp) = self.peer.sctp().await else {
+            return Ok(None);
+        };
+        let ice = sctp.transport().ice_transport();
+        let Some(pair) = ice.get_selected_candidate_pair().await? else {
+            return Ok(None);
+        };
+        let local = self
+            .peer
+            .local_description()
+            .await
+            .context("local description unavailable")?;
+        let remote = self
+            .peer
+            .remote_description()
+            .await
+            .context("remote description unavailable")?;
+        Ok(Some(PeerPathEvidence {
+            selected_local_is_relay: pair.local().typ == RTCIceCandidateType::Relay,
+            selected_remote_is_relay: pair.remote().typ == RTCIceCandidateType::Relay,
+            local_candidates: candidate_type_counts(&local.sdp)?,
+            remote_candidates: candidate_type_counts(&remote.sdp)?,
+        }))
+    }
+
     pub async fn selected_path(&self) -> Result<Option<SelectedPath>> {
         let Some(sctp) = self.peer.sctp().await else {
             return Ok(None);
@@ -302,6 +439,57 @@ impl PeerSession {
         let _ = self.control.close().await;
         let _ = self.media.close().await;
         self.peer.close().await.map_err(Into::into)
+    }
+}
+
+#[cfg(test)]
+mod evidence_tests {
+    use super::*;
+
+    #[test]
+    fn relay_only_disables_optional_mdns_and_direct_preserves_default() {
+        use rtc_ice::mdns::MulticastDnsMode;
+        assert_eq!(
+            peer_settings(true).multicast_dns().mode,
+            MulticastDnsMode::Disabled
+        );
+        assert_eq!(
+            peer_settings(false).multicast_dns().mode,
+            SettingEngine::default().multicast_dns().mode
+        );
+        assert_ne!(
+            peer_settings(false).multicast_dns().mode,
+            MulticastDnsMode::Disabled
+        );
+    }
+
+    #[test]
+    fn candidate_counts_preserve_all_types_and_reject_malformed_lines() {
+        let descriptions = [
+            "a=candidate:a 1 udp 1 192.0.2.1 4000 typ relay raddr 0.0.0.0 rport 0",
+            "a=candidate:b 1 udp 1 192.0.2.2 4001 typ host",
+            "a=candidate:c 1 udp 1 192.0.2.3 4002 typ srflx",
+            "a=candidate:d 1 udp 1 192.0.2.4 4003 typ prflx",
+            "a=candidate:e 1 udp 1 192.0.2.5 4004 typ future",
+        ]
+        .join("\r\n");
+        let counted = candidate_type_counts(&descriptions).unwrap();
+        assert_eq!(
+            counted,
+            CandidateTypeCounts {
+                host: 1,
+                server_reflexive: 1,
+                peer_reflexive: 1,
+                relay: 1,
+                unknown: 1
+            }
+        );
+        assert!(!counted.relay_only());
+        assert!(candidate_type_counts("a=candidate:truncated").is_err());
+        let relay =
+            candidate_type_counts("a=candidate:a 1 udp 1 192.0.2.1 4000 typ relay").unwrap();
+        assert!(relay.relay_only());
+        assert!(!candidate_type_counts("v=0\r\n").unwrap().relay_only());
     }
 }
 

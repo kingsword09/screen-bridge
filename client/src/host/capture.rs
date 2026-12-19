@@ -592,6 +592,81 @@ impl Capture {
         }
     }
 
+    /// Reads the newest desktop image back into tightly packed top-down BGRA32 bytes of size
+    /// `w`×`h`, applying monitor rotation and optional software scaling.
+    pub fn read_bgra(&mut self, w: u32, h: u32, out: &mut Vec<u8>) -> Result<()> {
+        unsafe {
+            let (src, sw, sh) = self.src.clone().ok_or_else(|| anyhow!("no desktop image yet"))?;
+            self.update_pointer();
+            if self.src_format != DXGI_FORMAT_B8G8R8A8_UNORM
+                && self.src_format != DXGI_FORMAT_B8G8R8A8_UNORM_SRGB
+            {
+                return Err(anyhow!("desktop image format {:?} is not BGRA", self.src_format));
+            }
+            if self.staging.as_ref().map(|s| (s.1, s.2, s.3)) != Some((sw, sh, self.src_format)) {
+                self.staging = None;
+                let desc = D3D11_TEXTURE2D_DESC {
+                    Width: sw,
+                    Height: sh,
+                    MipLevels: 1,
+                    ArraySize: 1,
+                    Format: self.src_format,
+                    SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
+                    Usage: D3D11_USAGE_STAGING,
+                    BindFlags: 0,
+                    CPUAccessFlags: D3D11_CPU_ACCESS_READ.0 as u32,
+                    MiscFlags: 0,
+                };
+                let mut t = None;
+                self.device
+                    .CreateTexture2D(&desc, None, Some(&mut t))
+                    .context("readback texture")?;
+                self.staging = Some((t.unwrap(), sw, sh, self.src_format));
+            }
+            let staging = self.staging.as_ref().unwrap().0.clone();
+            self.ctx.CopyResource(&staging, &src);
+            let mut m = D3D11_MAPPED_SUBRESOURCE::default();
+            self.ctx
+                .Map(&staging, 0, D3D11_MAP_READ, 0, Some(&mut m))
+                .context("map readback texture")?;
+            let pitch = m.RowPitch as usize;
+            let pixels = std::slice::from_raw_parts(
+                m.pData as *const u8,
+                pitch * (sh as usize - 1) + sw as usize * 4,
+            );
+            let turns = self.scanout_turns();
+            let rotated;
+            let (src_bytes, src_pitch, uw, uh) = if turns == 0 {
+                (pixels, pitch, sw, sh)
+            } else {
+                rotated = crate::pixels::rotate_bgra(pixels, pitch, (sw, sh), turns);
+                (rotated.0.as_slice(), rotated.1 as usize * 4, rotated.1, rotated.2)
+            };
+            let dst_stride = w as usize * 4;
+            out.resize(dst_stride * h as usize, 0);
+            if uw == w && uh == h {
+                for row in 0..h as usize {
+                    let src_row = &src_bytes[row * src_pitch..row * src_pitch + dst_stride];
+                    out[row * dst_stride..(row + 1) * dst_stride].copy_from_slice(src_row);
+                }
+            } else {
+                for y in 0..h as usize {
+                    let sy = (y * uh as usize / h as usize).min(uh as usize - 1);
+                    let src_row = &src_bytes[sy * src_pitch..];
+                    let dst_row = &mut out[y * dst_stride..(y + 1) * dst_stride];
+                    for x in 0..w as usize {
+                        let sx = (x * uw as usize / w as usize).min(uw as usize - 1);
+                        let si = sx * 4;
+                        let di = x * 4;
+                        dst_row[di..di + 4].copy_from_slice(&src_row[si..si + 4]);
+                    }
+                }
+            }
+            self.ctx.Unmap(&staging, 0);
+            Ok(())
+        }
+    }
+
     /// Cold-start GDI screen snapshot when Desktop Duplication has no initial dirty frame yet.
     pub fn snapshot(&mut self) -> Result<Option<u64>> {
         unsafe {

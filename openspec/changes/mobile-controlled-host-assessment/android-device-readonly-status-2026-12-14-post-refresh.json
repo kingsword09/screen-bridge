@@ -1,0 +1,43 @@
+{
+  "schema": "screenbridge.android-device-readonly-status",
+  "schema_version": 1,
+  "captured_at_utc": "2026-12-13T23:06:10Z",
+  "git_head": "abc37f2",
+  "dirty_worktree_path_count": 184,
+  "scope": "read_only_installed_agent_identity_and_media_projection_status",
+  "device": {
+    "model": "HUAWEI BKL-AL20",
+    "android_release": "10",
+    "api_level": 29
+  },
+  "installed_agent": {
+    "package_name": "io.github.kingsword09.screenbridge.agent",
+    "version_name": "0.1.0-agent",
+    "version_code": 100,
+    "first_install_time_local": "2026-12-12 09:56:26",
+    "last_update_time_local": "2026-12-14 01:58:04",
+    "base_apk_sha256": "baa87a60c85504f53fe38fc832479af414082a0a2ee2ece46d252080a29ae719"
+  },
+  "current_local_debug_agent_apk_sha256": "baa87a60c85504f53fe38fc832479af414082a0a2ee2ece46d252080a29ae719",
+  "installed_apk_matches_current_local_debug_apk": true,
+  "media_projection_active": false,
+  "checks_performed": [
+    "adb devices -l",
+    "read installed package version and install timestamps",
+    "hash installed base.apk",
+    "read dumpsys media_projection"
+  ],
+  "checks_not_performed": [
+    "launch application",
+    "install or update APK",
+    "request or revoke permissions",
+    "start screen capture",
+    "connect to viewer or endpoint",
+    "measure media, performance, or power"
+  ],
+  "limitations": [
+    "The installed APK identity check adds no media observation.",
+    "The historical 180.802-second LAN observation remains bound to the previous APK SHA-256 3aa7cd1cefdada561f03b8aeccec2aa4d856cfc2e14b124c1d3e065ca02662d4; its measurements are not transferred to this APK.",
+    "No release signer lineage, supported Release upgrade, preference/device-list migration, physical display, end-to-end latency, sustained frame rate, or power result is established."
+  ]
+}

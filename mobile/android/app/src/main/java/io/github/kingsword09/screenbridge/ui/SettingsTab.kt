@@ -23,8 +23,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -42,8 +44,10 @@ import io.github.kingsword09.screenbridge.model.Quality
 import io.github.kingsword09.screenbridge.model.Resolution
 import io.github.kingsword09.screenbridge.model.NetworkPath
 import io.github.kingsword09.screenbridge.model.MobileHostAvailability
+import io.github.kingsword09.screenbridge.model.MobileHostPresentation
 import io.github.kingsword09.screenbridge.service.MobileHostService
 import io.github.kingsword09.screenbridge.model.TouchMode
+import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
@@ -70,7 +74,9 @@ fun SettingsTab(
     val context = LocalContext.current
     val agentEdition = BuildConfig.FLAVOR == "agent"
     var agentPassword by rememberSaveable { mutableStateOf("") }
+    var agentPasswordVisible by rememberSaveable { mutableStateOf(false) }
     var agentViewerConnected by rememberSaveable { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     LaunchedEffect(agentEdition) {
         if (agentEdition && agentPassword.isEmpty()) agentPassword = engine.newMobileAgentPassword()
     }
@@ -120,6 +126,7 @@ fun SettingsTab(
                 Card(modifier = Modifier.fillMaxWidth()) {
                     val captureState by MobileHostService.state.collectAsState()
                     val captureError by MobileHostService.error.collectAsState()
+                    val captureMetrics by MobileHostService.metrics.collectAsState()
                     val host = uiState.mobileHostCapabilities
                     if (host == null) {
                         Text("正在检查系统能力…", modifier = Modifier.padding(16.dp))
@@ -130,7 +137,8 @@ fun SettingsTab(
                             fontSize = 12.sp,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
-                        host.capabilities.forEach { capability ->
+                        host.capabilities.forEach { probed ->
+                            val capability = MobileHostPresentation.capability(probed, captureState, agentEdition)
                             val available = capability.availability == MobileHostAvailability.Available
                             val needsPermission = capability.availability == MobileHostAvailability.RequiresPermission
                             Text(
@@ -144,33 +152,50 @@ fun SettingsTab(
                                     text = "启动 Agent 并授权屏幕录制",
                                     onClick = {
                                         val manager = context.getSystemService(MediaProjectionManager::class.java)
-                                        projectionLauncher.launch(manager.createScreenCaptureIntent())
+                                        agentPasswordVisible = false
+                                        scope.launch {
+                                            // Commit the masked credential row before Android's
+                                            // consent activity can start screen capture.
+                                            withFrameNanos { }
+                                            AgentCredentialSafety.clearMatchingClipboard(context, agentPassword)
+                                            projectionLauncher.launch(manager.createScreenCaptureIntent())
+                                        }
                                     },
+                                    enabled = agentPassword.isNotEmpty(),
                                     modifier = Modifier.padding(horizontal = 16.dp),
                                 )
                             }
                         }
                         if (agentEdition) {
                             Text(
-                                text = "控制密码（用于桌面端 IP 直连）",
+                                text = "控制密码默认隐藏。复制后可先在桌面端粘贴；请求录屏前会清除仍匹配的剪贴板副本，共享时隐藏密码和复制按钮。",
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                                 fontSize = 12.sp,
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             )
                             Text(
-                                text = agentPassword,
+                                text = AgentCredentialSafety.passwordLabel(agentPassword, agentPasswordVisible),
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                                 fontSize = 16.sp,
                                 color = MiuixTheme.colorScheme.onSurface,
                             )
-                            top.yukonga.miuix.kmp.basic.TextButton(
-                                text = "复制控制密码",
-                                onClick = {
-                                    context.getSystemService(android.content.ClipboardManager::class.java)
-                                        ?.setPrimaryClip(android.content.ClipData.newPlainText("ScreenBridge Agent password", agentPassword))
-                                },
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                            )
+                            if (captureState == io.github.kingsword09.screenbridge.model.MobileHostState.Stopped) {
+                                top.yukonga.miuix.kmp.basic.TextButton(
+                                    text = if (agentPasswordVisible) "隐藏控制密码" else "显示控制密码",
+                                    enabled = agentPassword.isNotEmpty(),
+                                    onClick = { agentPasswordVisible = !agentPasswordVisible },
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                )
+                                top.yukonga.miuix.kmp.basic.TextButton(
+                                    text = "复制控制密码",
+                                    enabled = agentPassword.isNotEmpty(),
+                                    onClick = {
+                                        context.getSystemService(android.content.ClipboardManager::class.java)
+                                            ?.setPrimaryClip(AgentCredentialSafety.credentialClip(agentPassword))
+                                    },
+                                    modifier = Modifier.padding(horizontal = 16.dp),
+                                )
+                            }
                             Text(
                                 text = "局域网 IP：${MobileHostService.localIpv4Addresses().joinToString().ifBlank { "未获取" }}:47800",
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
@@ -183,9 +208,39 @@ fun SettingsTab(
                                 fontSize = 12.sp,
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             )
+                            Text(
+                                text = MobileHostPresentation.metricsTitle(captureState, captureMetrics),
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                fontSize = 12.sp,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                            Text(
+                                text = MobileHostPresentation.metricsSummary(captureMetrics),
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 3.dp),
+                                fontSize = 12.sp,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                            Text(
+                                text = "首个本地编码帧：${captureMetrics.firstEncodedFrameMs?.let { "$it ms" } ?: "尚未产生"}（不代表控制端首帧或端到端延迟）",
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 3.dp),
+                                fontSize = 12.sp,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                            Text(
+                                text = "进程 CPU：${captureMetrics.processCpuPercent?.let { "${"%.1f".format(it)}%" } ?: "采样中"} · PSS：${captureMetrics.processMemoryMb?.let { "${"%.1f".format(it)} MB" } ?: "采样中"} · 电量：${captureMetrics.batteryStartPercent?.let { "$it%" } ?: "不可用"} → ${captureMetrics.batteryCurrentPercent?.let { "$it%" } ?: "不可用"}",
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 3.dp),
+                                fontSize = 12.sp,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                            Text(
+                                text = "电量百分比受系统取整、充电与其他耗电影响；端到端延迟需要真实 viewer 测量。",
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 3.dp),
+                                fontSize = 12.sp,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
                         }
                         Text(
-                            text = "会话状态：${if (agentViewerConnected) "已连接 · 画面传输中" else captureState.id}",
+                            text = "会话状态：${MobileHostPresentation.sessionLabel(captureState, agentViewerConnected)}",
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                             fontSize = 13.sp,
                             color = MiuixTheme.colorScheme.primary,

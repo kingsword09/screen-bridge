@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "archive_task_date": "2026-12-13",
+  "collected_at_utc": "2026-12-13T01:09:54.643328+00:00",
+  "source_state": "uncommitted_current_worktree",
+  "cargo_lock_sha256": "97fa1f7c2abc22d51286c2061e75611fb67bbd6c655619eecedc4d2e199fa91f",
+  "inspection": {
+    "scope": "local_mobile_artifact_identity_only",
+    "artifacts_valid": true,
+    "artifacts": [
+      {
+        "status": "pass",
+        "platform": "android",
+        "variant": "controller",
+        "sha256": "a26c787ab3b23ef5110eaa8b79361ac9ac8f6556c6602490c6c3cb336c0811b9",
+        "identifier": "io.github.kingsword09.screenbridge",
+        "version": "0.1.0",
+        "build": 100,
+        "metadata_status": "matches_source",
+        "debuggable": true,
+        "signature_status": "verified",
+        "signer_certificate_sha256": [
+          "9ec4029b31e5cc3ad9e4630cdf0e532f3888c8314995d755540aaf3cdac27069"
+        ],
+        "signer_scope": "debug_artifact_only",
+        "established_release_signer": "not_checked",
+        "installed_upgrade_behavior": "not_checked"
+      },
+      {
+        "status": "pass",
+        "platform": "android",
+        "variant": "agent",
+        "sha256": "3aa7cd1cefdada561f03b8aeccec2aa4d856cfc2e14b124c1d3e065ca02662d4",
+        "identifier": "io.github.kingsword09.screenbridge.agent",
+        "version": "0.1.0-agent",
+        "build": 100,
+        "metadata_status": "matches_source",
+        "debuggable": true,
+        "signature_status": "verified",
+        "signer_certificate_sha256": [
+          "9ec4029b31e5cc3ad9e4630cdf0e532f3888c8314995d755540aaf3cdac27069"
+        ],
+        "signer_scope": "debug_artifact_only",
+        "established_release_signer": "not_checked",
+        "installed_upgrade_behavior": "not_checked"
+      },
+      {
+        "status": "pass",
+        "platform": "ios",
+        "variant": "iphone_ipad_unsigned",
+        "sha256": "82b7896fadecbe30b30496a8acebd939ae8fb99278463ef156f67a955a78253b",
+        "identifier": "io.github.kingsword09.screenbridge",
+        "extension_identifier": "io.github.kingsword09.screenbridge.broadcast",
+        "version": "0.1.0",
+        "build": "100",
+        "metadata_status": "matches_source",
+        "signature_status": "unsigned",
+        "signature_evidence": "no_embedded_macho_code_signature_or_signature_resource",
+        "macho_binaries_inspected": 2,
+        "provisioning_profile_present": false,
+        "provisioned_app_groups_and_keychain": "not_checked",
+        "installed_upgrade_behavior": "not_checked"
+      }
+    ],
+    "release_signing_lineage": "not_checked",
+    "device_install_upgrade": "not_checked",
+    "replaykit_or_media_acceptance": "not_checked"
+  }
+}

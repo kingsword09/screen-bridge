@@ -426,7 +426,11 @@ mod tests {
                 credentials.urls,
                 ["turns:turn.example.test:5349?transport=tcp"]
             );
-            assert!(credentials.username.ends_with(&invite.code));
+            assert!(!credentials.username.contains(&invite.code));
+            let (expiry, opaque_id) = credentials.username.split_once(':').unwrap();
+            assert_eq!(expiry.parse::<u64>().unwrap(), credentials.expires_at_unix);
+            assert_eq!(opaque_id.len(), 32);
+            assert!(opaque_id.bytes().all(|byte| byte.is_ascii_hexdigit()));
             assert!(!credentials.credential.is_empty());
         }
         drop(host);

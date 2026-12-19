@@ -33,6 +33,8 @@ pub enum TurnCredentialError {
     InvalidLifetime,
     #[error("TURN HMAC could not be initialized")]
     InvalidKey,
+    #[error("secure randomness is unavailable for TURN username")]
+    RandomUnavailable,
 }
 
 impl TurnCredentialIssuer {
@@ -58,14 +60,20 @@ impl TurnCredentialIssuer {
     }
 
     /// Issues an RFC 5766 REST-style username/password pair that coturn verifies with the same
-    /// shared secret. `invite_code` is opaque and short-lived; media does not pass through this API.
+    /// shared secret. The bearer invite is deliberately not copied into the public TURN username;
+    /// coturn sees only the expiry and a fresh opaque identifier. Media does not pass through this API.
     pub fn issue(
         &self,
-        invite_code: &str,
+        _invite_code: &str,
         now_unix: u64,
     ) -> Result<TurnCredentials, TurnCredentialError> {
         let expires_at_unix = now_unix.saturating_add(self.lifetime.as_secs());
-        let username = format!("{expires_at_unix}:{invite_code}");
+        // Coturn and its operators see this username. Keep only the expiry public; a
+        // fresh independent pseudonym must not disclose or correlate the bearer invite.
+        let mut opaque_id = [0u8; 16];
+        getrandom::fill(&mut opaque_id).map_err(|_| TurnCredentialError::RandomUnavailable)?;
+        let opaque_id: String = opaque_id.iter().map(|byte| format!("{byte:02x}")).collect();
+        let username = format!("{expires_at_unix}:{opaque_id}");
         let mut mac = Hmac::<Sha1>::new_from_slice(&self.shared_secret)
             .map_err(|_| TurnCredentialError::InvalidKey)?;
         mac.update(username.as_bytes());
@@ -96,10 +104,32 @@ mod tests {
             credentials.urls,
             ["turns:turn.example.test:5349?transport=tcp"]
         );
-        assert_eq!(credentials.username, "10600:a4ff-invite");
+        let (expiry, opaque_id) = credentials.username.split_once(':').unwrap();
+        assert_eq!(expiry, "10600");
+        assert_eq!(opaque_id.len(), 32);
+        assert!(opaque_id.bytes().all(|byte| byte.is_ascii_hexdigit()));
+        assert!(!credentials.username.contains("a4ff-invite"));
         assert_eq!(credentials.expires_at_unix, 10_600);
         assert!(!credentials.credential.is_empty());
         assert!(!format!("{issuer:?}").contains("a5a5"));
+    }
+
+    #[test]
+    fn each_invite_gets_an_unlinkable_random_turn_username() {
+        let issuer = TurnCredentialIssuer::new(
+            vec!["turn:turn.example.test:3478".into()],
+            vec![0x5a; 32],
+            Duration::from_secs(600),
+        )
+        .unwrap();
+        let first = issuer.issue("same-invite", 100).unwrap();
+        let second = issuer.issue("same-invite", 100).unwrap();
+        assert_ne!(first.username, second.username);
+        assert!(!first.username.contains("same-invite"));
+        assert!(!second.username.contains("same-invite"));
+        let mut mac = Hmac::<Sha1>::new_from_slice(&[0x5a; 32]).unwrap();
+        mac.update(first.username.as_bytes());
+        assert_eq!(first.credential, STANDARD.encode(mac.finalize().into_bytes()));
     }
 
     #[test]

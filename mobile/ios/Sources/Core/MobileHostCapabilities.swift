@@ -74,6 +74,15 @@ public struct MobileHostCapabilities: Codable, Equatable, Sendable {
     }
 
     public static func currentState() -> MobileHostState {
-        UIScreen.screens.contains(where: \.isCaptured) ? .streaming : .stopped
+        // isCaptured also includes unrelated recordings and mirroring. Only our extension's
+        // fresh, session-matched heartbeat is evidence of a ScreenBridge broadcast.
+        guard let store = try? BroadcastSessionStore(),
+              let config = try? store.readConfiguration(),
+              let snapshot = try? store.readSnapshot(), snapshot.isLive(for: config.sessionID) else { return .stopped }
+        switch snapshot.phase {
+        case .authorized: return .authorized
+        case .streaming: return .streaming
+        default: return .stopped
+        }
     }
 }

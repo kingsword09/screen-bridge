@@ -33,6 +33,7 @@ fn main() {
             host_os: None,
             error: None,
         }),
+        run_rdp_session: None,
         host: Some(Arc::new(FakeHost)),
         session_command: None,
         diagnostics: Arc::new(screenbridge_ui::Diagnostics::default),

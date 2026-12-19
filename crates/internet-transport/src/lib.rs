@@ -13,6 +13,13 @@ use webrtc::data_channel::RTCDataChannelInit;
 pub const CONTROL_CHANNEL: &str = "screenbridge-control-v3";
 pub const MEDIA_CHANNEL: &str = "screenbridge-media-v3";
 
+// These integration tests share host ICE sockets and race the local mDNS/UDP runtime when the
+// Rust test harness runs them concurrently. Serialize only those tests; production sessions are
+// unaffected.
+#[cfg(test)]
+pub(crate) static ICE_INTEGRATION_TEST_LOCK: tokio::sync::Mutex<()> =
+    tokio::sync::Mutex::const_new(());
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ChannelKind {
     Control,
@@ -20,8 +27,8 @@ pub enum ChannelKind {
 }
 
 pub use peer::{
-    accept_offer, create_offer, finish_answer, finish_offer, IceConfiguration, PeerSession,
-    PendingAnswer, PendingOffer, SelectedPath,
+    accept_offer, create_offer, finish_answer, finish_offer, CandidateTypeCounts, IceConfiguration,
+    PeerPathEvidence, PeerSession, PendingAnswer, PendingOffer, SelectedPath,
 };
 pub use secure_channel::{
     authenticate_controller, authenticate_host, SecureDataChannels, SessionRole,
@@ -49,6 +56,7 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn local_ice_exchanges_reliable_control_and_unreliable_media() -> Result<()> {
+        let _ice_test_guard = ICE_INTEGRATION_TEST_LOCK.lock().await;
         let (pending, offer) =
             create_offer(IceConfiguration::default(), vec!["127.0.0.1:0"]).await?;
         let (pending_answer, answer) =

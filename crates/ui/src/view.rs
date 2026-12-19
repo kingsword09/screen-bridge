@@ -4,10 +4,9 @@
 
 use crate::state::*;
 use crate::theme;
-use std::sync::Arc;
 use gpui_kit::assets::IconName;
-use gpui_kit::base::{h_flex, v_flex};
 use gpui_kit::base::Disableable as _;
+use gpui_kit::base::{h_flex, v_flex};
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
@@ -16,9 +15,13 @@ use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{ActiveTheme as _, Icon, IndexPath, Sizable as _, Theme, TitleBar};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
-use screenbridge_core::config::{Appearance, CodecPref, Quality, Resolution, FPS_CHOICES};
+use screenbridge_core::config::{
+    Appearance, CodecPref, Config, ConnectionProtocol, ConnectionTarget, Quality, Resolution,
+    SavedHost, FPS_CHOICES,
+};
 use screenbridge_core::discovery::Found;
-use screenbridge_core::proto::{DisplayInfo, OS_MAC, OS_WINDOWS};
+use screenbridge_core::proto::{DisplayInfo, OS_ANDROID, OS_IOS, OS_MAC, OS_WINDOWS};
+use std::sync::Arc;
 
 type Choices = Vec<SharedString>;
 
@@ -57,7 +60,9 @@ pub fn open_main_window(state: &Entity<AppState>, cx: &mut App) {
         ..base
     };
     let state = state.clone();
-    let opened = gpui_kit::open_window(options, cx, move |window, cx| cx.new(|cx| MainView::new(state, window, cx)));
+    let opened = gpui_kit::open_window(options, cx, move |window, cx| {
+        cx.new(|cx| MainView::new(state, window, cx))
+    });
     if let Err(e) = opened {
         eprintln!("main window: {e:#}");
     }
@@ -65,8 +70,12 @@ pub fn open_main_window(state: &Entity<AppState>, cx: &mut App) {
 
 pub struct MainView {
     state: Entity<AppState>,
+    protocol: Entity<SelectState<Choices>>,
     addr: Entity<InputState>,
     password: Entity<InputState>,
+    compatibility_username: Entity<InputState>,
+    compatibility_password: Entity<InputState>,
+    compatibility_cert_sha256: Entity<InputState>,
     custom_mbps: Entity<InputState>,
     resolution: Entity<SelectState<Choices>>,
     codec: Entity<SelectState<Choices>>,
@@ -77,6 +86,12 @@ pub struct MainView {
     /// 自定义密码: the input, whether it is open, and why the last try was refused.
     host_pw: Entity<InputState>,
     editing_host_pw: bool,
+    rdp_user: Entity<InputState>,
+    rdp_pw: Entity<InputState>,
+    rdp_port: Entity<InputState>,
+    rdp_lan_ip: Entity<InputState>,
+    rdp_lan_enabled: bool,
+    rdp_lan_confirmed: bool,
     host_pw_error: Option<&'static str>,
     /// The privacy screen's picture as the 设置 page shows it: None until read, then Some(None)
     /// for black. And why the last pick was refused.
@@ -88,6 +103,7 @@ pub struct MainView {
     seen_resolution: Resolution,
     seen_codec: CodecPref,
     seen_display_id: u32,
+    seen_protocol: ConnectionProtocol,
     /// We minimized this window for a session and should bring it back when it ends.
     minimized_for_session: bool,
     seen_epoch: u64,
@@ -95,7 +111,86 @@ pub struct MainView {
 }
 
 fn res_choices() -> Choices {
-    Resolution::ALL.iter().map(|r| SharedString::from(r.label())).collect()
+    Resolution::ALL
+        .iter()
+        .map(|r| SharedString::from(r.label()))
+        .collect()
+}
+
+fn protocol_choices() -> Choices {
+    vec![
+        "ScreenBridge v3".into(),
+        "RDP（Mac / Windows 远程桌面）".into(),
+        "Apple Screen Sharing（系统交接；安全未验证）".into(),
+    ]
+}
+
+fn protocol_index(protocol: ConnectionProtocol) -> usize {
+    match protocol {
+        ConnectionProtocol::ScreenBridge => 0,
+        ConnectionProtocol::WindowsRdp => 1,
+        ConnectionProtocol::AppleScreenSharing => 2,
+    }
+}
+
+fn protocol_from_index(index: usize) -> Option<ConnectionProtocol> {
+    match index {
+        0 => Some(ConnectionProtocol::ScreenBridge),
+        1 => Some(ConnectionProtocol::WindowsRdp),
+        2 => Some(ConnectionProtocol::AppleScreenSharing),
+        _ => None,
+    }
+}
+
+fn connection_target_text(
+    endpoint: &str,
+    port: Option<u16>,
+    protocol: ConnectionProtocol,
+) -> String {
+    if endpoint.is_empty() {
+        return String::new();
+    }
+    let Some(port) = port.filter(|p| *p != protocol.default_port()) else {
+        return endpoint.to_string();
+    };
+    if endpoint.contains(':') {
+        format!("[{endpoint}]:{port}")
+    } else {
+        format!("{endpoint}:{port}")
+    }
+}
+
+fn initial_screenbridge_host(cfg: &Config) -> Option<&SavedHost> {
+    let target = &cfg.connection_target;
+    if target.protocol != ConnectionProtocol::ScreenBridge {
+        return None;
+    }
+    if target.endpoint.is_empty() {
+        // Preserve the legacy recent-device default only when no explicit destination exists.
+        return cfg.hosts.first();
+    }
+    target.validate().ok()?;
+    cfg.host(&target.endpoint, target.effective_port())
+}
+
+fn auto_discovered_target(
+    configured: &ConnectionTarget,
+    busy: bool,
+    typed_target: &str,
+    found: &[Found],
+) -> Option<(String, u16)> {
+    if configured.protocol != ConnectionProtocol::ScreenBridge
+        || (!configured.endpoint.is_empty() && configured.validate().is_err())
+        || busy
+        || !typed_target.trim().is_empty()
+    {
+        return None;
+    }
+    let first = found.first()?;
+    found
+        .iter()
+        .all(|host| host.name == first.name && host.port == first.port)
+        .then(|| (first.addr.to_string(), first.port))
 }
 
 fn codec_label(c: CodecPref, hevc: Option<bool>) -> String {
@@ -107,34 +202,95 @@ fn codec_label(c: CodecPref, hevc: Option<bool>) -> String {
 }
 
 fn display_label(d: &DisplayInfo) -> String {
-    format!("{}  {}×{}{}", d.name, d.width, d.height, if d.main { "（主显示器）" } else { "" })
+    format!(
+        "{}  {}×{}{}",
+        d.name,
+        d.width,
+        d.height,
+        if d.main { "（主显示器）" } else { "" }
+    )
 }
 
 fn os_name(os: Option<u8>) -> &'static str {
     match os {
         Some(OS_MAC) => "Mac",
         Some(OS_WINDOWS) => "Windows",
+        Some(OS_ANDROID) => "Android",
+        Some(OS_IOS) => "iOS/iPadOS",
         _ => "",
     }
 }
 
 impl MainView {
     pub fn new(state: Entity<AppState>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let s = state.read(cx);
-        let settings = s.cfg.settings.clone();
-        let hevc = s.hevc;
-        let seen_display_id = s.display_id;
-        let res_ix = Resolution::ALL.iter().position(|r| *r == settings.resolution).unwrap_or(0);
-        let codec_ix = CodecPref::ALL.iter().position(|c| *c == settings.codec).unwrap_or(0);
+        let (cfg, hevc, seen_display_id) = {
+            let s = state.read(cx);
+            (s.cfg.clone(), s.hevc, s.display_id)
+        };
+        let settings = cfg.settings.clone();
+        let res_ix = Resolution::ALL
+            .iter()
+            .position(|r| *r == settings.resolution)
+            .unwrap_or(0);
+        let codec_ix = CodecPref::ALL
+            .iter()
+            .position(|c| *c == settings.codec)
+            .unwrap_or(0);
+        let selected_protocol = cfg.connection_target.protocol;
+        let protocol = cx.new(|cx| {
+            SelectState::new(
+                protocol_choices(),
+                Some(IndexPath::new(protocol_index(selected_protocol))),
+                window,
+                cx,
+            )
+        });
         let custom = settings.custom_mbps.to_string();
 
-        let addr = cx.new(|cx| InputState::new(window, cx).placeholder("被控端 IP，例如 192.168.1.20"));
-        let password = cx.new(|cx| InputState::new(window, cx).placeholder("被控端显示的密码").masked(true));
+        let initial_target = &cfg.connection_target;
+        let initial_addr = if initial_target.validate().is_ok() {
+            connection_target_text(
+                &initial_target.endpoint,
+                initial_target.port,
+                initial_target.protocol,
+            )
+        } else {
+            String::new()
+        };
+        let addr = cx.new(|cx| {
+            InputState::new(window, cx)
+                .default_value(initial_addr)
+                .placeholder("主机名或 IP，可选 :端口")
+        });
+        let password = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("被控端显示的密码")
+                .masked(true)
+        });
+        let compatibility_username =
+            cx.new(|cx| InputState::new(window, cx).placeholder("user 或 DOMAIN\\user"));
+        let compatibility_password = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("仅本连接使用")
+                .masked(true)
+        });
+        let compatibility_cert_sha256 = cx.new(|cx| {
+            InputState::new(window, cx).placeholder("可选：核对后的 64 位 SHA-256 指纹（自签证书必填）")
+        });
         let custom_mbps = cx.new(|cx| InputState::new(window, cx).default_value(custom));
         let host_pw = cx.new(|cx| InputState::new(window, cx).placeholder("4 到 32 个字符"));
-        let resolution = cx.new(|cx| SelectState::new(res_choices(), Some(IndexPath::new(res_ix)), window, cx));
-        let codec_items: Choices = CodecPref::ALL.iter().map(|c| codec_label(*c, hevc).into()).collect();
-        let codec = cx.new(|cx| SelectState::new(codec_items, Some(IndexPath::new(codec_ix)), window, cx));
+        let rdp_user = cx.new(|cx| InputState::new(window, cx).placeholder("RDP 用户名，仅本次运行"));
+        let rdp_pw = cx.new(|cx| InputState::new(window, cx).placeholder("RDP 密码，仅本次运行").masked(true));
+        let rdp_port = cx.new(|cx| InputState::new(window, cx).placeholder("3389"));
+        let rdp_lan_ip = cx.new(|cx| InputState::new(window, cx).placeholder("例如 192.168.1.20"));
+        let resolution =
+            cx.new(|cx| SelectState::new(res_choices(), Some(IndexPath::new(res_ix)), window, cx));
+        let codec_items: Choices = CodecPref::ALL
+            .iter()
+            .map(|c| codec_label(*c, hevc).into())
+            .collect();
+        let codec =
+            cx.new(|cx| SelectState::new(codec_items, Some(IndexPath::new(codec_ix)), window, cx));
         let display = cx.new(|cx| SelectState::new(Choices::new(), None, window, cx));
 
         {
@@ -148,7 +304,9 @@ impl MainView {
             });
         }
         let mut subs = Vec::new();
-        subs.push(cx.observe_in(&state, window, |this, _, window, cx| this.on_state(window, cx)));
+        subs.push(cx.observe_in(&state, window, |this, _, window, cx| {
+            this.on_state(window, cx)
+        }));
         // The system switched light / dark.
         subs.push(cx.observe_window_appearance(window, |this, _, cx| {
             let a = this.state.read(cx).cfg.ui.appearance;
@@ -156,75 +314,153 @@ impl MainView {
                 theme::apply(a, cx);
             }
         }));
-        subs.push(cx.subscribe_in(&addr, window, |this, _, ev: &InputEvent, window, cx| match ev {
-            InputEvent::Change => this.target_changed(window, cx),
-            InputEvent::PressEnter { .. } => this.connect(cx),
-            _ => {}
-        }));
-        subs.push(cx.subscribe_in(&password, window, |this, _, ev: &InputEvent, _, cx| {
-            if let InputEvent::PressEnter { .. } = ev {
-                this.connect(cx);
-            }
-        }));
-        subs.push(cx.subscribe_in(&host_pw, window, |this, _, ev: &InputEvent, _, cx| match ev {
-            InputEvent::PressEnter { .. } => this.save_host_password(cx),
-            InputEvent::Change if this.host_pw_error.is_some() => {
-                this.host_pw_error = None;
-                cx.notify();
-            }
-            _ => {}
-        }));
-        subs.push(cx.subscribe_in(&custom_mbps, window, |this, input, ev: &InputEvent, _, cx| {
-            if let InputEvent::Change = ev {
-                if let Ok(v) = input.read(cx).value().trim().parse::<u32>() {
+        subs.push(cx.subscribe_in(
+            &addr,
+            window,
+            |this, _, ev: &InputEvent, window, cx| match ev {
+                InputEvent::Change => this.target_changed(window, cx),
+                InputEvent::PressEnter { .. } => this.connect(cx),
+                _ => {}
+            },
+        ));
+        subs.push(cx.subscribe_in(
+            &protocol,
+            window,
+            |this, select, ev: &SelectEvent<Choices>, window, cx| {
+                let SelectEvent::Confirm(Some(_)) = ev else {
+                    return;
+                };
+                let Some(protocol) = select
+                    .read(cx)
+                    .selected_index(cx)
+                    .and_then(|i| protocol_from_index(i.row))
+                else {
+                    return;
+                };
+                this.state.update(cx, |s, cx| {
+                    s.cfg.connection_target.protocol = protocol;
+                    s.cfg.save();
+                    s.message = None;
+                    cx.notify();
+                });
+                this.seen_protocol = protocol;
+                this.target_changed(window, cx);
+            },
+        ));
+        subs.push(
+            cx.subscribe_in(&password, window, |this, _, ev: &InputEvent, _, cx| {
+                if let InputEvent::PressEnter { .. } = ev {
+                    this.connect(cx);
+                }
+            }),
+        );
+        subs.push(cx.subscribe_in(
+            &compatibility_password,
+            window,
+            |this, _, ev: &InputEvent, _, cx| {
+                if let InputEvent::PressEnter { .. } = ev {
+                    this.connect(cx);
+                }
+            },
+        ));
+        subs.push(cx.subscribe_in(
+            &compatibility_cert_sha256,
+            window,
+            |this, _, ev: &InputEvent, _, cx| {
+                if let InputEvent::PressEnter { .. } = ev {
+                    this.connect(cx);
+                }
+            },
+        ));
+        subs.push(cx.subscribe_in(
+            &host_pw,
+            window,
+            |this, _, ev: &InputEvent, _, cx| match ev {
+                InputEvent::PressEnter { .. } => this.save_host_password(cx),
+                InputEvent::Change if this.host_pw_error.is_some() => {
+                    this.host_pw_error = None;
+                    cx.notify();
+                }
+                _ => {}
+            },
+        ));
+        subs.push(cx.subscribe_in(
+            &custom_mbps,
+            window,
+            |this, input, ev: &InputEvent, _, cx| {
+                if let InputEvent::Change = ev {
+                    if let Ok(v) = input.read(cx).value().trim().parse::<u32>() {
+                        this.state.update(cx, |s, cx| {
+                            s.cfg.settings.custom_mbps = v.clamp(2, 400);
+                            s.save();
+                            cx.notify();
+                        });
+                    }
+                }
+            },
+        ));
+        subs.push(cx.subscribe_in(
+            &resolution,
+            window,
+            |this, select, ev: &SelectEvent<Choices>, _, cx| {
+                let SelectEvent::Confirm(Some(_)) = ev else {
+                    return;
+                };
+                let ix = select.read(cx).selected_index(cx).map(|i| i.row);
+                if let Some(&r) = ix.and_then(|i| Resolution::ALL.get(i)) {
+                    this.seen_resolution = r;
                     this.state.update(cx, |s, cx| {
-                        s.cfg.settings.custom_mbps = v.clamp(2, 400);
+                        s.cfg.settings.resolution = r;
                         s.save();
                         cx.notify();
                     });
                 }
-            }
-        }));
-        subs.push(cx.subscribe_in(&resolution, window, |this, select, ev: &SelectEvent<Choices>, _, cx| {
-            let SelectEvent::Confirm(Some(_)) = ev else { return };
-            let ix = select.read(cx).selected_index(cx).map(|i| i.row);
-            if let Some(&r) = ix.and_then(|i| Resolution::ALL.get(i)) {
-                this.seen_resolution = r;
-                this.state.update(cx, |s, cx| {
-                    s.cfg.settings.resolution = r;
-                    s.save();
-                    cx.notify();
-                });
-            }
-        }));
-        subs.push(cx.subscribe_in(&codec, window, |this, select, ev: &SelectEvent<Choices>, _, cx| {
-            let SelectEvent::Confirm(Some(_)) = ev else { return };
-            let ix = select.read(cx).selected_index(cx).map(|i| i.row);
-            if let Some(&c) = ix.and_then(|i| CodecPref::ALL.get(i)) {
-                this.seen_codec = c;
-                this.state.update(cx, |s, cx| {
-                    s.cfg.settings.codec = c;
-                    s.save();
-                    cx.notify();
-                });
-            }
-        }));
-        subs.push(cx.subscribe_in(&display, window, |this, select, ev: &SelectEvent<Choices>, _, cx| {
-            let SelectEvent::Confirm(Some(_)) = ev else { return };
-            let ix = select.read(cx).selected_index(cx).map(|i| i.row);
-            if let Some(id) = ix.and_then(|i| this.display_ids.get(i).copied()) {
-                this.seen_display_id = id;
-                this.state.update(cx, |s, cx| {
-                    s.display_id = id;
-                    cx.notify();
-                });
-            }
-        }));
+            },
+        ));
+        subs.push(cx.subscribe_in(
+            &codec,
+            window,
+            |this, select, ev: &SelectEvent<Choices>, _, cx| {
+                let SelectEvent::Confirm(Some(_)) = ev else {
+                    return;
+                };
+                let ix = select.read(cx).selected_index(cx).map(|i| i.row);
+                if let Some(&c) = ix.and_then(|i| CodecPref::ALL.get(i)) {
+                    this.seen_codec = c;
+                    this.state.update(cx, |s, cx| {
+                        s.cfg.settings.codec = c;
+                        s.save();
+                        cx.notify();
+                    });
+                }
+            },
+        ));
+        subs.push(cx.subscribe_in(
+            &display,
+            window,
+            |this, select, ev: &SelectEvent<Choices>, _, cx| {
+                let SelectEvent::Confirm(Some(_)) = ev else {
+                    return;
+                };
+                let ix = select.read(cx).selected_index(cx).map(|i| i.row);
+                if let Some(id) = ix.and_then(|i| this.display_ids.get(i).copied()) {
+                    this.seen_display_id = id;
+                    this.state.update(cx, |s, cx| {
+                        s.display_id = id;
+                        cx.notify();
+                    });
+                }
+            },
+        ));
 
         let mut v = MainView {
             state,
+            protocol,
             addr,
             password,
+            compatibility_username,
+            compatibility_password,
+            compatibility_cert_sha256,
             custom_mbps,
             resolution,
             codec,
@@ -233,6 +469,12 @@ impl MainView {
             show_host_password: false,
             host_pw,
             editing_host_pw: false,
+            rdp_user,
+            rdp_pw,
+            rdp_port,
+            rdp_lan_ip,
+            rdp_lan_enabled: false,
+            rdp_lan_confirmed: false,
             privacy_img: None,
             privacy_img_error: None,
             privacy_img_note: None,
@@ -240,13 +482,15 @@ impl MainView {
             seen_resolution: settings.resolution,
             seen_codec: settings.codec,
             seen_display_id,
+            seen_protocol: selected_protocol,
             host_pw_error: None,
             minimized_for_session: false,
             seen_epoch: 0,
             _subs: subs,
         };
-        // Preselect the most recent device.
-        if let Some(h) = v.state.read(cx).cfg.hosts.first().cloned() {
+        // Restore credentials only for this exact ScreenBridge target. Compatibility selections
+        // must survive window recreation and must never inherit a saved ScreenBridge password.
+        if let Some(h) = initial_screenbridge_host(&cfg).cloned() {
             v.pick(&h.addr, h.port, window, cx);
         }
         v
@@ -281,17 +525,31 @@ impl MainView {
     }
 
     fn target(&self, cx: &App) -> Option<(String, u16)> {
-        parse_target(&self.addr.read(cx).value())
+        let protocol = self.state.read(cx).cfg.connection_target.protocol;
+        crate::state::parse_target_with_default(
+            &self.addr.read(cx).value(),
+            protocol.default_port(),
+        )
     }
 
     /// Fills the connect form for a device.
     fn pick(&mut self, addr: &str, port: u16, window: &mut Window, cx: &mut Context<Self>) {
         let text = target_string(addr, port);
         let saved = self.state.read(cx).cfg.host(addr, port).cloned();
+        self.protocol.update(cx, |select, cx| {
+            select.set_selected_index(Some(IndexPath::new(0)), window, cx);
+        });
         self.addr.update(cx, |i, cx| i.set_value(text, window, cx));
-        let pw = saved.as_ref().map(|h| h.password.clone()).unwrap_or_default();
-        self.password.update(cx, |i, cx| i.set_value(pw, window, cx));
+        let pw = saved
+            .as_ref()
+            .map(|h| h.password.clone())
+            .unwrap_or_default();
+        self.password
+            .update(cx, |i, cx| i.set_value(pw, window, cx));
         self.state.update(cx, |s, cx| {
+            s.cfg.connection_target.protocol = ConnectionProtocol::ScreenBridge;
+            s.cfg.connection_target.endpoint = addr.to_string();
+            s.cfg.connection_target.port = Some(port);
             s.display_id = saved.as_ref().map_or(0, |h| h.display_id);
             s.remember = saved.as_ref().map_or(true, |h| !h.password.is_empty());
             s.message = None;
@@ -304,8 +562,16 @@ impl MainView {
     fn target_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let target = self.target(cx);
         let s = self.state.read(cx);
-        let displays: Vec<DisplayInfo> =
-            target.as_ref().and_then(|(a, p)| s.found_for(a, *p)).map(|f| f.displays.clone()).unwrap_or_default();
+        let protocol = s.cfg.connection_target.protocol;
+        let displays: Vec<DisplayInfo> = if protocol == ConnectionProtocol::ScreenBridge {
+            target
+                .as_ref()
+                .and_then(|(a, p)| s.found_for(a, *p))
+                .map(|f| f.displays.clone())
+                .unwrap_or_default()
+        } else {
+            Vec::new()
+        };
         let ids: Vec<u32> = displays.iter().map(|d| d.id).collect();
         let mut current = s.display_id;
         if !displays.is_empty() && !ids.contains(&current) {
@@ -322,7 +588,11 @@ impl MainView {
             self.display_ids = ids;
             self.seen_display_id = current;
         } else if current != self.seen_display_id {
-            let ix = self.display_ids.iter().position(|i| *i == current).map(IndexPath::new);
+            let ix = self
+                .display_ids
+                .iter()
+                .position(|i| *i == current)
+                .map(IndexPath::new);
             self.display.update(cx, |sel, cx| {
                 sel.set_selected_index(ix, window, cx);
             });
@@ -331,47 +601,89 @@ impl MainView {
         if current != self.state.read(cx).display_id {
             self.state.update(cx, |s, _| s.display_id = current);
         }
+        if let Some((endpoint, port)) = target {
+            let target_cfg = self.state.read(cx).cfg.connection_target.clone();
+            let display_id = self.state.read(cx).display_id;
+            let next_target = ConnectionTarget {
+                protocol,
+                endpoint,
+                port: Some(port),
+                display_id,
+            };
+            if next_target.validate().is_ok() && target_cfg != next_target {
+                self.state.update(cx, |s, cx| {
+                    s.cfg.connection_target = next_target;
+                    s.save();
+                    cx.notify();
+                });
+            }
+        }
         cx.notify();
     }
 
     fn on_state(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let s = self.state.read(cx);
         // One host on the LAN (possibly over several networks) and nothing typed yet: pick it.
-        let auto = if s.running.is_none() && self.addr.read(cx).value().trim().is_empty() && !s.found.is_empty() {
-            let f0 = &s.found[0];
-            s.found.iter().all(|f| f.name == f0.name && f.port == f0.port).then(|| (f0.addr.to_string(), f0.port))
-        } else {
-            None
-        };
+        let auto = auto_discovered_target(
+            &s.cfg.connection_target,
+            s.running.is_some(),
+            &self.addr.read(cx).value(),
+            &s.found,
+        );
         let epoch = s.session_epoch;
         let connected = s.running.as_ref().is_some_and(|r| r.connected());
         let hide = s.cfg.ui.hide_during_session;
         let hevc = s.hevc;
         let res = s.cfg.settings.resolution;
         let codec_pref = s.cfg.settings.codec;
+        let protocol = s.cfg.connection_target.protocol;
         if let Some((a, p)) = auto {
             self.pick(&a, p, window, cx);
         } else {
             self.target_changed(window, cx);
         }
+        if protocol != self.seen_protocol {
+            self.seen_protocol = protocol;
+            self.protocol.update(cx, |select, cx| {
+                select.set_selected_index(
+                    Some(IndexPath::new(protocol_index(protocol))),
+                    window,
+                    cx,
+                );
+            });
+        }
         if hevc != self.seen_hevc {
             self.seen_hevc = hevc;
             self.seen_codec = codec_pref;
-            let items: Choices = CodecPref::ALL.iter().map(|c| codec_label(*c, hevc).into()).collect();
-            let ix = CodecPref::ALL.iter().position(|c| *c == codec_pref).map(IndexPath::new);
+            let items: Choices = CodecPref::ALL
+                .iter()
+                .map(|c| codec_label(*c, hevc).into())
+                .collect();
+            let ix = CodecPref::ALL
+                .iter()
+                .position(|c| *c == codec_pref)
+                .map(IndexPath::new);
             self.codec.update(cx, |sel, cx| {
                 sel.set_items(items, window, cx);
                 sel.set_selected_index(ix, window, cx);
             });
         } else if codec_pref != self.seen_codec {
             self.seen_codec = codec_pref;
-            let ix = CodecPref::ALL.iter().position(|c| *c == codec_pref).map(IndexPath::new);
-            self.codec.update(cx, |sel, cx| sel.set_selected_index(ix, window, cx));
+            let ix = CodecPref::ALL
+                .iter()
+                .position(|c| *c == codec_pref)
+                .map(IndexPath::new);
+            self.codec
+                .update(cx, |sel, cx| sel.set_selected_index(ix, window, cx));
         }
         if res != self.seen_resolution {
             self.seen_resolution = res;
-            let ix = Resolution::ALL.iter().position(|r| *r == res).map(IndexPath::new);
-            self.resolution.update(cx, |sel, cx| sel.set_selected_index(ix, window, cx));
+            let ix = Resolution::ALL
+                .iter()
+                .position(|r| *r == res)
+                .map(IndexPath::new);
+            self.resolution
+                .update(cx, |sel, cx| sel.set_selected_index(ix, window, cx));
         }
         if epoch != self.seen_epoch {
             self.seen_epoch = epoch;
@@ -393,9 +705,35 @@ impl MainView {
 
     fn connect(&mut self, cx: &mut Context<Self>) {
         let target = self.addr.read(cx).value().to_string();
+        let protocol = self.state.read(cx).cfg.connection_target.protocol;
+        if protocol == ConnectionProtocol::WindowsRdp {
+            let username = self.compatibility_username.read(cx).value().to_string();
+            let pw = self.compatibility_password.read(cx).value().to_string();
+            let cert_sha256 = self.compatibility_cert_sha256.read(cx).value().to_string();
+            self.state.update(cx, |s, cx| {
+                s.connect_rdp(
+                    &target,
+                    &username,
+                    &pw,
+                    (!cert_sha256.trim().is_empty()).then_some(cert_sha256.as_str()),
+                    cx,
+                );
+                cx.notify();
+            });
+            return;
+        }
         let pw = self.password.read(cx).value().to_string();
         self.state.update(cx, |s, cx| {
             s.connect(&target, &pw, cx);
+            cx.notify();
+        });
+    }
+
+    #[cfg(target_os = "macos")]
+    fn handoff_to_apple_system_viewer(&mut self, cx: &mut Context<Self>) {
+        let target = self.addr.read(cx).value().to_string();
+        self.state.update(cx, |s, cx| {
+            s.handoff_to_apple_system_viewer(&target, cx);
             cx.notify();
         });
     }
@@ -430,9 +768,17 @@ impl MainView {
                     h_flex()
                         .gap_1p5()
                         .text_sm()
-                        .child(div().font_weight(FontWeight::SEMIBOLD).child("ScreenBridge"))
+                        .child(
+                            div()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child("ScreenBridge"),
+                        )
                         .child(div().text_color(theme.muted_foreground).child("/"))
-                        .child(div().text_color(theme.muted_foreground).child(page_name(s.page))),
+                        .child(
+                            div()
+                                .text_color(theme.muted_foreground)
+                                .child(page_name(s.page)),
+                        ),
                 )
                 .child(
                     Button::new("appearance")
@@ -459,15 +805,27 @@ impl MainView {
                 .gap_2()
                 .rounded(px(5.))
                 .cursor_pointer()
-                .text_color(if selected { theme.foreground } else { theme.muted_foreground })
+                .text_color(if selected {
+                    theme.foreground
+                } else {
+                    theme.muted_foreground
+                })
                 .when(selected, |d| d.bg(theme.sidebar_accent))
-                .when(!selected, |d| d.hover(|d| d.bg(theme.accent).text_color(theme.foreground)))
+                .when(!selected, |d| {
+                    d.hover(|d| d.bg(theme.accent).text_color(theme.foreground))
+                })
                 .child(Icon::new(icon).small())
                 .child(page_name(p))
                 .when(p == Page::Host && host_warning, |d| {
-                    d.child(div().flex_1()).child(Icon::new(IconName::TriangleAlert).small().text_color(theme.warning))
+                    d.child(div().flex_1()).child(
+                        Icon::new(IconName::TriangleAlert)
+                            .small()
+                            .text_color(theme.warning),
+                    )
                 })
-                .when(p == Page::About && update, |d| d.child(div().flex_1()).child(dot(theme.primary)))
+                .when(p == Page::About && update, |d| {
+                    d.child(div().flex_1()).child(dot(theme.primary))
+                })
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.state.update(cx, |s, cx| {
                         s.page = p;
@@ -496,11 +854,22 @@ impl MainView {
         let host = if !s.host_supported() {
             None
         } else if let Some(p) = &s.host_peer {
-            Some((theme.success, format!("被控中 · {} · {}", CONNECTION_PATH_LABEL, p.split(" · ").next().unwrap_or(p))))
+            Some((
+                theme.success,
+                format!(
+                    "被控中 · {} · {}",
+                    CONNECTION_PATH_LABEL,
+                    p.split(" · ").next().unwrap_or(p)
+                ),
+            ))
         } else {
             let label = host_state_label(s.host_on, false);
             Some((
-                if s.host_on { theme.success } else { theme.muted_foreground.opacity(0.6) },
+                if s.host_on {
+                    theme.success
+                } else {
+                    theme.muted_foreground.opacity(0.6)
+                },
                 if s.host_on {
                     format!("允许被控 · {} · {label}", CONNECTION_PATH_LABEL)
                 } else {
@@ -526,10 +895,25 @@ impl MainView {
         });
         let session = s.running.as_ref().map(|r| {
             let connected = r.connected();
-            let reconnecting = r.ctl.reconnecting.load(std::sync::atomic::Ordering::Relaxed);
-            let color = if reconnecting || !connected { theme.ring } else { theme.success };
+            let reconnecting = r
+                .ctl
+                .reconnecting
+                .load(std::sync::atomic::Ordering::Relaxed);
+            let color = if reconnecting || !connected {
+                theme.ring
+            } else {
+                theme.success
+            };
             let label = session_state_label(connected, reconnecting);
-            (color, format!("{} · {} {}", CONNECTION_PATH_LABEL, label, target_string(&r.addr, r.port)))
+            (
+                color,
+                format!(
+                    "{} · {} {}",
+                    CONNECTION_PATH_LABEL,
+                    label,
+                    target_string(&r.addr, r.port)
+                ),
+            )
         });
         h_flex()
             .h(px(26.))
@@ -559,7 +943,11 @@ impl MainView {
             .cfg
             .hosts
             .iter()
-            .filter(|h| !s.found.iter().any(|f| f.addr.to_string() == h.addr && f.port == h.port))
+            .filter(|h| {
+                !s.found
+                    .iter()
+                    .any(|f| f.addr.to_string() == h.addr && f.port == h.port)
+            })
             .cloned()
             .collect();
 
@@ -589,14 +977,22 @@ impl MainView {
         }
         for (i, f) in found.iter().enumerate() {
             let addr = f.addr.to_string();
-            let selected = target.as_ref().is_some_and(|(a, p)| *a == addr && *p == f.port);
+            let selected = target
+                .as_ref()
+                .is_some_and(|(a, p)| *a == addr && *p == f.port);
             list = list.child(self.device_row(("found", i), f, selected, cx));
         }
         let recent_list = (!recent.is_empty()).then(|| {
             let mut g = list_group(&theme);
             for (i, h) in recent.iter().enumerate() {
-                let selected = target.as_ref().is_some_and(|(a, p)| *a == h.addr && *p == h.port);
-                let title = if h.name.is_empty() { h.addr.clone() } else { h.name.clone() };
+                let selected = target
+                    .as_ref()
+                    .is_some_and(|(a, p)| *a == h.addr && *p == h.port);
+                let title = if h.name.is_empty() {
+                    h.addr.clone()
+                } else {
+                    h.name.clone()
+                };
                 let sub = format!(
                     "{}  ·  {}  ·  {}",
                     CONNECTION_PATH_LABEL,
@@ -643,7 +1039,9 @@ impl MainView {
                     .small()
                     .loading(scanning)
                     .disabled(busy)
-                    .on_click(cx.listener(|this, _, _, cx| this.state.update(cx, |s, _| s.refresh())))
+                    .on_click(
+                        cx.listener(|this, _, _, cx| this.state.update(cx, |s, _| s.refresh())),
+                    )
                     .into_any_element(),
             ),
             &theme,
@@ -651,12 +1049,25 @@ impl MainView {
         v_flex()
             .gap_5()
             .child(v_flex().gap_3().child(header).child(list))
-            .when_some(recent_list, |d, g| d.child(v_flex().gap_2().child(section("最近连接", &theme)).child(g)))
-            .child(v_flex().gap_2().child(section("连接", &theme)).child(self.connect_form(cx)))
+            .when_some(recent_list, |d, g| {
+                d.child(v_flex().gap_2().child(section("最近连接", &theme)).child(g))
+            })
+            .child(
+                v_flex()
+                    .gap_2()
+                    .child(section("连接", &theme))
+                    .child(self.connect_form(cx)),
+            )
             .into_any_element()
     }
 
-    fn device_row(&self, id: (&'static str, usize), f: &Found, selected: bool, cx: &mut Context<Self>) -> impl IntoElement {
+    fn device_row(
+        &self,
+        id: (&'static str, usize),
+        f: &Found,
+        selected: bool,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let theme = cx.theme().clone();
         let addr = f.addr.to_string();
         let shown = match (f.via, f.mac_via) {
@@ -667,14 +1078,25 @@ impl MainView {
         };
         let main = f.displays.iter().find(|d| d.main).or(f.displays.first());
         let sub = match main {
-            Some(d) if f.displays.len() > 1 => format!("{shown}  ·  {}×{}  ·  {} 个显示器", d.width, d.height, f.displays.len()),
+            Some(d) if f.displays.len() > 1 => format!(
+                "{shown}  ·  {}×{}  ·  {} 个显示器",
+                d.width,
+                d.height,
+                f.displays.len()
+            ),
             Some(d) => format!("{shown}  ·  {}×{}", d.width, d.height),
             None => shown,
         };
         let port = f.port;
         list_row(id, selected, &theme)
             .child(dot(theme.success))
-            .child(card_text(f.name.clone(), sub, os_name(Some(f.os)), true, &theme))
+            .child(card_text(
+                f.name.clone(),
+                sub,
+                os_name(Some(f.os)),
+                true,
+                &theme,
+            ))
             .on_click(cx.listener(move |this, _, window, cx| {
                 if this.state.read(cx).running.is_none() {
                     this.pick(&addr, port, window, cx);
@@ -686,6 +1108,11 @@ impl MainView {
         let s = self.state.read(cx);
         let theme = cx.theme().clone();
         let busy = s.running.is_some();
+        let protocol = s.cfg.connection_target.protocol;
+        let is_screenbridge = protocol == ConnectionProtocol::ScreenBridge;
+        let is_rdp = protocol == ConnectionProtocol::WindowsRdp;
+        let rdp_client_ok = s.rdp_client_supported();
+        let rdp_observed_cert = s.rdp_observed_cert_sha256.clone();
         let settings = s.cfg.settings.clone();
         let hevc_ok = s.hevc;
         let native = s.native_size(self.target(cx).as_ref());
@@ -705,7 +1132,9 @@ impl MainView {
         if settings.chroma_444 && settings.codec == CodecPref::H264 {
             hints.push("提示：4:4:4 清晰文字仅支持 H.265 (HEVC)，当前选择了 H.264，连接时会自动回退 4:2:0。");
         } else if settings.chroma_444 && hevc_ok == Some(false) {
-            hints.push("这台电脑不支持 HEVC 硬件解码，4:4:4 清晰文字无法生效，连接时会自动回退 4:2:0。");
+            hints.push(
+                "这台电脑不支持 HEVC 硬件解码，4:4:4 清晰文字无法生效，连接时会自动回退 4:2:0。",
+            );
         }
         if kbps > 150_000 {
             hints.push("码率很高：需要千兆有线网络。Wi-Fi 下建议「超清」或更低。");
@@ -749,17 +1178,44 @@ impl MainView {
         );
 
         let action: AnyElement = match &s.running {
+            None if protocol == ConnectionProtocol::AppleScreenSharing => {
+                #[cfg(target_os = "macos")]
+                {
+                    Button::new("apple-system-viewer")
+                        .w(px(190.))
+                        .label("交给 macOS Screen Sharing")
+                        .on_click(
+                            cx.listener(|this, _, _, cx| this.handoff_to_apple_system_viewer(cx)),
+                        )
+                        .into_any_element()
+                }
+                #[cfg(not(target_os = "macos"))]
+                {
+                    Button::new("apple-system-viewer-unavailable")
+                        .w(px(190.))
+                        .label("仅 macOS 可用")
+                        .disabled(true)
+                        .into_any_element()
+                }
+            }
             None => Button::new("connect")
                 .primary()
                 .w(px(112.))
-                .label("连接")
+                .label(if is_screenbridge || (is_rdp && rdp_client_ok) {
+                    "连接"
+                } else {
+                    "尚未开放"
+                })
+                .disabled(!(is_screenbridge || (is_rdp && rdp_client_ok)))
                 .on_click(cx.listener(|this, _, _, cx| this.connect(cx)))
                 .into_any_element(),
             Some(r) => Button::new("disconnect")
                 .danger()
                 .w(px(112.))
                 .label(if r.connected() { "断开" } else { "取消" })
-                .on_click(cx.listener(|this, _, _, cx| this.state.update(cx, |s, _| s.stop_session())))
+                .on_click(
+                    cx.listener(|this, _, _, cx| this.state.update(cx, |s, _| s.stop_session())),
+                )
                 .into_any_element(),
         };
         let summary: AnyElement = match &s.running {
@@ -777,7 +1233,7 @@ impl MainView {
                     ),
                 ).into_any_element()
             }
-            None => div()
+            None if is_screenbridge => div()
                 .text_sm()
                 .text_color(theme.muted_foreground)
                 .child(format!(
@@ -792,6 +1248,20 @@ impl MainView {
                     },
                     kbps as f64 / 1000.0
                 ))
+                .into_any_element(),
+            None if is_rdp => div()
+                .text_sm()
+                .text_color(theme.muted_foreground)
+                .child(if rdp_client_ok {
+                    "RDP 仅使用 TLS + CredSSP/NLA；支持连接 Windows 或 macOS RDP 主机，凭据仅用于本次会话。"
+                } else {
+                    "当前平台未编译 RDP 客户端。"
+                })
+                .into_any_element(),
+            None => div()
+                .text_sm()
+                .text_color(theme.warning)
+                .child("兼容 connector 尚未通过真实主机安全验收。连接保持关闭，不会回退到 ScreenBridge。")
                 .into_any_element(),
         };
         let status = s.running.as_ref().and_then(|r| {
@@ -817,47 +1287,124 @@ impl MainView {
                 v_flex()
                     .gap_3()
                     .p_4()
-                    .child(form_row("地址", Input::new(&self.addr).disabled(busy).w(field_w), &theme))
-                    .child(div().text_sm().text_color(theme.muted_foreground).child(format!(
-                        "连接路径：{}。当前版本不提供公网打洞或中继；跨网络直连是否可用取决于网络和防火墙。",
-                        CONNECTION_PATH_LABEL
-                    )))
+                    .child(form_row("协议", Select::new(&self.protocol).disabled(busy).w(field_w), &theme))
                     .child(form_row(
-                        "密码",
-                        h_flex()
-                            .gap_4()
-                            .child(Input::new(&self.password).mask_toggle().disabled(busy).w(px(210.)))
-                            .child(
-                                Checkbox::new("remember")
-                                    .label("记住密码")
-                                    .checked(remember)
-                                    .disabled(busy)
-                                    .on_click(cx.listener(|this, c: &bool, _, cx| {
-                                        let c = *c;
-                                        this.state.update(cx, |s, cx| {
-                                            s.remember = c;
-                                            cx.notify();
-                                        });
-                                    })),
-                            ),
+                        if is_screenbridge { "被控端" } else { "主机" },
+                        Input::new(&self.addr).disabled(busy).w(field_w),
                         &theme,
                     ))
-                    .when(show_display, |d| d.child(form_row("显示器", Select::new(&self.display).disabled(busy).w(field_w), &theme)))
-                    .child(form_row("分辨率", Select::new(&self.resolution).disabled(busy).w(field_w), &theme))
-                    .child(form_row("帧率", fps_group, &theme))
-                    .child(form_row("画质", quality_group, &theme))
-                    .when(settings.quality == Quality::Custom, |d| {
+                    .child(div().text_sm().text_color(theme.muted_foreground).child(if is_screenbridge {
+                        format!(
+                            "协议：ScreenBridge v3。连接路径：{}；本表单不改变网络路径策略。跨网络是否可达仍取决于地址、路由和防火墙。",
+                            CONNECTION_PATH_LABEL
+                        )
+                    } else {
+                        format!(
+                            "协议：{protocol:?}。只使用目标服务自身可达的 endpoint；ScreenBridge ICE/TURN 中继不适用于此协议。切换协议不会启动另一种连接。"
+                        )
+                    }))
+                    .when(is_screenbridge, |d| {
                         d.child(form_row(
-                            "码率",
+                            "ScreenBridge 密码",
                             h_flex()
-                                .gap_2()
-                                .child(Input::new(&self.custom_mbps).disabled(busy).w(px(90.)))
-                                .child(div().text_sm().text_color(theme.muted_foreground).child("Mbit/s（2–400）")),
+                                .gap_4()
+                                .child(Input::new(&self.password).mask_toggle().disabled(busy).w(px(210.)))
+                                .child(
+                                    Checkbox::new("remember")
+                                        .label("记住密码")
+                                        .checked(remember)
+                                        .disabled(busy)
+                                        .on_click(cx.listener(|this, c: &bool, _, cx| {
+                                            let c = *c;
+                                            this.state.update(cx, |s, cx| {
+                                                s.remember = c;
+                                                cx.notify();
+                                            });
+                                        })),
+                                ),
                             &theme,
                         ))
+                        .when(show_display, |d| d.child(form_row("显示器", Select::new(&self.display).disabled(busy).w(field_w), &theme)))
+                        .child(form_row("分辨率", Select::new(&self.resolution).disabled(busy).w(field_w), &theme))
+                        .child(form_row("帧率", fps_group, &theme))
+                        .child(form_row("画质", quality_group, &theme))
+                        .when(settings.quality == Quality::Custom, |d| {
+                            d.child(form_row(
+                                "码率",
+                                h_flex()
+                                    .gap_2()
+                                    .child(Input::new(&self.custom_mbps).disabled(busy).w(px(90.)))
+                                    .child(div().text_sm().text_color(theme.muted_foreground).child("Mbit/s（2–400）")),
+                                &theme,
+                            ))
+                        })
+                        .child(form_row("编码", Select::new(&self.codec).disabled(busy).w(field_w), &theme))
+                        .children(hints.into_iter().map(|h| div().text_sm().text_color(theme.warning).child(h)))
                     })
-                    .child(form_row("编码", Select::new(&self.codec).disabled(busy).w(field_w), &theme))
-                    .children(hints.into_iter().map(|h| div().text_sm().text_color(theme.warning).child(h))),
+                    .when(!is_screenbridge, |d| {
+                        if protocol == ConnectionProtocol::AppleScreenSharing {
+                            d.child(div().text_sm().text_color(theme.warning).child(
+                                "尚未验证此目标的 RFB 安全类型或整段会话加密。按钮只会将不含用户名/密码的 vnc:// 地址交给 macOS Screen Sharing；认证提示、远端画面、输入和断开都由系统 viewer 管理，ScreenBridge 不会显示为已连接。仅对你已独立核验并信任的目标使用。"
+                            ))
+                        } else {
+                            let username_label = "用户名（可含 DOMAIN\\user）";
+                            let observed = rdp_observed_cert.clone();
+                            d.child(form_row(
+                                username_label,
+                                Input::new(&self.compatibility_username)
+                                    .disabled(busy || !rdp_client_ok)
+                                    .w(field_w),
+                                &theme,
+                            ))
+                            .child(form_row(
+                                "本连接密码",
+                                Input::new(&self.compatibility_password)
+                                    .mask_toggle()
+                                    .disabled(busy || !rdp_client_ok)
+                                    .w(field_w),
+                                &theme,
+                            ))
+                            .child(form_row(
+                                "证书指纹",
+                                Input::new(&self.compatibility_cert_sha256)
+                                    .disabled(busy || !rdp_client_ok)
+                                    .w(field_w),
+                                &theme,
+                            ))
+                            .when_some(observed, |d, sha| {
+                                let sha_for_fill = sha.clone();
+                                d.child(
+                                    h_flex()
+                                        .gap_2()
+                                        .items_center()
+                                        .child(
+                                            div()
+                                                .flex_1()
+                                                .text_xs()
+                                                .text_color(theme.warning)
+                                                .child(format!("上次服务端证书 SHA-256：{sha}")),
+                                        )
+                                        .child(
+                                            Button::new("fill-rdp-cert")
+                                                .xsmall()
+                                                .label("核对后填入")
+                                                .disabled(busy)
+                                                .on_click(cx.listener(move |this, _, window, cx| {
+                                                    let value = sha_for_fill.clone();
+                                                    this.compatibility_cert_sha256.update(
+                                                        cx,
+                                                        |input, cx| input.set_value(value, window, cx),
+                                                    );
+                                                    cx.notify();
+                                                })),
+                                        ),
+                                )
+                            })
+                            .child(div().text_sm().text_color(theme.muted_foreground).child(
+                                "凭据与指纹仅保留在当前会话内存中，不会写入 ScreenBridge 主机密码或配置。连自签 RDP 主机（如 Mac/Windows ScreenBridge RDP 服务或 Windows 本机自签证书）请先核对服务端显示的 SHA-256 指纹。"
+                            ))
+                        }
+                    }),
             )
             .child(
                 h_flex()
@@ -891,18 +1438,27 @@ impl MainView {
             prompt: Some("用作隐私屏".into()),
         });
         cx.spawn(async move |this, cx| {
-            let Ok(Ok(Some(paths))) = rx.await else { return };
-            let Some(p) = paths.into_iter().next() else { return };
+            let Ok(Ok(Some(paths))) = rx.await else {
+                return;
+            };
+            let Some(p) = paths.into_iter().next() else {
+                return;
+            };
             // Shrinking a large picture takes a moment: off the UI thread.
-            let r = cx.background_executor().spawn(async move { crate::picture::set_privacy_image_file(&p) }).await;
+            let r = cx
+                .background_executor()
+                .spawn(async move { crate::picture::set_privacy_image_file(&p) })
+                .await;
             let _ = this.update(cx, |this, cx| {
                 match r {
                     Ok(()) => {
                         this.privacy_img_error = None;
                         let s = this.state.read(cx);
                         s.notify_privacy_image_changed();
-                        this.privacy_img_note =
-                            s.running.is_some().then(|| "图片已保存；正在进行的会话里会马上换上。".into());
+                        this.privacy_img_note = s
+                            .running
+                            .is_some()
+                            .then(|| "图片已保存；正在进行的会话里会马上换上。".into());
                     }
                     Err(e) => {
                         this.privacy_img_error = Some(e);
@@ -922,8 +1478,10 @@ impl MainView {
                 self.privacy_img_error = None;
                 let s = self.state.read(cx);
                 s.notify_privacy_image_changed();
-                self.privacy_img_note =
-                    s.running.is_some().then(|| "已恢复默认黑屏；正在进行的会话里会马上换上。".into());
+                self.privacy_img_note = s
+                    .running
+                    .is_some()
+                    .then(|| "已恢复默认黑屏；正在进行的会话里会马上换上。".into());
             }
             Err(e) => {
                 self.privacy_img_error = Some(e);
@@ -935,7 +1493,12 @@ impl MainView {
     }
 
     /// 隐私屏图片 on the 设置 page: what this viewer sends to the host when turning on the privacy screen.
-    fn privacy_image_row(&mut self, first: bool, theme: &Theme, cx: &mut Context<Self>) -> AnyElement {
+    fn privacy_image_row(
+        &mut self,
+        first: bool,
+        theme: &Theme,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let pic = self.privacy_img.get_or_insert_with(privacy_preview).clone();
         let preview = div()
             .w(px(128.))
@@ -950,7 +1513,12 @@ impl MainView {
             .justify_center()
             .map(|d| match pic.clone() {
                 Some(img) => d.child(img_el(img).size_full().object_fit(ObjectFit::Cover)),
-                None => d.child(div().text_size(px(11.)).text_color(white().opacity(0.6)).child("黑屏")),
+                None => d.child(
+                    div()
+                        .text_size(px(11.))
+                        .text_color(white().opacity(0.6))
+                        .child("黑屏"),
+                ),
             });
         let buttons = h_flex()
             .gap_1()
@@ -958,7 +1526,11 @@ impl MainView {
                 Button::new("privacy-pick")
                     .outline()
                     .small()
-                    .label(if pic.is_some() { "更换图片…" } else { "选择图片…" })
+                    .label(if pic.is_some() {
+                        "更换图片…"
+                    } else {
+                        "选择图片…"
+                    })
                     .on_click(cx.listener(|this, _, _, cx| this.pick_privacy_image(cx))),
             )
             .when(pic.is_some(), |d| {
@@ -992,7 +1564,11 @@ impl MainView {
     /// 隐私屏 on the 本机 page: the key that takes it away at this computer.
     fn privacy_block(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme().clone();
-        let hotkey = if cfg!(target_os = "macos") { "⌃⌥P（Control+Option+P）" } else { "Ctrl+Alt+P" };
+        let hotkey = if cfg!(target_os = "macos") {
+            "⌃⌥P（Control+Option+P）"
+        } else {
+            "Ctrl+Alt+P"
+        };
         v_flex()
             .gap_2()
             .child(section_with_hint("隐私屏", "对方在控制时可以让这台电脑的屏幕变黑或显示图片", &theme))
@@ -1009,6 +1585,139 @@ impl MainView {
                 &theme,
             )))
             .into_any_element()
+    }
+
+    fn rdp_start(&mut self, cx: &mut Context<Self>) {
+        if self.rdp_lan_enabled && !self.rdp_lan_confirmed {
+            self.state.update(cx, |s, cx| {
+                s.rdp_error = Some("启用局域网 RDP 监听前，请先勾选下方的局域网暴露确认。".into());
+                cx.notify();
+            });
+            return;
+        }
+        let username = self.rdp_user.read(cx).value().to_string();
+        let password = self.rdp_pw.read(cx).value().to_string();
+        let port_raw = self.rdp_port.read(cx).value().to_string();
+        let port = match port_raw.trim() {
+            "" => ConnectionProtocol::WindowsRdp.default_port(),
+            value => match value.parse::<u16>() {
+                Ok(port) if port > 0 => port,
+                _ => {
+                    self.state.update(cx, |s, cx| {
+                        s.rdp_error = Some("RDP 端口必须是 1–65535 之间的整数（留空默认 3389）。".into());
+                        cx.notify();
+                    });
+                    return;
+                }
+            },
+        };
+        let lan = self.rdp_lan_enabled.then(|| self.rdp_lan_ip.read(cx).value().to_string());
+        self.state.update(cx, |s, cx| {
+            s.rdp_start(&username, &password, port, lan.as_deref(), cx);
+        });
+    }
+
+    fn rdp_stop(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.state.update(cx, |s, cx| s.rdp_stop(cx));
+        self.rdp_user.update(cx, |input, cx| input.set_value("", window, cx));
+        self.rdp_pw.update(cx, |input, cx| input.set_value("", window, cx));
+        self.rdp_port.update(cx, |input, cx| input.set_value("", window, cx));
+        self.rdp_lan_ip.update(cx, |input, cx| input.set_value("", window, cx));
+        self.rdp_lan_enabled = false;
+        self.rdp_lan_confirmed = false;
+        cx.notify();
+    }
+
+    fn rdp_block(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let theme = cx.theme().clone();
+        let (supported, active, endpoint, live_status, error, permissions) = {
+            let s = self.state.read(cx);
+            (
+                s.rdp_host_supported(),
+                s.rdp_on,
+                s.rdp_endpoint.clone(),
+                s.rdp_status.clone(),
+                s.rdp_error.clone(),
+                s.platform.host.as_ref().map(|h| h.rdp_permissions()).unwrap_or_default(),
+            )
+        };
+        if !supported {
+            return None;
+        }
+        let endpoint_copy = endpoint.clone();
+        let status = if let Some(endpoint) = endpoint {
+            let line = match live_status {
+                Some(ref state) if !state.is_empty() => format!("RDP 已开启（{state}） · {endpoint}"),
+                _ => format!("RDP 已开启 · {endpoint}"),
+            };
+            status_item(theme.success, line)
+        } else if active {
+            status_item(theme.warning, "RDP 正在启动".into())
+        } else {
+            status_item(
+                theme.muted_foreground.opacity(0.6),
+                "RDP 已停止，外部 RDP 客户端（mstsc / ScreenBridge RDP）无法连接".into(),
+            )
+        };
+        let permission_text = permissions.iter().filter(|p| !p.granted).map(|p| p.name).collect::<Vec<_>>().join("、");
+        let lan = self.rdp_lan_enabled;
+        let lan_confirmed = self.rdp_lan_confirmed;
+        let port_display = {
+            let raw = self.rdp_port.read(cx).value();
+            let trimmed = raw.trim();
+            if trimmed.is_empty() {
+                "3389".to_string()
+            } else {
+                trimmed.to_string()
+            }
+        };
+        Some(v_flex()
+            .gap_2()
+            .child(section_with_hint("RDP 桌面服务", "独立于 ScreenBridge v3，供 Mac / Windows RDP 客户端（含 mstsc.exe）连接本机主屏。仅支持 TLS+NLA、桌面画面与键鼠；默认仅监听本机。", &theme))
+            .child(group(&theme)
+                .child(setting_row("RDP 用户名", Some("只在本次运行内存中使用，不写入 ScreenBridge 配置。".into()), Input::new(&self.rdp_user).disabled(active).w(px(220.)), true, &theme))
+                .child(setting_row("RDP 密码", Some("与 ScreenBridge 被控密码分开，停止后丢弃。".into()), Input::new(&self.rdp_pw).mask_toggle().disabled(active).w(px(220.)), false, &theme))
+                .child(setting_row("RDP 端口", Some("默认 3389；若 Windows 已开启系统远程桌面，可改为其他端口（如 3390）。".into()), Input::new(&self.rdp_port).disabled(active).w(px(120.)), false, &theme))
+                .child(setting_row("允许局域网连接", Some("勾选后只绑定下方选定的私网 IPv4 地址，不使用 ICE/TURN。".into()), Switch::new("rdp-lan").checked(lan).disabled(active).on_click(cx.listener(|this, value: &bool, _, cx| { this.rdp_lan_enabled = *value; if !*value { this.rdp_lan_confirmed = false; } cx.notify(); })), false, &theme))
+                .when(lan, |group| {
+                    group
+                        .child(setting_row("本机私网 IPv4", Some("例如 192.168.1.20。空值或非私网地址会拒绝启动。".into()), Input::new(&self.rdp_lan_ip).disabled(active).w(px(220.)), false, &theme))
+                        .child(setting_row(
+                            "局域网暴露确认",
+                            Some(format!("确认仅在可信局域网内开放 {port_display} 端口，并会在客户端核对下方 TLS SHA-256 指纹。").into()),
+                            Checkbox::new("rdp-lan-confirm")
+                                .label("我确认开放局域网直连")
+                                .checked(lan_confirmed)
+                                .disabled(active)
+                                .on_click(cx.listener(|this, checked: &bool, _, cx| {
+                                    this.rdp_lan_confirmed = *checked;
+                                    cx.notify();
+                                })),
+                            false,
+                            &theme,
+                        ))
+                })
+                .child(v_flex().px_4().py_3().gap_2().border_t_1().border_color(theme.border)
+                    .child(status)
+                    .when(!permission_text.is_empty(), |v| v.child(div().text_sm().text_color(theme.warning).child(format!("还缺系统权限：{permission_text}"))))
+                    .when_some(error, |v, error| v.child(div().text_sm().text_color(theme.danger).child(error)))
+                    .child(h_flex().gap_2()
+                        .child(Button::new("rdp-start").primary().small().label("启动 RDP").disabled(active).on_click(cx.listener(|this, _, _, cx| this.rdp_start(cx))))
+                        .child(Button::new("rdp-stop").danger().small().label("立即停止").disabled(!active).on_click(cx.listener(|this, _, window, cx| this.rdp_stop(window, cx))))
+                        .when_some(endpoint_copy, |row, info| {
+                            row.child(
+                                Button::new("rdp-copy-endpoint")
+                                    .outline()
+                                    .small()
+                                    .icon(IconName::Copy)
+                                    .label("复制地址与指纹")
+                                    .on_click(cx.listener(move |_, _, _, cx| {
+                                        cx.write_to_clipboard(ClipboardItem::new_string(info.clone()));
+                                    })),
+                            )
+                        }))
+            ))
+            .into_any_element())
     }
 
     fn host_page(&mut self, cx: &mut Context<Self>) -> AnyElement {
@@ -1032,31 +1741,55 @@ impl MainView {
         let peer = s.host_peer.clone();
         let error = s.host_error.clone();
         let name = s.platform.device_name.clone();
-        let perms = s.platform.host.as_ref().map(|h| h.permissions()).unwrap_or_default();
-        let shown_pw = if self.show_host_password || pw.is_empty() { pw.clone() } else { "••••••".into() };
+        let perms = s
+            .platform
+            .host
+            .as_ref()
+            .map(|h| h.permissions())
+            .unwrap_or_default();
+        let shown_pw = if self.show_host_password || pw.is_empty() {
+            pw.clone()
+        } else {
+            "••••••".into()
+        };
 
         let status: AnyElement = if let Some(p) = &peer {
             h_flex()
                 .gap_3()
                 .child(status_item(
                     theme.success,
-                    format!("{} · {}：{p}", CONNECTION_PATH_LABEL, host_state_label(on, true)),
+                    format!(
+                        "{} · {}：{p}",
+                        CONNECTION_PATH_LABEL,
+                        host_state_label(on, true)
+                    ),
                 ))
                 .child(
                     Button::new("host-disconnect")
                         .danger()
                         .xsmall()
                         .label("断开")
-                        .on_click(cx.listener(|this, _, _, cx| this.state.update(cx, |s, _| s.host_disconnect()))),
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.state.update(cx, |s, _| s.host_disconnect())
+                        })),
                 )
                 .into_any_element()
         } else if on {
-            status_item(theme.success, format!("{} · {}", CONNECTION_PATH_LABEL, host_state_label(on, false))).into_any_element()
+            status_item(
+                theme.success,
+                format!(
+                    "{} · {}",
+                    CONNECTION_PATH_LABEL,
+                    host_state_label(on, false)
+                ),
+            )
+            .into_any_element()
         } else {
             status_item(
                 theme.muted_foreground.opacity(0.6),
                 format!("{}：其他设备无法控制这台电脑", host_state_label(on, false)),
-            ).into_any_element()
+            )
+            .into_any_element()
         };
         let addr_rows = if addrs.is_empty() {
             vec![div().child("（没有可用的网络）").into_any_element()]
@@ -1064,10 +1797,19 @@ impl MainView {
             addrs
                 .into_iter()
                 .map(|(a, kind)| {
-                    let text = if port == screenbridge_core::proto::DEFAULT_PORT { a } else { format!("{a}:{port}") };
+                    let text = if port == screenbridge_core::proto::DEFAULT_PORT {
+                        a
+                    } else {
+                        format!("{a}:{port}")
+                    };
                     h_flex()
                         .gap_2()
-                        .child(div().font_family(theme.mono_font_family.clone()).text_sm().child(text))
+                        .child(
+                            div()
+                                .font_family(theme.mono_font_family.clone())
+                                .text_sm()
+                                .child(text),
+                        )
                         .when(!kind.is_empty(), |d| d.child(tag(kind, &theme)))
                         .into_any_element()
                 })
@@ -1086,11 +1828,17 @@ impl MainView {
                             .label("保存")
                             .on_click(cx.listener(|this, _, _, cx| this.save_host_password(cx))),
                     )
-                    .child(Button::new("pw-cancel").ghost().small().label("取消").on_click(cx.listener(|this, _, _, cx| {
-                        this.editing_host_pw = false;
-                        this.host_pw_error = None;
-                        cx.notify();
-                    }))),
+                    .child(
+                        Button::new("pw-cancel")
+                            .ghost()
+                            .small()
+                            .label("取消")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.editing_host_pw = false;
+                                this.host_pw_error = None;
+                                cx.notify();
+                            })),
+                    ),
             )
             .child(match self.host_pw_error {
                 Some(why) => div().text_sm().text_color(theme.danger).child(why),
@@ -1101,13 +1849,27 @@ impl MainView {
             });
         let pw_row = h_flex()
             .gap_1()
-            .child(div().font_family(theme.mono_font_family.clone()).text_lg().min_w(px(90.)).child(shown_pw))
+            .child(
+                div()
+                    .font_family(theme.mono_font_family.clone())
+                    .text_lg()
+                    .min_w(px(90.))
+                    .child(shown_pw),
+            )
             .child(
                 Button::new("pw-show")
-                    .icon(if self.show_host_password { IconName::EyeOff } else { IconName::Eye })
+                    .icon(if self.show_host_password {
+                        IconName::EyeOff
+                    } else {
+                        IconName::Eye
+                    })
                     .ghost()
                     .small()
-                    .tooltip(if self.show_host_password { "隐藏" } else { "显示" })
+                    .tooltip(if self.show_host_password {
+                        "隐藏"
+                    } else {
+                        "显示"
+                    })
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.show_host_password = !this.show_host_password;
                         cx.notify();
@@ -1140,15 +1902,23 @@ impl MainView {
                     .label("自定义")
                     .ghost()
                     .small()
-                    .on_click(cx.listener(|this, _, window, cx| this.edit_host_password(window, cx))),
+                    .on_click(
+                        cx.listener(|this, _, window, cx| this.edit_host_password(window, cx)),
+                    ),
             );
-        let pw_row = if self.editing_host_pw { pw_edit.into_any_element() } else { pw_row.into_any_element() };
+        let pw_row = if self.editing_host_pw {
+            pw_edit.into_any_element()
+        } else {
+            pw_row.into_any_element()
+        };
         // 允许被控 is on but the system hasn't given ScreenBridge what hosting needs (macOS: Screen
         // Recording, Accessibility): the permissions come first on the page, as the thing to do.
         let needs_perm = on && perms.iter().any(|p| p.required && !p.granted);
         // Or one whose absence breaks everyday use (Windows: no system service and not run as
         // administrator): also first, in warning colours, so it can't be missed.
-        let warning = (on && !needs_perm).then(|| perms.iter().filter(|p| !p.granted).find_map(|p| p.warning)).flatten();
+        let warning = (on && !needs_perm)
+            .then(|| perms.iter().filter(|p| !p.granted).find_map(|p| p.warning))
+            .flatten();
         let perm_block = (!perms.is_empty()).then(|| {
             let mut g = group(&theme);
             if let Some(w) = warning {
@@ -1223,8 +1993,11 @@ impl MainView {
                 })
                 .into_any_element()
         });
-        let (perm_top, perm_bottom) =
-            if needs_perm || warning.is_some() { (perm_block, None) } else { (None, perm_block) };
+        let (perm_top, perm_bottom) = if needs_perm || warning.is_some() {
+            (perm_block, None)
+        } else {
+            (None, perm_block)
+        };
         let privacy = self.privacy_block(cx);
         v_flex()
             .gap_5()
@@ -1273,6 +2046,7 @@ impl MainView {
                         .child(info_row("密码", pw_row, false, &theme)),
                 ),
             )
+            .children(self.rdp_block(cx))
             .child(privacy)
             .children(perm_bottom)
             .child(div().text_sm().text_color(theme.muted_foreground).child(if cfg!(windows) {
@@ -1290,18 +2064,28 @@ impl MainView {
         let ui = s.cfg.ui.clone();
         let busy = s.running.is_some();
         type Set = fn(&mut screenbridge_core::config::Config, bool);
-        let toggle = |id: &'static str, label: &'static str, tip: &'static str, value: bool, set: Set, first: bool, cx: &mut Context<Self>| {
+        let toggle = |id: &'static str,
+                      label: &'static str,
+                      tip: &'static str,
+                      value: bool,
+                      set: Set,
+                      first: bool,
+                      cx: &mut Context<Self>| {
             setting_row(
                 label,
                 Some(tip.into()),
-                Switch::new(id).checked(value).small().disabled(busy).on_click(cx.listener(move |this, c: &bool, _, cx| {
-                    let c = *c;
-                    this.state.update(cx, |s, cx| {
-                        set(&mut s.cfg, c);
-                        s.save();
-                        cx.notify();
-                    });
-                })),
+                Switch::new(id)
+                    .checked(value)
+                    .small()
+                    .disabled(busy)
+                    .on_click(cx.listener(move |this, c: &bool, _, cx| {
+                        let c = *c;
+                        this.state.update(cx, |s, cx| {
+                            set(&mut s.cfg, c);
+                            s.save();
+                            cx.notify();
+                        });
+                    })),
                 first,
                 &theme,
             )
@@ -1309,7 +2093,10 @@ impl MainView {
         let appearance_ix = Appearance::ALL.iter().position(|a| *a == ui.appearance);
         let appearance = segmented(
             "appearance-choice",
-            Appearance::ALL.iter().map(|a| a.label().to_string()).collect(),
+            Appearance::ALL
+                .iter()
+                .map(|a| a.label().to_string())
+                .collect(),
             appearance_ix,
             false,
             &theme,
@@ -1330,9 +2117,15 @@ impl MainView {
             "开启后局域网小字与代码边缘更锐利，需双方硬件支持；不支持时自动回退 4:2:0"
         };
         let (swap_title, swap_tip) = if cfg!(target_os = "macos") {
-            ("⌘ 与 Control 互换", "控制 Windows 时，⌘C/V/Z 等快捷键自动变成对方的 Ctrl+C/V/Z")
+            (
+                "⌘ 与 Control 互换",
+                "控制 Windows 时，⌘C/V/Z 等快捷键自动变成对方的 Ctrl+C/V/Z",
+            )
         } else {
-            ("Ctrl 与 Command 互换", "控制 Mac 时，Windows 的 Ctrl+C/V/Z 变成 Command+C/V/Z；Win 键变成 Control")
+            (
+                "Ctrl 与 Command 互换",
+                "控制 Mac 时，Windows 的 Ctrl+C/V/Z 变成 Command+C/V/Z；Win 键变成 Control",
+            )
         };
         let fullscreen_tip = if cfg!(target_os = "macos") {
             "连接后直接无边框全屏（⌃⌥⇧F 切换）"
@@ -1443,7 +2236,9 @@ impl MainView {
 
     fn about_page(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let theme = cx.theme().clone();
-        let dir = screenbridge_core::config::data_dir().map(|d| d.display().to_string()).unwrap_or_default();
+        let dir = screenbridge_core::config::data_dir()
+            .map(|d| d.display().to_string())
+            .unwrap_or_default();
         let keys = [
             ('F', "全屏 / 退出全屏"),
             ('G', "游戏模式（锁定鼠标，发送相对位移）"),
@@ -1456,9 +2251,16 @@ impl MainView {
         let mut shortcuts = group(&theme);
         for (i, (k, d)) in keys.iter().enumerate() {
             // Mac writes a shortcut as one key cap (⌃⌥⇧F), Windows as one per key.
-            let caps: Vec<String> =
-                if cfg!(target_os = "macos") { vec![format!("⌃⌥⇧{k}")] } else { ["Ctrl", "Alt", "Shift", &k.to_string()].map(String::from).to_vec() };
-            let combo = h_flex().gap_1().children(caps.into_iter().map(|c| kbd(c, &theme)));
+            let caps: Vec<String> = if cfg!(target_os = "macos") {
+                vec![format!("⌃⌥⇧{k}")]
+            } else {
+                ["Ctrl", "Alt", "Shift", &k.to_string()]
+                    .map(String::from)
+                    .to_vec()
+            };
+            let combo = h_flex()
+                .gap_1()
+                .children(caps.into_iter().map(|c| kbd(c, &theme)));
             shortcuts = shortcuts.child(
                 h_flex()
                     .px_4()
@@ -1471,29 +2273,46 @@ impl MainView {
         }
         v_flex()
             .gap_5()
-            .child(page_header(
-                "关于",
-                "局域网低延迟远程桌面",
-                None,
-                &theme,
-            ))
+            .child(page_header("关于", "局域网低延迟远程桌面", None, &theme))
             .child(
                 group(&theme).child(
                     v_flex()
                         .px_4()
                         .py_3()
                         .gap_0p5()
-                        .child(div().font_weight(FontWeight::SEMIBOLD).child(format!("ScreenBridge {}", app_version())))
+                        .child(
+                            div()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(format!("ScreenBridge {}", app_version())),
+                        )
                         .child(
                             div()
                                 .text_sm()
                                 .text_color(theme.muted_foreground)
-                                .child(format!("协议 v{}  ·  {}", screenbridge_core::proto::VERSION, if cfg!(target_os = "macos") { "macOS" } else { "Windows" })),
+                                .child(format!(
+                                    "协议 v{}  ·  {}",
+                                    screenbridge_core::proto::VERSION,
+                                    if cfg!(target_os = "macos") {
+                                        "macOS"
+                                    } else {
+                                        "Windows"
+                                    }
+                                )),
                         ),
                 ),
             )
-            .child(v_flex().gap_2().child(section("更新", &theme)).child(group(&theme).child(self.update_row(cx))))
-            .child(v_flex().gap_2().child(section("远程窗口快捷键", &theme)).child(shortcuts))
+            .child(
+                v_flex()
+                    .gap_2()
+                    .child(section("更新", &theme))
+                    .child(group(&theme).child(self.update_row(cx))),
+            )
+            .child(
+                v_flex()
+                    .gap_2()
+                    .child(section("远程窗口快捷键", &theme))
+                    .child(shortcuts),
+            )
             .child(
                 v_flex().gap_2().child(section("配置和日志", &theme)).child(
                     group(&theme)
@@ -1503,14 +2322,23 @@ impl MainView {
                                 .py_2()
                                 .gap_2()
                                 .justify_between()
-                                .child(div().text_sm().font_family(theme.mono_font_family.clone()).child(dir.clone()))
+                                .child(
+                                    div()
+                                        .text_sm()
+                                        .font_family(theme.mono_font_family.clone())
+                                        .child(dir.clone()),
+                                )
                                 .child(
                                     Button::new("copy-dir")
                                         .icon(IconName::Copy)
                                         .ghost()
                                         .xsmall()
                                         .tooltip("复制路径")
-                                        .on_click(move |_, _, cx| cx.write_to_clipboard(ClipboardItem::new_string(dir.clone()))),
+                                        .on_click(move |_, _, cx| {
+                                            cx.write_to_clipboard(ClipboardItem::new_string(
+                                                dir.clone(),
+                                            ))
+                                        }),
                                 ),
                         )
                         .child(self.log_export_row(cx)),
@@ -1550,12 +2378,21 @@ impl MainView {
                             .min_w(px(0.))
                             .gap_0p5()
                             .child(div().child("导出日志"))
-                            .child(div().text_sm().text_color(theme.muted_foreground).child(hint)),
+                            .child(
+                                div()
+                                    .text_sm()
+                                    .text_color(theme.muted_foreground)
+                                    .child(hint),
+                            ),
                     )
                     .child(
                         Button::new("export-logs")
                             .icon(IconName::FileText)
-                            .label(if running { "正在导出" } else { "导出日志" })
+                            .label(if running {
+                                "正在导出"
+                            } else {
+                                "导出日志"
+                            })
                             .small()
                             .loading(running)
                             .disabled(running)
@@ -1583,7 +2420,11 @@ impl MainView {
                             d.child(
                                 Button::new("reveal-logs")
                                     .icon(IconName::FolderOpen)
-                                    .label(if cfg!(target_os = "macos") { "在访达中显示" } else { "在文件夹中显示" })
+                                    .label(if cfg!(target_os = "macos") {
+                                        "在访达中显示"
+                                    } else {
+                                        "在文件夹中显示"
+                                    })
                                     .ghost()
                                     .xsmall()
                                     .on_click(move |_, _, cx| cx.reveal_path(&p)),
@@ -1617,15 +2458,23 @@ impl MainView {
         let theme = cx.theme().clone();
         let can_install = crate::update::can_auto_install(&u);
         let busy = stage.is_busy();
-        let title = if u.nightly { format!("有新的测试版（{}）", u.version) } else { format!("ScreenBridge 有新版本 {}", u.version) };
+        let title = if u.nightly {
+            format!("有新的测试版（{}）", u.version)
+        } else {
+            format!("ScreenBridge 有新版本 {}", u.version)
+        };
         let mut detail = format!("当前是 {}", app_version());
         if !u.date.is_empty() {
             detail += &format!("，新版 {} 发布", u.date);
         }
         if can_install {
-            detail += "。点击「立即更新」会自动下载校验并启动安装程序，设置和连接过的电脑都会保留。";
+            detail +=
+                "。点击「立即更新」会自动下载校验并启动安装程序，设置和连接过的电脑都会保留。";
         } else {
-            detail += &format!("。到 GitHub 下载 {} 安装就行，设置和连接过的电脑都会保留。", crate::update::asset(&u));
+            detail += &format!(
+                "。到 GitHub 下载 {} 安装就行，设置和连接过的电脑都会保留。",
+                crate::update::asset(&u)
+            );
         }
         let feedback = match &stage {
             crate::update::InstallStage::Launched(msg) => Some((msg.clone(), theme.success)),
@@ -1641,14 +2490,23 @@ impl MainView {
             .border_1()
             .border_color(theme.primary.opacity(0.3))
             .bg(theme.primary.opacity(0.07))
-            .child(div().pt(px(2.)).child(Icon::new(IconName::ArrowUp).text_color(theme.primary)))
+            .child(
+                div()
+                    .pt(px(2.))
+                    .child(Icon::new(IconName::ArrowUp).text_color(theme.primary)),
+            )
             .child(
                 v_flex()
                     .flex_1()
                     .min_w(px(0.))
                     .gap_1()
                     .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
-                    .child(div().text_sm().text_color(theme.muted_foreground).child(detail))
+                    .child(
+                        div()
+                            .text_sm()
+                            .text_color(theme.muted_foreground)
+                            .child(detail),
+                    )
                     .when_some(feedback, |d, (text, color)| {
                         d.child(div().text_sm().text_color(color).child(text))
                     })
@@ -1660,7 +2518,11 @@ impl MainView {
                                 Button::new("update-install")
                                     .primary()
                                     .small()
-                                    .icon(if can_install { IconName::ArrowUp } else { IconName::ExternalLink })
+                                    .icon(if can_install {
+                                        IconName::ArrowUp
+                                    } else {
+                                        IconName::ExternalLink
+                                    })
                                     .label(install_button_label(&stage, can_install))
                                     .loading(busy)
                                     .disabled(busy)
@@ -1681,7 +2543,9 @@ impl MainView {
                                         .small()
                                         .icon(IconName::ExternalLink)
                                         .label("发布页")
-                                        .on_click(cx.listener(|this, _, _, cx| this.state.update(cx, |s, cx| s.open_update(cx)))),
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.state.update(cx, |s, cx| s.open_update(cx))
+                                        })),
                                 )
                             })
                             .child(
@@ -1690,7 +2554,9 @@ impl MainView {
                                     .small()
                                     .label("跳过这个版本")
                                     .disabled(busy)
-                                    .on_click(cx.listener(|this, _, _, cx| this.state.update(cx, |s, cx| s.skip_update(cx)))),
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.state.update(cx, |s, cx| s.skip_update(cx))
+                                    })),
                             ),
                     ),
             )
@@ -1700,7 +2566,9 @@ impl MainView {
                     .ghost()
                     .xsmall()
                     .tooltip("稍后再说")
-                    .on_click(cx.listener(|this, _, _, cx| this.state.update(cx, |s, cx| s.dismiss_update(cx)))),
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.state.update(cx, |s, cx| s.dismiss_update(cx))
+                    })),
             );
         Some(banner.into_any_element())
     }
@@ -1710,14 +2578,31 @@ impl MainView {
         let theme = cx.theme().clone();
         let s = self.state.read(cx);
         let st = s.update.clone();
-        let skipped = st.found.as_ref().is_some_and(|u| u.version == s.cfg.ui.skipped_update);
-        let can_install = st.found.as_ref().is_some_and(crate::update::can_auto_install);
+        let skipped = st
+            .found
+            .as_ref()
+            .is_some_and(|u| u.version == s.cfg.ui.skipped_update);
+        let can_install = st
+            .found
+            .as_ref()
+            .is_some_and(crate::update::can_auto_install);
         let busy = st.install.is_busy();
         let (status, color) = if st.checking {
             ("正在检查…".to_string(), theme.muted_foreground)
         } else if let Some(u) = &st.found {
-            let date = if u.date.is_empty() { String::new() } else { format!("（{} 发布）", u.date) };
-            (format!("有新版本 {}{date}{}", u.label(), if skipped { "，已跳过" } else { "" }), theme.primary)
+            let date = if u.date.is_empty() {
+                String::new()
+            } else {
+                format!("（{} 发布）", u.date)
+            };
+            (
+                format!(
+                    "有新版本 {}{date}{}",
+                    u.label(),
+                    if skipped { "，已跳过" } else { "" }
+                ),
+                theme.primary,
+            )
         } else if let Some(e) = &st.error {
             (format!("检查失败：{e}"), theme.danger)
         } else if st.checked_at.is_some() {
@@ -1731,7 +2616,11 @@ impl MainView {
             crate::update::InstallStage::Error(e) => Some((e.clone(), theme.danger)),
             _ => None,
         };
-        let notes = st.found.as_ref().map(|u| u.notes.clone()).unwrap_or_default();
+        let notes = st
+            .found
+            .as_ref()
+            .map(|u| u.notes.clone())
+            .unwrap_or_default();
         let found = st.found.is_some();
         let checking = st.checking;
         let stage = st.install;
@@ -1881,7 +2770,11 @@ fn segmented(
     on_pick: impl Fn(&usize, &mut Window, &mut App) + 'static,
 ) -> impl IntoElement {
     let on_pick = std::rc::Rc::new(on_pick);
-    let chip = if theme.is_dark() { theme.secondary_active } else { theme.popover };
+    let chip = if theme.is_dark() {
+        theme.secondary_active
+    } else {
+        theme.popover
+    };
     h_flex()
         .p(px(2.))
         .gap(px(2.))
@@ -1917,15 +2810,30 @@ fn segmented(
         }))
 }
 
-fn page_header(title: &'static str, desc: &'static str, action: Option<AnyElement>, theme: &Theme) -> impl IntoElement {
+fn page_header(
+    title: &'static str,
+    desc: &'static str,
+    action: Option<AnyElement>,
+    theme: &Theme,
+) -> impl IntoElement {
     h_flex()
         .justify_between()
         .items_end()
         .child(
             v_flex()
                 .gap_0p5()
-                .child(div().text_lg().font_weight(FontWeight::SEMIBOLD).child(title))
-                .child(div().text_sm().text_color(theme.muted_foreground).child(desc)),
+                .child(
+                    div()
+                        .text_lg()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(title),
+                )
+                .child(
+                    div()
+                        .text_sm()
+                        .text_color(theme.muted_foreground)
+                        .child(desc),
+                ),
         )
         .children(action)
 }
@@ -1948,7 +2856,12 @@ fn img_el(i: Arc<Image>) -> Img {
 }
 
 fn section(t: &'static str, theme: &Theme) -> impl IntoElement {
-    div().px_1().text_sm().font_weight(FontWeight::MEDIUM).text_color(theme.muted_foreground).child(t)
+    div()
+        .px_1()
+        .text_sm()
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(theme.muted_foreground)
+        .child(t)
 }
 
 fn section_with_hint(t: &'static str, hint: &'static str, theme: &Theme) -> impl IntoElement {
@@ -1956,13 +2869,28 @@ fn section_with_hint(t: &'static str, hint: &'static str, theme: &Theme) -> impl
         .px_1()
         .gap_2()
         .items_baseline()
-        .child(div().text_sm().font_weight(FontWeight::MEDIUM).text_color(theme.muted_foreground).child(t))
-        .child(div().text_size(px(12.)).text_color(theme.muted_foreground.opacity(0.75)).child(hint))
+        .child(
+            div()
+                .text_sm()
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(theme.muted_foreground)
+                .child(t),
+        )
+        .child(
+            div()
+                .text_size(px(12.))
+                .text_color(theme.muted_foreground.opacity(0.75))
+                .child(hint),
+        )
 }
 
 /// A bordered box of rows (settings, form).
 fn group(theme: &Theme) -> Div {
-    v_flex().rounded(px(8.)).border_1().border_color(theme.border).bg(theme.colors.list)
+    v_flex()
+        .rounded(px(8.))
+        .border_1()
+        .border_color(theme.border)
+        .bg(theme.colors.list)
 }
 
 /// A group for a list: rows get their own rounded highlight.
@@ -1978,7 +2906,13 @@ fn list_row(id: impl Into<ElementId>, selected: bool, theme: &Theme) -> Stateful
         .py_2()
         .rounded(px(6.))
         .cursor_pointer()
-        .map(|d| if selected { d.bg(theme.list_active) } else { d.hover(|d| d.bg(theme.list_hover)) })
+        .map(|d| {
+            if selected {
+                d.bg(theme.list_active)
+            } else {
+                d.hover(|d| d.bg(theme.list_hover))
+            }
+        })
 }
 
 /// Title (and description) on the left, a control on the right; a divider above unless first.
@@ -2001,19 +2935,33 @@ fn setting_row(
                 .min_w(px(0.))
                 .gap_0p5()
                 .child(div().child(title.into()))
-                .children(desc.map(|t| div().text_sm().text_color(theme.muted_foreground).child(t))),
+                .children(
+                    desc.map(|t| div().text_sm().text_color(theme.muted_foreground).child(t)),
+                ),
         )
         .child(div().flex_none().child(control))
 }
 
 /// Label on the left (fixed width), value next to it; a divider above unless first.
-fn info_row(label: &'static str, value: impl IntoElement, first: bool, theme: &Theme) -> impl IntoElement {
+fn info_row(
+    label: &'static str,
+    value: impl IntoElement,
+    first: bool,
+    theme: &Theme,
+) -> impl IntoElement {
     h_flex()
         .px_4()
         .py_2p5()
         .gap_4()
         .when(!first, |d| d.border_t_1().border_color(theme.border))
-        .child(div().w(px(LABEL_W)).flex_none().text_sm().text_color(theme.muted_foreground).child(label))
+        .child(
+            div()
+                .w(px(LABEL_W))
+                .flex_none()
+                .text_sm()
+                .text_color(theme.muted_foreground)
+                .child(label),
+        )
         .child(value)
 }
 
@@ -2021,7 +2969,14 @@ fn form_row(label: &'static str, field: impl IntoElement, theme: &Theme) -> impl
     h_flex()
         .gap_4()
         .items_center()
-        .child(div().w(px(LABEL_W)).flex_none().text_sm().text_color(theme.muted_foreground).child(label))
+        .child(
+            div()
+                .w(px(LABEL_W))
+                .flex_none()
+                .text_sm()
+                .text_color(theme.muted_foreground)
+                .child(label),
+        )
         .child(field)
 }
 
@@ -2038,13 +2993,22 @@ fn warning_banner(title: &'static str, detail: &'static str, theme: &Theme) -> i
         .py_3()
         .rounded_t(px(7.))
         .bg(theme.warning.opacity(0.12))
-        .child(div().pt(px(2.)).child(Icon::new(IconName::TriangleAlert).text_color(theme.warning)))
+        .child(
+            div()
+                .pt(px(2.))
+                .child(Icon::new(IconName::TriangleAlert).text_color(theme.warning)),
+        )
         .child(
             v_flex()
                 .flex_1()
                 .min_w(px(0.))
                 .gap_1()
-                .child(div().font_weight(FontWeight::SEMIBOLD).text_color(theme.warning).child(title))
+                .child(
+                    div()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(theme.warning)
+                        .child(title),
+                )
                 .child(div().text_sm().text_color(theme.foreground).child(detail)),
         )
 }
@@ -2082,7 +3046,13 @@ fn kbd(text: String, theme: &Theme) -> impl IntoElement {
         .child(text)
 }
 
-fn card_text(title: String, sub: String, os: &'static str, online: bool, theme: &Theme) -> impl IntoElement {
+fn card_text(
+    title: String,
+    sub: String,
+    os: &'static str,
+    online: bool,
+    theme: &Theme,
+) -> impl IntoElement {
     v_flex()
         .flex_1()
         .min_w(px(0.))
@@ -2093,12 +3063,21 @@ fn card_text(title: String, sub: String, os: &'static str, online: bool, theme: 
                 .child(
                     div()
                         .font_weight(FontWeight::MEDIUM)
-                        .text_color(if online { theme.foreground } else { theme.muted_foreground })
+                        .text_color(if online {
+                            theme.foreground
+                        } else {
+                            theme.muted_foreground
+                        })
                         .child(title),
                 )
                 .when(!os.is_empty(), |d| d.child(tag(os, theme))),
         )
-        .child(div().text_sm().text_color(theme.muted_foreground).child(sub))
+        .child(
+            div()
+                .text_sm()
+                .text_color(theme.muted_foreground)
+                .child(sub),
+        )
 }
 
 fn format_app_version(pkg: &str, nightly_sha: Option<&str>) -> String {
@@ -2118,13 +3097,115 @@ pub(crate) fn app_version() -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::format_app_version;
+    use super::{auto_discovered_target, format_app_version, initial_screenbridge_host};
+    use screenbridge_core::config::{Config, ConnectionProtocol, ConnectionTarget, SavedHost};
+    use screenbridge_core::discovery::Found;
+
+    fn saved(addr: &str, secret: &str) -> SavedHost {
+        SavedHost {
+            addr: addr.into(),
+            port: 47800,
+            name: "desk".into(),
+            password: secret.into(),
+            display_id: 0,
+            last_used: 0,
+            os: None,
+        }
+    }
+
+    #[test]
+    fn restored_compatibility_target_never_selects_saved_screenbridge_credentials() {
+        for protocol in [
+            ConnectionProtocol::WindowsRdp,
+            ConnectionProtocol::AppleScreenSharing,
+        ] {
+            let cfg = Config {
+                hosts: vec![saved("desk.example.test", "saved-screenbridge-secret")],
+                connection_target: ConnectionTarget {
+                    protocol,
+                    endpoint: "desk.example.test".into(),
+                    port: Some(47800),
+                    display_id: 0,
+                },
+                ..Config::default()
+            };
+            assert!(initial_screenbridge_host(&cfg).is_none());
+        }
+    }
+
+    #[test]
+    fn restored_screenbridge_target_uses_only_matching_saved_host_and_legacy_fallback() {
+        let mut cfg = Config {
+            hosts: vec![
+                saved("recent.example.test", "recent-secret"),
+                saved("selected.example.test", "selected-secret"),
+            ],
+            connection_target: ConnectionTarget {
+                endpoint: "selected.example.test".into(),
+                ..ConnectionTarget::default()
+            },
+            ..Config::default()
+        };
+        assert_eq!(
+            initial_screenbridge_host(&cfg).unwrap().password,
+            "selected-secret"
+        );
+        cfg.connection_target.endpoint = "unsaved.example.test".into();
+        assert!(initial_screenbridge_host(&cfg).is_none());
+        cfg.connection_target.endpoint.clear();
+        assert_eq!(
+            initial_screenbridge_host(&cfg).unwrap().password,
+            "recent-secret"
+        );
+    }
+
+    #[test]
+    fn discovered_host_autofill_preserves_explicit_protocol_and_destination() {
+        let found = vec![Found {
+            addr: "192.0.2.8".parse().unwrap(),
+            port: 47800,
+            version: 3,
+            name: "desk".into(),
+            displays: Vec::new(),
+            via: "",
+            mac_via: "",
+            os: 0,
+        }];
+        for protocol in [
+            ConnectionProtocol::WindowsRdp,
+            ConnectionProtocol::AppleScreenSharing,
+        ] {
+            let configured = ConnectionTarget {
+                protocol,
+                ..ConnectionTarget::default()
+            };
+            assert_eq!(auto_discovered_target(&configured, false, "", &found), None);
+        }
+        let configured = ConnectionTarget::default();
+        assert_eq!(
+            auto_discovered_target(&configured, false, "", &found),
+            Some(("192.0.2.8".into(), 47800))
+        );
+        assert_eq!(
+            auto_discovered_target(&configured, false, "typed.example.test", &found),
+            None
+        );
+        assert_eq!(auto_discovered_target(&configured, true, "", &found), None);
+        let invalid = ConnectionTarget {
+            endpoint: "vnc://alice:secret@host:5900".into(),
+            ..configured
+        };
+        assert_eq!(auto_discovered_target(&invalid, false, "", &found), None);
+    }
 
     #[test]
     fn app_version_formats_release_and_nightly() {
         assert_eq!(format_app_version("0.4.0", None), "0.4.0");
         assert_eq!(format_app_version("0.4.0", Some("")), "0.4.0");
         assert_eq!(format_app_version("0.4.0", Some("  ")), "0.4.0");
-        assert_eq!(format_app_version("0.4.0", Some("c103bfa")), "0.4.0-nightly (c103bfa)");
+        assert_eq!(
+            format_app_version("0.4.0", Some("c103bfa")),
+            "0.4.0-nightly (c103bfa)"
+        );
     }
 }

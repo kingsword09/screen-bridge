@@ -58,6 +58,15 @@ pub async fn join_host(
     invite_code: &str,
     ice: IceConfiguration,
 ) -> Result<PeerSession> {
+    join_host_with_udp_addrs(signal_base, invite_code, ice, vec!["0.0.0.0:0"]).await
+}
+
+async fn join_host_with_udp_addrs(
+    signal_base: &str,
+    invite_code: &str,
+    ice: IceConfiguration,
+    udp_addrs: Vec<&'static str>,
+) -> Result<PeerSession> {
     let mut socket = connect_invite(signal_base, invite_code, PeerRole::Host).await?;
     let turn = expect_peer_ready(&mut socket).await?;
     let ice = add_turn_credentials(ice, turn);
@@ -67,7 +76,7 @@ pub async fn join_host(
         SignalMessage::Error { reason } => bail!("signaling service rejected invitation: {reason}"),
         other => bail!("unexpected signaling message while waiting for offer: {other:?}"),
     };
-    let (pending, answer) = accept_offer(ice, vec!["0.0.0.0:0"], offer).await?;
+    let (pending, answer) = accept_offer(ice, udp_addrs, offer).await?;
     send_signal(
         &mut socket,
         SignalMessage::Answer {
@@ -86,10 +95,19 @@ pub async fn join_viewer(
     invite_code: &str,
     ice: IceConfiguration,
 ) -> Result<PeerSession> {
+    join_viewer_with_udp_addrs(signal_base, invite_code, ice, vec!["0.0.0.0:0"]).await
+}
+
+async fn join_viewer_with_udp_addrs(
+    signal_base: &str,
+    invite_code: &str,
+    ice: IceConfiguration,
+    udp_addrs: Vec<&'static str>,
+) -> Result<PeerSession> {
     let mut socket = connect_invite(signal_base, invite_code, PeerRole::Viewer).await?;
     let turn = expect_peer_ready(&mut socket).await?;
     let ice = add_turn_credentials(ice, turn);
-    let (pending, offer) = create_offer(ice, vec!["0.0.0.0:0"]).await?;
+    let (pending, offer) = create_offer(ice, udp_addrs).await?;
     send_signal(
         &mut socket,
         SignalMessage::Offer {
@@ -179,7 +197,7 @@ async fn recv_signal(
             .context("signaling service closed the WebSocket")??;
         match message {
             Message::Text(text) => {
-                return serde_json::from_str(&text).context("invalid signaling JSON")
+                return serde_json::from_str(&text).context("invalid signaling JSON");
             }
             Message::Ping(payload) => socket.send(Message::Pong(payload)).await?,
             Message::Close(_) => bail!("signaling WebSocket closed"),
@@ -250,6 +268,82 @@ mod tests {
     use webrtc::peer_connection::RTCIceServer;
     use webrtc_util::vnet::net::Net;
 
+    fn ice_failure_class(error: &anyhow::Error) -> String {
+        let has = |message: &str| error.chain().any(|cause| cause.to_string() == message);
+        let class = if has("waiting for ICE data channels timed out") {
+            "remote_data_channels_timeout"
+        } else if has("ICE data channel open timed out") {
+            "ice_channel_open_timeout"
+        } else if has("ICE candidate gathering timed out") {
+            "ice_candidate_gather_timeout"
+        } else if has("ICE data channel closed before opening") {
+            "ice_channel_closed_before_open"
+        } else if has("ICE data channel event stream ended before opening") {
+            "ice_channel_event_stream_ended"
+        } else {
+            "other_failure"
+        };
+        let snapshot = error.chain().find_map(|cause| {
+            cause
+                .to_string()
+                .strip_prefix("transport state snapshot: ")
+                .map(str::to_owned)
+        });
+        let Some(snapshot) = snapshot else {
+            return class.into();
+        };
+        let fields: Vec<_> = snapshot.split(',').collect();
+        let state_is_safe = |prefix: &str, allowed: &[&str]| {
+            fields
+                .iter()
+                .find_map(|field| field.strip_prefix(prefix))
+                .is_some_and(|value| allowed.contains(&value))
+        };
+        let valid = fields.len() == 4
+            && state_is_safe(
+                "sctp=",
+                &[
+                    "not_negotiated",
+                    "New",
+                    "Connecting",
+                    "Connected",
+                    "Closed",
+                    "Failed",
+                    "unavailable",
+                ],
+            )
+            && state_is_safe(
+                "dtls=",
+                &[
+                    "New",
+                    "Connecting",
+                    "Connected",
+                    "Closed",
+                    "Failed",
+                    "unavailable",
+                ],
+            )
+            && state_is_safe(
+                "ice=",
+                &[
+                    "New",
+                    "Checking",
+                    "Connected",
+                    "Completed",
+                    "Failed",
+                    "Disconnected",
+                    "Closed",
+                    "unavailable",
+                ],
+            )
+            && state_is_safe("selected_pair=", &["true", "false"]);
+        if valid {
+            format!("{class};{snapshot}")
+        } else {
+            class.into()
+        }
+    }
+
     #[test]
     fn signaling_url_requires_tls_except_for_loopback_development() {
         assert!(validate_signal_base("wss://signal.example.test").is_ok());
@@ -295,6 +389,7 @@ mod tests {
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn self_hosted_signaling_completes_direct_ice_and_both_data_channels() -> Result<()> {
+        let _ice_test_guard = crate::ICE_INTEGRATION_TEST_LOCK.lock().await;
         let hub = SignalHub::new(
             8,
             Duration::from_secs(10),
@@ -314,12 +409,53 @@ mod tests {
 
         let host_signal = signaling.clone();
         let code = invite.code.clone();
-        let host = tokio::spawn(async move {
-            join_host(&host_signal, &code, IceConfiguration::default()).await
+        // This verifies signaling and the authenticated application payload over local ICE.
+        // Wildcard/interface candidate behavior is diagnosed separately so a local firewall or
+        // multihoming change cannot make the signaling contract flaky.
+        let mut host = tokio::spawn(async move {
+            join_host_with_udp_addrs(
+                &host_signal,
+                &code,
+                IceConfiguration::default(),
+                vec!["127.0.0.1:0"],
+            )
+            .await
+            .context("initial host signaling/ICE setup")
         });
         tokio::time::sleep(Duration::from_millis(30)).await;
-        let viewer = join_viewer(&signaling, &invite.code, IceConfiguration::default()).await?;
-        let host = host.await.context("host signaling task panicked")??;
+        let viewer = join_viewer_with_udp_addrs(
+            &signaling,
+            &invite.code,
+            IceConfiguration::default(),
+            vec!["127.0.0.1:0"],
+        )
+        .await;
+        let (viewer, host) = match viewer {
+            Ok(viewer) => (
+                viewer,
+                host.await
+                    .context("initial host signaling task panicked")??,
+            ),
+            Err(viewer_error) => {
+                let host_outcome = tokio::time::timeout(Duration::from_secs(2), &mut host).await;
+                let host_class = match host_outcome {
+                    Ok(Ok(Ok(session))) => {
+                        let _ = session.close().await;
+                        "host_session_opened".to_owned()
+                    }
+                    Ok(Ok(Err(error))) => ice_failure_class(&error),
+                    Ok(Err(_)) => "host_task_panicked".to_owned(),
+                    Err(_) => {
+                        host.abort();
+                        "host_task_cancelled_after_timeout".to_owned()
+                    }
+                };
+                server.abort();
+                return Err(viewer_error
+                    .context("initial viewer signaling/ICE setup")
+                    .context(format!("sanitized host-side outcome: {host_class}")));
+            }
+        };
 
         assert_eq!(
             viewer.selected_path().await?,
@@ -387,15 +523,24 @@ mod tests {
         let host_signal = signaling.clone();
         let host_code = wrong_password_invite.code.clone();
         let host = tokio::spawn(async move {
-            join_host(&host_signal, &host_code, IceConfiguration::default()).await
+            join_host_with_udp_addrs(
+                &host_signal,
+                &host_code,
+                IceConfiguration::default(),
+                vec!["127.0.0.1:0"],
+            )
+            .await
+            .context("rejection host signaling/ICE setup")
         });
         tokio::time::sleep(Duration::from_millis(30)).await;
-        let viewer = join_viewer(
+        let viewer = join_viewer_with_udp_addrs(
             &signaling,
             &wrong_password_invite.code,
             IceConfiguration::default(),
+            vec!["127.0.0.1:0"],
         )
-        .await?;
+        .await
+        .context("rejection viewer signaling/ICE setup")?;
         let host = host.await.context("wrong-password host task panicked")??;
         let (controller_auth, host_auth) = tokio::join!(
             authenticate_controller(viewer, b"wrong WAN password"),
@@ -410,6 +555,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn relay_only_ice_uses_self_hosted_turn_and_still_carries_session_payload() -> Result<()>
     {
+        let _ice_test_guard = crate::ICE_INTEGRATION_TEST_LOCK.lock().await;
         const TURN_SECRET: &str = "test-only-screenbridge-turn-secret-32-bytes";
         let listener = Arc::new(UdpSocket::bind("127.0.0.1:0").await?);
         let turn_port = listener.local_addr()?.port();

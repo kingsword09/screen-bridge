@@ -88,6 +88,15 @@ struct AboutView: View {
                 .padding(.vertical, 2)
 
                 VStack(alignment: .leading, spacing: 6) {
+                    Text("Mac 多指手势（可选）")
+                        .font(.subheadline.weight(.medium))
+                    Text("在兼容 Mac 会话的快速操作中开启。双指轻点右键，双击智能缩放，捏合或旋转操作远端内容，从右边缘左滑打开通知中心。\n三指轻点查词。三指或四指上滑看所有窗口，下滑看当前应用窗口，左右滑切换空间。四指张开显示桌面，收拢显示应用。系统可能拦截手势，效果取决于应用与快捷键设置。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.vertical, 2)
+
+                VStack(alignment: .leading, spacing: 6) {
                     Text("直触模式与虚拟鼠标")
                         .font(.subheadline.weight(.medium))
                     Text("• 单指轻点：直接点击目标位置；单指拖动：拖拽\n• 长按：右键点击（放大时单指平移，长按后拖动左键）\n• 可在控制面板开启「虚拟鼠标浮窗」辅助精准点击与滚轮")

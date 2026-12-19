@@ -1,0 +1,41 @@
+{
+  "schema": "screenbridge.compatibility-endpoint-reachability-check",
+  "schema_version": 1,
+  "observed_at_utc": "2026-12-14T00:49:07Z",
+  "git_head": "abc37f2",
+  "scope": "single TCP connect attempt per registered controlled endpoint; no credentials, RFB/RDP negotiation, or session start",
+  "checks": [
+    {
+      "target": "controlled_mac_screen_sharing",
+      "endpoint": "192.168.1.102:5900",
+      "result": "unreachable",
+      "failure": "TCP connect timed out"
+    },
+    {
+      "target": "registered_windows_rdp_host",
+      "endpoint": "192.168.31.142:3389",
+      "result": "unreachable",
+      "failure": "TCP connect timed out"
+    },
+    {
+      "target": "rex_host_BFS-windows",
+      "result": "unreachable_from_here",
+      "failure": "SSH authentication failed; no credential was supplied or added to ssh-agent"
+    },
+    {
+      "target": "rex_host_server-node",
+      "result": "down",
+      "failure": "Rex executable not found on the remote host PATH"
+    }
+  ],
+  "not_checked": [
+    "Windows edition, Remote Desktop service, firewall, or NLA state",
+    "RFB banner or advertised Apple security types",
+    "RDP CredSSP, TLS certificate, credentials, or desktop session",
+    "viewer image/input, ICE/TURN, or any authenticated endpoint behavior"
+  ],
+  "limitations": [
+    "Timeouts do not identify the network or host-side cause.",
+    "This does not satisfy compatibility tasks 1.1, 1.2, 3.1, 4.1, or 4.2."
+  ]
+}
